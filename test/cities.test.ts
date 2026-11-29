@@ -49,3 +49,12 @@ test("isStale", () => {
   assert.equal(isStale("2026-10-01T00:00:00Z", 365, now), false);
   assert.equal(isStale("2025-01-01T00:00:00Z", 365, now), true);
 });
+
+import { parsePlacesSearch } from "../src/cities.ts";
+test("a Places text search answer becomes a city with coordinates", () => {
+  const g = parsePlacesSearch({ places: [{ location: { latitude: 32.35, longitude: -95.3 }, addressComponents: [{ longText: "Tyler", shortText: "Tyler", types: ["locality"] }, { longText: "Texas", shortText: "TX", types: ["administrative_area_level_1"] }, { longText: "75701", shortText: "75701", types: ["postal_code"] }] }] });
+  assert.equal(g?.name, "Tyler");
+  assert.equal(g?.state, "TX");
+  assert.equal(g?.zip, "75701");
+  assert.equal(parsePlacesSearch({ places: [] }), null);
+});

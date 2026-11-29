@@ -63,9 +63,41 @@ export function parseGeocode(j: any): (City & { zip: string | null }) | null {
 export async function geocode(env: Env, query: string): Promise<(City & { zip: string | null }) | null> {
   if (!env.GOOGLE_MAPS_SERVER_KEY) return null;
   const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(query)}&components=country:US&key=${env.GOOGLE_MAPS_SERVER_KEY}`;
-  const res = await fetch(url);
-  if (!res.ok) return null;
-  return parseGeocode(await res.json());
+  const res = await fetch(url).catch(() => null);
+  const g = res?.ok ? parseGeocode(await res.json().catch(() => null)) : null;
+  // The Geocoding API may not be switched on for the key. The Places API (New), which the address box already uses, can find the place instead.
+  return g ?? (await placesGeocode(env, query));
+}
+
+/** Reads a Places API (New) text search answer into a city. Returns null when there is no usable result. */
+export function parsePlacesSearch(j: any): (City & { zip: string | null }) | null {
+  const p = Array.isArray(j?.places) ? j.places[0] : null;
+  const lat = Number(p?.location?.latitude);
+  const lng = Number(p?.location?.longitude);
+  if (!p || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  const comps: any[] = Array.isArray(p.addressComponents) ? p.addressComponents : [];
+  const get = (type: string, short = false) => {
+    const c = comps.find((x) => Array.isArray(x?.types) && x.types.includes(type));
+    return c ? String((short ? c.shortText : c.longText) ?? "") : "";
+  };
+  const name = get("locality") || get("sublocality") || get("postal_town") || get("administrative_area_level_3");
+  const state = get("administrative_area_level_1", true);
+  if (!name || !/^[A-Z]{2}$/.test(state)) return null;
+  return { key: cityKey(name, state), name, state, lat, lng, zip: get("postal_code") || null };
+}
+
+async function placesGeocode(env: Env, query: string): Promise<(City & { zip: string | null }) | null> {
+  try {
+    const base = env.PLACES_API_BASE ?? "https://places.googleapis.com";
+    const res = await fetch(`${base}/v1/places:searchText`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "X-Goog-Api-Key": env.GOOGLE_MAPS_SERVER_KEY as string, "X-Goog-FieldMask": "places.location,places.addressComponents" },
+      body: JSON.stringify({ textQuery: query, regionCode: "US", maxResultCount: 1 }),
+    });
+    return res.ok ? parsePlacesSearch(await res.json()) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Census place rows from the TIGERweb service. Tolerant: skips anything without a name, state and coordinates. */

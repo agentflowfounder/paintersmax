@@ -357,7 +357,7 @@ function view(){
    <label>Address</label><input id="address" value="${val(c,'address')}">
    <div class="row"><div><label>City</label><input id="city" value="${val(c,'city')}"></div><div><label>State</label><input id="state" value="${val(c,'state')}"></div></div>
    <div class="row"><div><label>ZIP</label><input id="zip" value="${val(c,'zip')}"></div><div><label>License number (if you have one)</label><input id="license" value="${val(c,'license')}"></div></div>
-   <label>Website (https://...)</label><input id="website" value="${val(c,'website')}"></div>`;
+   <label>Website (https://...)</label><input id="website" value="${val(c,'website')}">${val(c,'website')?'':'<div style="background:#fff8e6;border-left:4px solid #E8A33D;border-radius:6px;padding:10px 12px;margin-top:10px;font-size:14px"><b>No website yet?</b> PaintersMax can build one for you and host it. You see the price before you add anything. <a href="/site" style="font-weight:700">See website plans</a></div>'}</div>`;
   if(k==='services'){const chk=t=>`<label class="chk"><input type="checkbox" class="trade" value="${t}" ${p.trades.includes(t)?'checked':''}> ${esc(TRADE_LABELS[t])}</label>`;
    h=`<h2>What you sell</h2><p class="lead">Pick every kind of work you do. Each one gets its own price list and can get its own page on your website. You are on the <b>${esc(PLAN_NAMES[S.plan]||S.plan)}</b> plan. Pick as many as you like.</p><div class="card"><b>Everyday services</b>
    ${SVC_CORE.map(chk).join('')}
@@ -503,6 +503,7 @@ function cmMap(){
     CM.mk={};CM.list.forEach(c=>{CM.mk[c.key]=new g.Marker({map:CM.map,position:{lat:c.lat,lng:c.lng},title:c.name,opacity:cmSel(c.key)?1:.45});});
   }catch(e){}};
   if(window.google&&window.google.maps)return go();
+  window.gm_authFailure=()=>{const e=$('cmap');if(e)e.innerHTML='<div style="padding:18px;text-align:center;color:#4A5568;font-size:14px">The map could not load right now. You can still add cities by typing a city or ZIP code below.</div>';};
   window.__cmInit=go;const sc=document.createElement('script');sc.async=true;sc.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(D.browserKey)+'&callback=__cmInit';document.head.appendChild(sc);
 }
 async function loadCities(){
