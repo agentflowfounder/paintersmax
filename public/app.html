@@ -71,8 +71,9 @@ ul.sum{padding-left:18px;margin:6px 0}
 <div id="modal" role="dialog" aria-modal="true"><div class="box"><div id="modal_body"></div><div style="margin-top:14px"><button class="btn link" id="modal_close" type="button">Close</button></div></div></div>
 <div class="nav"><button class="back" id="back">Back</button><button class="next" id="next">Save and continue</button></div>
 <script>
-const STEPS=['company','services','cities','pricing','labor','extras','review'];
-const STEP_LABELS={company:'Your business',services:'What you sell',cities:'Where you work',pricing:'How you price jobs',labor:'Crew and money',extras:'Promises and protection',review:'Check and finish'};
+const STEPS=['photos','company','services','cities','pricing','labor','extras','review'];
+const OLD_STEPS=['company','services','cities','pricing','labor','extras','review']; // the Edit links on the review page still use these numbers
+const STEP_LABELS={photos:'Your pictures',company:'Your business',services:'What you sell',cities:'Where you work',pricing:'How you price jobs',labor:'Crew and money',extras:'Promises and protection',review:'Check and finish'};
 const PLAN_NAMES={free:'Free',starter:'Local Pro',basic:'Contractor',pro:'Commercial'};
 const SVC_CORE=['interior','exterior','power_washing','drywall','decks_fences','cabinets','commercial','new_construction','fencing','accent_walls','decorative_painting','decorative_texture'];
 const SVC_ADDON=['epoxy_floors','industrial','remodeling','parking_lot_striping','glow_paint'];
@@ -277,6 +278,7 @@ function renderLegacyCard(trade,aud){
 // ---- progress ----
 function stepDone(k){
   const p=S.profile,c=p.company||{},l=p.labor||{};
+  if(k==='photos')return!!(S.pics&&(S.pics.avatar||S.pics.cover))||stepDone('company');
   if(k==='company')return!!(c.legalName&&(c.phone||c.email));
   if(k==='services')return p.trades.length>0;
   if(k==='cities')return(p.cities||[]).length>0;
@@ -323,6 +325,21 @@ function reviewHtml(){
    <div class="card"><b>Your setup is saved.</b><p style="margin:6px 0">Your prices and towns are ready. Go to your dashboard to build your first estimate.</p><a class="abtn" href="/dashboard">Go to my dashboard</a></div>`;
 }
 
+// ---- pictures step: each company's own profile and header picture ----
+S.pics={};
+function picLoad(){['cover','avatar'].forEach(kind=>{const u='/api/profile-image?kind='+kind+'&v='+Date.now(),im=new Image();
+  im.onload=()=>{S.pics[kind]=true;const e=$(kind==='cover'?'pcover':'pav');if(e){e.style.backgroundImage='url('+u+')';if(kind==='cover')e.textContent='';}renderSteps();};
+  im.src=u;});}
+function picShrink(file,max){return new Promise((res,rej)=>{const url=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{const sc=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);c.toBlob(b=>b?res(b):rej(new Error('Could not read that picture.')),'image/jpeg',0.85);};
+  im.onerror=()=>rej(new Error('Could not read that picture.'));im.src=url;});}
+document.addEventListener('change',async e=>{const id=e.target&&e.target.id;if(id!=='pf_cover'&&id!=='pf_avatar')return;
+  const kind=id==='pf_cover'?'cover':'avatar',f=e.target.files[0],m=$('pmsg');if(!f)return;m.style.color='';m.textContent='Saving your picture...';
+  try{const b=await picShrink(f,kind==='cover'?1600:600),fd=new FormData();fd.append('kind',kind);fd.append('file',new File([b],kind+'.jpg',{type:'image/jpeg'}));
+    const r=await fetch('/api/profile-image',{method:'POST',body:fd}),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Could not save that picture.');
+    m.textContent='Saved.';m.style.color='#0a7a3d';picLoad();}catch(x){m.textContent=x.message||'Could not save.';m.style.color='#b42318';}
+  e.target.value='';});
+
 // ---- views ----
 function view(){
   const k=STEPS[S.step];renderSteps();
@@ -330,7 +347,11 @@ function view(){
   $('next').textContent=k==='review'?(S.completed?'Save and go to dashboard':'Finish setup'):'Save and continue';
   const p=S.profile,c=p.company||{};
   let h='';
-  if(k==='company')h=`<h2>Your business details</h2><p class="lead">Customers see this on every estimate, contract and invoice. You type it once.</p><div class="card">
+  if(k==='photos')h=`<h2>Make this account yours</h2><p class="lead">Add a picture of you or your crew, and a wide header picture. Customers and your team see them. Both are optional, and you can change them any time on My profile.</p>
+   <div class="card"><div id="pcover" style="height:150px;border-radius:10px;background:#0F1B2D center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:#dfe5ee;font-size:14px;text-align:center;padding:10px">Header picture</div>
+   <div id="pav" style="width:84px;height:84px;border-radius:50%;border:4px solid #fff;background:#E8A33D center/cover no-repeat;margin:-34px 0 0 14px"></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><label class="btn" style="background:#E8A33D;color:#0F1B2D;font-weight:700;border-radius:8px;padding:9px 13px;cursor:pointer;display:inline-block">Choose header picture<input type="file" id="pf_cover" accept="image/jpeg,image/png,image/webp" hidden></label><label class="btn" style="background:#E8A33D;color:#0F1B2D;font-weight:700;border-radius:8px;padding:9px 13px;cursor:pointer;display:inline-block">Choose profile picture<input type="file" id="pf_avatar" accept="image/jpeg,image/png,image/webp" hidden></label></div><small id="pmsg" style="display:block;margin-top:6px"></small></div>`;
+  if(k==='company')h=`<h2>Tell us about your painting company</h2><p class="lead">What do you do, and who do you do it for? Customers see this on every estimate, contract and invoice. You type it once.</p><div class="card">
    <label>Company name</label><input id="legalName" value="${val(c,'legalName')}">
    <div class="row"><div><label>Phone</label><input id="phone" type="tel" value="${val(c,'phone')}"></div><div><label>Email</label><input id="email" type="email" value="${val(c,'email')}"></div></div>
    <label>Address</label><input id="address" value="${val(c,'address')}">
@@ -390,7 +411,7 @@ function view(){
    <div class="card"><b>Language</b><label>App language (the pages you use every day)</label><select id="uiLang" onchange="pmSetLang(this.value)"><option value="en">English</option><option value="es" ${window.PM_LANG==='es'?'selected':''}>Español</option></select><label>Crew documents (materials, schedule, instructions, punch list)</label><select id="crewDocs"><option value="en" ${lg.crewDocs!=='es'?'selected':''}>English</option><option value="es" ${lg.crewDocs==='es'?'selected':''}>Spanish</option></select></div>`;}
   if(k==='review')h=reviewHtml();
   $('view').innerHTML=h;msg('');
-  CM.on=false;if(k==='cities')loadCities();if(k==='review')loadPreview();
+  CM.on=false;if(k==='photos')picLoad();if(k==='cities')loadCities();if(k==='review')loadPreview();
   const ld=$('view').querySelector('p.lead')||$('view').querySelector('h2');if(ld)ld.insertAdjacentHTML('afterend','<div class="coach" id="coach" hidden></div>');updateCoach();
 }
 
@@ -576,7 +597,7 @@ document.addEventListener('click',e=>{if(e.target.id==='svcAll'){SVC_EVERYDAY_ON
 document.addEventListener('change',e=>{if(e.target.classList&&e.target.classList.contains('trade'))updateCoach();});
 document.addEventListener('click',async e=>{
   const st=e.target.closest('#steps [data-step]');if(st){await jump(Number(st.dataset.step));return;}
-  const gt=e.target.closest('[data-go]');if(gt){e.preventDefault();await jump(Number(gt.dataset.go));return;}
+  const gt=e.target.closest('[data-go]');if(gt){e.preventDefault();await jump(STEPS.indexOf(OLD_STEPS[Number(gt.dataset.go)]));return;}
   if(e.target.id==='exit'){e.preventDefault();try{await save(S.step,false);location.href='/dashboard';}catch(x){if(x)msg(x.message||'Could not save.');}}
 });
 $('next').onclick=()=>go(1);$('back').onclick=()=>go(-1);
@@ -616,6 +637,7 @@ document.addEventListener('change',e=>{
     const i=STEPS.indexOf(j.setupStep),hs=STEPS.indexOf((location.hash||'').slice(1));S.step=hs>=0?hs:(S.completed?STEPS.length-1:(i>0?i:nextOpen()));
     try{history.replaceState({step:S.step},'','#'+STEPS[S.step]);}catch(e){}
     view();
+    picLoad();
   }catch(e){}
 })();
 document.addEventListener('click',async e=>{if(e.target.id!=='ins_go')return;const f=$('ins_file').files[0],m=$('ins_msg');
