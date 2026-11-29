@@ -490,7 +490,7 @@ function cmSel(key){return CM.sel.some(c=>c.key===key);}
 function cmDraw(){
   const D=CM.data,box=$('cityBox');if(!box||!D)return;
   const rows=CM.list.map(c=>`<label class="chk"><input type="checkbox" class="cityck" value="${esc(c.key)}" ${cmSel(c.key)?'checked':''}> ${esc(c.name)}, ${esc(c.state)} <small>&middot; ${c.miles!=null?c.miles+' mi':''}</small></label>`).join('');
-  box.innerHTML=`<div class="card"><div id="cmap" style="height:260px;border-radius:8px;background:#eceae4"></div>
+  box.innerHTML=`<div class="card"><div id="cmap" style="height:260px;border-radius:8px;background:#eceae4;display:flex;align-items:center;justify-content:center;color:#4A5568;font-size:14px">Loading map...</div>
    <p class="muted" id="cmcount"></p>
    <label>Add a city${D.zipSearch?' or ZIP code':''}</label><div class="row"><input id="cadd" placeholder="${D.zipSearch?'Plano or 75024':'Plano'}"><button class="btn sec" type="button" id="caddbtn">Add</button></div>
    <small>${D.zipSearch?'Pro: you can pick cities by ZIP code.':'ZIP code selection is on the Pro plan.'} Up to ${D.radius} miles from your address.</small>
@@ -501,7 +501,7 @@ function cmCount(){const e=$('cmcount');if(e)e.textContent=CM.sel.length+' of '+
 function cmMap(){
   const D=CM.data;if(!D.browserKey||!D.base||!$('cmap'))return;
   const go=()=>{try{
-    const g=window.google.maps;CM.map=new g.Map($('cmap'),{center:{lat:D.base.lat,lng:D.base.lng},zoom:8,mapTypeControl:false,streetViewControl:false});
+    $('cmap').innerHTML='';const g=window.google.maps;CM.map=new g.Map($('cmap'),{center:{lat:D.base.lat,lng:D.base.lng},zoom:8,mapTypeControl:false,streetViewControl:false});
     new g.Circle({map:CM.map,center:{lat:D.base.lat,lng:D.base.lng},radius:D.radius*1609.34,strokeColor:'#E8A33D',fillColor:'#E8A33D',fillOpacity:.08,strokeWeight:2});
     CM.mk={};CM.list.forEach(c=>{CM.mk[c.key]=new g.Marker({map:CM.map,position:{lat:c.lat,lng:c.lng},title:c.name,opacity:cmSel(c.key)?1:.45});});
   }catch(e){}};
