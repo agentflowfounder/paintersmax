@@ -497,7 +497,7 @@ function cmDraw(){
    <div style="margin-top:10px">${rows||'<small>No nearby cities found yet. Add your company address first, or type a city above.</small>'}</div></div>`;
   cmCount();cmMap();
 }
-function cmCount(){const e=$('cmcount');if(e)e.textContent=CM.sel.length+' of '+CM.data.cap+' cities chosen';}
+function cmCount(){const e=$('cmcount');if(e)e.innerHTML=esc(CM.sel.length+' of '+CM.data.cap+' cities chosen')+(CM.failMsg?'<br>'+CM.failMsg:'');}
 function cmMap(){
   const D=CM.data;if(!D.browserKey||!D.base||!$('cmap'))return;
   const go=()=>{try{
@@ -506,7 +506,9 @@ function cmMap(){
     CM.mk={};CM.list.forEach(c=>{CM.mk[c.key]=new g.Marker({map:CM.map,position:{lat:c.lat,lng:c.lng},title:c.name,opacity:cmSel(c.key)?1:.45});});
   }catch(e){}};
   if(window.google&&window.google.maps)return go();
-  window.gm_authFailure=()=>{const e=$('cmap');if(e)e.innerHTML='<div style="padding:18px;text-align:center;color:#4A5568;font-size:14px">The map could not load right now. You can still add cities by typing a city or ZIP code below.</div>';};
+  const WHY={ApiNotActivatedMapError:'The Maps JavaScript API is switched off for this key.',ApiTargetBlockedMapError:'This key is not allowed to use the Maps JavaScript API. Add it under the key API restrictions.',RefererNotAllowedMapError:'This web address is not on the key website list.',InvalidKeyMapError:'The key value in Cloudflare is not a valid Google key.',MissingKeyMapError:'No key was sent.',BillingNotEnabledMapError:'Billing is not turned on for the Google project.',ExpiredKeyMapError:'The key has expired.',OverQuotaMapError:'The daily map limit was reached.'};
+  const ce=console.error;console.error=function(){try{const m=/Google Maps JavaScript API error: (\w+)/.exec(String(arguments[0]));if(m)CM.why=m[1];}catch(e){}return ce.apply(console,arguments);};
+  window.gm_authFailure=()=>{{const k=CM.why||'';CM.failMsg='<span style="color:#9B2C2C">The map is not allowed to load. '+esc(WHY[k]||'Google refused the key.')+(k?' ('+esc(k)+')':'')+' You can still add cities by typing below.</span>';cmCount();}};
   window.__cmInit=go;const sc=document.createElement('script');sc.async=true;sc.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(D.browserKey)+'&callback=__cmInit';document.head.appendChild(sc);
 }
 async function loadCities(){
