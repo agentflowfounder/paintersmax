@@ -33,7 +33,7 @@ export async function handleProfileImage(request: Request, env: Env): Promise<Re
     const kind = new URL(request.url).searchParams.get("kind");
     if (!isKind(kind)) return new Response("Not found.", { status: 404 });
     const obj = await env.FILES.get(profileKey(c, kind));
-    if (!obj) return new Response("Not found.", { status: 404 });
+    if (!obj) return new Response(null, { status: 204 });
     return new Response(obj.body, { headers: { "content-type": obj.httpMetadata?.contentType || "image/jpeg", "cache-control": "private, no-cache", "x-content-type-options": "nosniff" } });
   }
   if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
