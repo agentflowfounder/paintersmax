@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en"><head><link rel="icon" type="image/svg+xml" href="/favicon.svg"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>My profile - PaintersMax</title><script src="/i18n.js" data-app></script>
+<link rel="stylesheet" href="/colorcode.css"><style>
+*{box-sizing:border-box}
+body{font-family:Inter,system-ui,sans-serif;background:#F7F5F1;color:#0F1B2D;margin:0}
+header{background:#0F1B2D;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+header b{font-family:Newsreader,Georgia,serif;font-size:19px;font-weight:500}
+main{max-width:860px;margin:0 auto;padding:16px 12px 90px}
+.card{background:#fff;border:1px solid rgba(15,27,45,.1);border-radius:12px;overflow:hidden;margin:0 0 14px}
+.cover{height:200px;background:#0F1B2D center/cover no-repeat;position:relative}
+.cover.empty{background:linear-gradient(135deg,#0F1B2D,#2a3a55)}
+.cover .hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#dfe5ee;font-size:14px;text-align:center;padding:12px}
+.who{display:flex;gap:16px;align-items:flex-end;padding:0 18px 16px;margin-top:-48px;position:relative;flex-wrap:wrap}
+.av{width:104px;height:104px;border-radius:50%;border:4px solid #fff;background:#E8A33D center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-family:Newsreader,Georgia,serif;font-size:38px;color:#0F1B2D;flex:none}
+h1{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:28px;margin:0}
+.muted{color:#4A5568;font-size:14px}.ok{color:#0a7a3d;font-weight:600}.bad{color:#b42318;font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+button,label.btn{font:inherit;font-weight:700;border:0;border-radius:8px;padding:9px 13px;background:#E8A33D;color:#0F1B2D;cursor:pointer;display:inline-block}
+button.ghost{background:#fff;border:1px solid #cfd5dc;font-weight:600}
+.pad{padding:14px 18px}
+@media(max-width:600px){.cover{height:140px}}
+</style></head><body>
+<header><div><b>PaintersMax</b> My profile</div><div></div></header>
+<main>
+<div class="card">
+  <div class="cover empty" id="cover"><div class="hint" id="coverhint">Add a header picture. A photo of your best work or your crew looks great here.</div></div>
+  <div class="who">
+    <div class="av" id="av">PM</div>
+    <div style="flex:1;min-width:180px"><h1 id="nm">Your company</h1><div class="muted">Only you and your team see this page.</div></div>
+  </div>
+</div>
+<div class="card pad">
+  <b>Header picture</b>
+  <div class="muted">The wide picture across the top. A landscape photo works best.</div>
+  <div class="row"><label class="btn">Choose header picture<input type="file" id="f_cover" accept="image/jpeg,image/png,image/webp" hidden></label><button class="ghost" id="r_cover" type="button">Remove</button></div>
+</div>
+<div class="card pad">
+  <b>Profile picture</b>
+  <div class="muted">A photo of you, your crew or your truck. It shows on your Home page.</div>
+  <div class="row"><label class="btn">Choose profile picture<input type="file" id="f_avatar" accept="image/jpeg,image/png,image/webp" hidden></label><button class="ghost" id="r_avatar" type="button">Remove</button></div>
+</div>
+<div id="msg" class="muted" aria-live="polite"></div>
+</main>
+<script>
+var $=function(i){return document.getElementById(i);};
+function say(t,c){var m=$('msg');m.textContent=t;m.className=c||'muted';}
+function show(kind){
+  var u='/api/profile-image?kind='+kind+'&v='+Date.now();
+  var img=new Image();
+  img.onload=function(){
+    if(kind==='cover'){$('cover').style.backgroundImage='url('+u+')';$('cover').classList.remove('empty');$('coverhint').style.display='none';}
+    else{$('av').style.backgroundImage='url('+u+')';$('av').textContent='';}
+  };
+  img.onerror=function(){
+    if(kind==='cover'){$('cover').style.backgroundImage='';$('cover').classList.add('empty');$('coverhint').style.display='';}
+    else{$('av').style.backgroundImage='';$('av').textContent=($('nm').textContent||'PM').trim().slice(0,2).toUpperCase();}
+  };
+  img.src=u;
+}
+// Shrink the picture in the phone first so it uploads fast and stays small.
+function shrink(file,max){return new Promise(function(res,rej){
+  var url=URL.createObjectURL(file),im=new Image();
+  im.onload=function(){var s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);c.toBlob(function(b){b?res(b):rej(new Error('Could not read that picture.'));},'image/jpeg',0.85);};
+  im.onerror=function(){rej(new Error('Could not read that picture.'));};im.src=url;
+});}
+function send(kind,fd){return fetch('/api/profile-image',{method:'POST',body:fd}).then(function(r){return r.json().catch(function(){return{};}).then(function(j){if(r.status===401){location.href='/login';throw 0;}if(!r.ok)throw new Error(j.error||'Something went wrong.');return j;});});}
+['cover','avatar'].forEach(function(kind){
+  $('f_'+kind).addEventListener('change',function(e){
+    var f=e.target.files[0];if(!f)return;say('Saving your picture...');
+    shrink(f,kind==='cover'?1600:600).then(function(b){var fd=new FormData();fd.append('kind',kind);fd.append('file',new File([b],kind+'.jpg',{type:'image/jpeg'}));return send(kind,fd);})
+      .then(function(){say('Saved.','ok');show(kind);}).catch(function(x){if(x)say(x.message||'Could not save.','bad');});
+    e.target.value='';
+  });
+  $('r_'+kind).addEventListener('click',function(){var fd=new FormData();fd.append('kind',kind);fd.append('action','remove');send(kind,fd).then(function(){say('Removed.','ok');show(kind);}).catch(function(x){if(x)say(x.message||'Could not remove.','bad');});});
+});
+fetch('/api/settings').then(function(r){if(r.status===401){location.href='/login';throw 0;}return r.json();}).then(function(j){$('nm').textContent=j.name||'Your company';show('cover');show('avatar');}).catch(function(){show('cover');show('avatar');});
+</script><script src="/nav.js"></script><script src="/helpvideo.js" defer></script><script src="/logo-apply.js"></script></body></html>

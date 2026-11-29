@@ -63,6 +63,7 @@ import { handleStarterPublic, releaseHeldWelcome } from "./starter.ts";
 import { handleBrand } from "./brand.ts";
 import { visionAsk } from "./vision.ts";
 import { handleFiles, companyPlan } from "./files.ts";
+import { handleProfileImage } from "./profileimage.ts";
 import { handleJobLost } from "./joblost.ts";
 import { handleJobChat } from "./jobchat.ts";
 import { handleEstimatePreview } from "./estimate-preview.ts";
@@ -1089,6 +1090,14 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
         return await handlePhotoAnalysis(request, env);
       } catch (err) {
         console.error("photoanalysis failed", String(err));
+        return json({ error: "Something went wrong." }, 500);
+      }
+    }
+    if (pathname === "/api/profile-image") {
+      try {
+        return await handleProfileImage(request, env);
+      } catch (err) {
+        console.error("profile image failed", String(err));
         return json({ error: "Something went wrong." }, 500);
       }
     }
