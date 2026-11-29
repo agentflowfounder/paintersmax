@@ -44,7 +44,6 @@ details.acc .in{padding:0 12px 12px}
 <h2>Signatures</h2><div id="sigs" class="empty">Loading...</div>
 <h2>Leads</h2><div id="box" class="empty">Loading...</div><h2>Get started</h2>
 <div class="card"><ol class="steps" style="margin:0;padding-left:20px">
-<li><b>Fill in your settings below</b> and press Save. This controls how your quote page looks.</li>
 <li><a href="/app">Set your prices in Estimating Setup</a>. This is your detailed rate card for written estimates and contracts.</li>
 <li><a href="#lnk">Share your quote page link</a> (at the top of this page) on your website, Facebook or business card.</li>
 <li><a href="/jobs">Open Jobs</a> to build estimates, contracts and invoices, and to send them out for signature.</li></ol></div>
@@ -53,8 +52,8 @@ details.acc .in{padding:0 12px 12px}
 <label>Link</label><code id="lnk"></code>
 <label>Embed code</label><textarea id="emb" rows="2" readonly></textarea>
 <label>Quote button for your own website</label><div class="hint">Paste this one line before the closing body tag on any website. It adds a floating "Get a free quote" button that opens your quote form. Add data-inline="#some-id" to show the form on the page instead.</div><textarea id="emb2" rows="2" readonly></textarea></div>
-<h2 id="settings">Settings</h2>
-<div class="card"><form id="sf">
+<h2 id="settings" class="settings-block" hidden>Settings</h2>
+<div class="card settings-block" hidden><form id="sf">
 <div id="billing" style="margin-bottom:14px"><label>Plan and billing</label><div class="hint">Update your card, see invoices or cancel on Stripe's secure page.</div><button type="button" class="btn" id="bill_btn" style="margin-top:6px">Manage my plan and card</button></div>
 <label for="s_lang">App language</label><div class="hint">Show every page in English or Spanish. This is saved to your account.</div>
 <select id="s_lang" onchange="pmSetLang(this.value)"><option value="en">English</option><option value="es">Español</option></select>
@@ -75,6 +74,7 @@ details.acc .in{padding:0 12px 12px}
 <div id="rates"></div>
 <button type="submit">Save settings</button><span id="msg"></span></form>
 <div id="after" style="display:none;margin-top:14px;padding:12px;border-radius:8px;background:#eaf6ee;font-size:14px"><b>Saved.</b> Next step: <a href="/app" style="font-weight:700">set your prices in Estimating Setup &rarr;</a> then <a href="/jobs" style="font-weight:700">create your first job &rarr;</a></div></div>
+<script>if(location.hash==="#settings"){document.querySelectorAll(".settings-block").forEach(function(e){e.hidden=false;});}</script>
 </main>
 <script>
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
