@@ -20,10 +20,20 @@ h1{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:28px;margin:0}
 button,label.btn{font:inherit;font-weight:700;border:0;border-radius:8px;padding:9px 13px;background:#E8A33D;color:#0F1B2D;cursor:pointer;display:inline-block}
 button.ghost{background:#fff;border:1px solid #cfd5dc;font-weight:600}
 .pad{padding:14px 18px}
+.gs h2{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:24px;margin:0 0 2px}
+.bar{height:8px;background:#eceae4;border-radius:4px;margin:10px 0 6px}.bar i{display:block;height:8px;border-radius:4px;background:#E8A33D}
+.st{display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-top:1px solid #eee}
+.st .dot{width:24px;height:24px;border-radius:50%;border:2px solid #cfd5dc;flex:none;display:flex;align-items:center;justify-content:center;font-size:14px;color:#fff;margin-top:1px}
+.st.done .dot{background:#0a7a3d;border-color:#0a7a3d}
+.st b{display:block}.st.done b{color:#4A5568;font-weight:600}
+.st a.go{margin-left:auto;flex:none;background:#E8A33D;color:#0F1B2D;font-weight:700;text-decoration:none;border-radius:8px;padding:8px 12px;font-size:14px}
+.st.done a.go{background:#fff;border:1px solid #cfd5dc;font-weight:600}
+.st.next{background:#fff8e6;margin:0 -18px;padding:11px 18px}
 @media(max-width:600px){.cover{height:140px}}
 </style></head><body>
 <header><div><b>PaintersMax</b> My profile</div><div></div></header>
 <main>
+<div class="card pad gs" id="gs"><h2>Getting started</h2><div class="muted" id="gsub">Loading your steps...</div><div class="bar"><i id="gbar" style="width:0"></i></div><div id="gl"></div></div>
 <div class="card">
   <div class="cover empty" id="cover"><div class="hint" id="coverhint">Add a header picture. A photo of your best work or your crew looks great here.</div></div>
   <div class="who">
@@ -75,5 +85,13 @@ function send(kind,fd){return fetch('/api/profile-image',{method:'POST',body:fd}
   });
   $('r_'+kind).addEventListener('click',function(){var fd=new FormData();fd.append('kind',kind);fd.append('action','remove');send(kind,fd).then(function(){say('Removed.','ok');show(kind);}).catch(function(x){if(x)say(x.message||'Could not remove.','bad');});});
 });
+function esc(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+fetch('/api/home').then(function(r){return r.ok?r.json():null;}).then(function(h){
+  var P=h&&h.progress;if(!P){$('gs').style.display='none';return;}
+  $('gsub').textContent=P.done===P.total?'You finished every step. Nice work.':P.done+' of '+P.total+' done. Start with the highlighted step.';
+  $('gbar').style.width=P.percent+'%';
+  var nk=P.next&&P.next.key;
+  $('gl').innerHTML=P.steps.map(function(x){return '<div class="st '+(x.done?'done':(x.key===nk?'next':''))+'"><span class="dot">'+(x.done?'&#10003;':'')+'</span><div><b>'+esc(x.label)+'</b><span class="muted">'+esc(x.why)+'</span></div><a class="go" href="'+esc(x.link)+'">'+(x.done?'Open':esc(x.cta))+'</a></div>';}).join('');
+}).catch(function(){$('gs').style.display='none';});
 fetch('/api/settings').then(function(r){if(r.status===401){location.href='/login';throw 0;}return r.json();}).then(function(j){$('nm').textContent=j.name||'Your company';show('cover');show('avatar');}).catch(function(){show('cover');show('avatar');});
 </script><script src="/nav.js"></script><script src="/helpvideo.js" defer></script><script src="/logo-apply.js"></script></body></html>
