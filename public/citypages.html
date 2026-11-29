@@ -52,6 +52,7 @@ function card(c){
    <label>Photos of your work (links)</label>${gal}<small>Photo uploads are coming. For now paste a link to a photo.</small>
    <label>Common questions (optional)</label>${faq}
    <label>Footer note (optional)</label><input data-f="footerNote" value="${esc(d.footerNote)}">
+   <div class="cmsg" role="status" style="margin:8px 0;font-weight:600"></div>
    <div class="btns"><button class="btn sec" data-save="${k}" data-pub="0">Save draft</button><button class="btn" data-save="${k}" data-pub="1">${c.published?'Save and keep published':'Publish'}</button>
    ${c.saved?`<a class="btn sec" href="${esc(c.previewPath)}" target="_blank">Preview</a>`:''}${c.published?`<button class="btn sec" data-copy="${esc(c.livePath)}">Copy page address</button>`:''}</div></div>`;
 }
@@ -70,9 +71,9 @@ async function load(){try{D=await api('/api/citypages');draw();}catch(e){if(e)$(
 document.addEventListener('click',async e=>{
   const t=e.target,ds=t.dataset||{};
   try{
-    if(ds.save){msg('');await api('/api/citypages',{cityKey:ds.save,data:read(t.closest('[data-city]')),published:ds.pub==='1'});msg(ds.pub==='1'?'Published.':'Draft saved.',true);await load();}
+    if(ds.save){msg('');const cb=t.closest('[data-city]').querySelector('.cmsg');cb.textContent='Saving...';cb.style.color='';await api('/api/citypages',{cityKey:ds.save,data:read(t.closest('[data-city]')),published:ds.pub==='1'});msg(ds.pub==='1'?'Published.':'Draft saved.',true);await load();}
     else if(ds.copy){const url=(D.domain||('https://'+D.slug+'.paintersmax.app'))+ds.copy;try{await navigator.clipboard.writeText(url);msg('Copied: '+url,true);}catch{msg(url);}}
-  }catch(x){if(x)msg(x.message);}
+  }catch(x){if(x){msg(x.message);const c=t.closest&&t.closest('[data-city]'),cb=c&&c.querySelector('.cmsg');if(cb){cb.textContent=x.message||'Could not save.';cb.style.color='#b42318';cb.scrollIntoView({block:'center'});}}}
 });
 load();
 </script><script src="/nav.js"></script><script src="/logo-apply.js"></script></body></html>

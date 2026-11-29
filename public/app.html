@@ -72,6 +72,8 @@ ul.sum{padding-left:18px;margin:6px 0}
 <div class="nav"><button class="back" id="back">Back</button><button class="next" id="next">Save and continue</button></div>
 <script>
 const STEPS=['photos','company','services','cities','pricing','labor','extras','review'];
+const SETUP=['photos','company','services','cities']; // the quick first-time setup; everything else lives on My profile
+const simpleMode=()=>!S.completed&&SETUP.includes(STEPS[S.step]);
 const OLD_STEPS=['company','services','cities','pricing','labor','extras','review']; // the Edit links on the review page still use these numbers
 const STEP_LABELS={photos:'Your pictures',company:'Your business',services:'What you sell',cities:'Where you work',pricing:'How you price jobs',labor:'Crew and money',extras:'Promises and protection',review:'Check and finish'};
 const PLAN_NAMES={free:'Free',starter:'Local Pro',basic:'Contractor',pro:'Commercial'};
@@ -289,9 +291,10 @@ function stepDone(k){
 }
 function nextOpen(){const i=STEPS.findIndex(k=>k!=='review'&&!stepDone(k));return i<0?STEPS.length-1:i;}
 function renderSteps(){
-  $('steps').innerHTML=STEPS.map((k,i)=>`<button type="button" role="tab" data-step="${i}" class="${i===S.step?'cur':''} ${stepDone(k)?'done':''}">${esc(STEP_LABELS[k])}</button>`).join('');
-  const n=STEPS.filter(k=>k!=='review'&&stepDone(k)).length;
-  $('prog').innerHTML=`<span>${n} of ${STEPS.length-1} steps done. Tap any step to jump to it. Everything saves when you move.</span><a href="#" id="exit">Save and go to dashboard</a>`;
+  const simple=simpleMode(),list=simple?SETUP:STEPS;
+  $('steps').innerHTML=list.map(k=>{const i=STEPS.indexOf(k);return `<button type="button" role="tab" data-step="${i}" class="${i===S.step?'cur':''} ${stepDone(k)?'done':''}">${esc(STEP_LABELS[k])}</button>`;}).join('');
+  const n=list.filter(k=>k!=='review'&&stepDone(k)).length;
+  $('prog').innerHTML=simple?`<span>Step ${Math.min(SETUP.indexOf(STEPS[S.step])+1,SETUP.length)} of ${SETUP.length}. Four quick steps, then your profile is your control center. Everything saves when you move.</span>`:`<span>${n} of ${list.length-1} steps done. Tap any step to jump to it. Everything saves when you move.</span><a href="#" id="exit">Save and go to profile</a>`;
   const cur=document.querySelector('#steps .cur');if(cur&&cur.scrollIntoView)cur.scrollIntoView({block:'nearest',inline:'center'});
 }
 
@@ -322,7 +325,7 @@ function reviewHtml(){
     <div class="act"><span>${pmIcon('builder',34)}</span><div><b>Builder rate sheets</b><small style="display:block">${bOk?'A private price sheet for each home builder.':'On the Basic and Pro plans.'}</small></div>${bOk?'<a class="abtn" href="/builders">Open</a>':''}</div>
    </div>
    <div id="prev"></div>
-   <div class="card"><b>Your setup is saved.</b><p style="margin:6px 0">Your prices and towns are ready. Go to your dashboard to build your first estimate.</p><a class="abtn" href="/dashboard">Go to my dashboard</a></div>`;
+   <div class="card"><b>Your setup is saved.</b><p style="margin:6px 0">Your prices and towns are ready. Your profile is your control center: everything you set up is there.</p><a class="abtn" href="/profile">Go to my profile</a></div>`;
 }
 
 // ---- pictures step: each company's own profile and header picture ----
@@ -344,7 +347,7 @@ document.addEventListener('change',async e=>{const id=e.target&&e.target.id;if(i
 function view(){
   const k=STEPS[S.step];renderSteps();
   $('back').style.visibility=S.step===0?'hidden':'visible';
-  $('next').textContent=k==='review'?(S.completed?'Save and go to dashboard':'Finish setup'):'Save and continue';
+  $('next').textContent=k==='review'?(S.completed?'Save and go to profile':'Finish setup'):(simpleMode()&&k==='cities'?'Finish setup':'Save and continue');
   const p=S.profile,c=p.company||{};
   let h='';
   if(k==='photos')h=`<h2>Make this account yours</h2><p class="lead">Add a picture of you or your crew, and a wide header picture. Customers and your team see them. Both are optional, and you can change them any time on My profile.</p>
@@ -583,14 +586,15 @@ function pushStep(){try{const u='#'+STEPS[S.step];if(location.hash!==u)history.p
 window.addEventListener('popstate',async()=>{const i=STEPS.indexOf((location.hash||'').slice(1));if(i<0||i===S.step)return;try{await save(i,false);S.step=i;view();window.scrollTo(0,0);}catch(e){if(e)msg(e.message||'Could not save.');pushStep();}});
 async function go(delta){
   if(STEPS[S.step]==='review'&&delta>0)return finish();
+  if(simpleMode()&&STEPS[S.step]==='cities'&&delta>0)return finish();
   return jump(S.step+delta);
 }
 async function finish(){
   try{
     await save(STEPS.length-1,true);S.completed=true;renderSteps();
-    $('view').innerHTML='<div class="done-card"><b>You are set up.</b><p>Your business profile is saved. Opening your dashboard...</p></div>';
+    $('view').innerHTML='<div class="done-card"><b>You are set up.</b><p>Opening your profile, your control center...</p></div>';
     $('next').disabled=true;$('back').disabled=true;
-    setTimeout(()=>{location.href='/dashboard';},900);
+    setTimeout(()=>{location.href='/profile';},900);
   }catch(e){if(e)msg(e.message||'Could not save.');}
 }
 const SVC_EVERYDAY_ONLY=()=>document.querySelectorAll('.trade').forEach(c=>{c.checked=!SVC_ADDON.includes(c.value);});
@@ -599,7 +603,7 @@ document.addEventListener('change',e=>{if(e.target.classList&&e.target.classList
 document.addEventListener('click',async e=>{
   const st=e.target.closest('#steps [data-step]');if(st){await jump(Number(st.dataset.step));return;}
   const gt=e.target.closest('[data-go]');if(gt){e.preventDefault();await jump(STEPS.indexOf(OLD_STEPS[Number(gt.dataset.go)]));return;}
-  if(e.target.id==='exit'){e.preventDefault();try{await save(S.step,false);location.href='/dashboard';}catch(x){if(x)msg(x.message||'Could not save.');}}
+  if(e.target.id==='exit'){e.preventDefault();try{await save(S.step,false);location.href='/profile';}catch(x){if(x)msg(x.message||'Could not save.');}}
 });
 $('next').onclick=()=>go(1);$('back').onclick=()=>go(-1);
 document.addEventListener('click',async e=>{

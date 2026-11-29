@@ -20,6 +20,16 @@ h1{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:28px;margin:0}
 button,label.btn{font:inherit;font-weight:700;border:0;border-radius:8px;padding:9px 13px;background:#E8A33D;color:#0F1B2D;cursor:pointer;display:inline-block}
 button.ghost{background:#fff;border:1px solid #cfd5dc;font-weight:600}
 .pad{padding:14px 18px}
+.hub h2{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:22px;margin:18px 0 8px}
+.hc{background:#fff;border:1px solid rgba(15,27,45,.1);border-radius:12px;padding:14px 16px;margin:0 0 10px}
+.hc .top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.hc .top a{font-weight:700;font-size:14px;color:#0F1B2D}
+.hc .val{margin:6px 0 4px;font-size:15px}.hc .use{font-size:13px;color:#4A5568}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.pills span{background:#F1EEE7;border-radius:999px;padding:3px 10px;font-size:13px}
+.todo{color:#8a5a00}
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.tool{background:#fff;border:1px solid rgba(15,27,45,.1);border-radius:12px;padding:12px 14px;text-decoration:none;color:#0F1B2D;display:block}
+.tool b{display:block}.tool span{font-size:13px;color:#4A5568}
 .gs h2{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:24px;margin:0 0 2px}
 .bar{height:8px;background:#eceae4;border-radius:4px;margin:10px 0 6px}.bar i{display:block;height:8px;border-radius:4px;background:#E8A33D}
 .st{display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-top:1px solid #eee}
@@ -52,6 +62,19 @@ button.ghost{background:#fff;border:1px solid #cfd5dc;font-weight:600}
   <div class="row"><label class="btn">Choose profile picture<input type="file" id="f_avatar" accept="image/jpeg,image/png,image/webp" hidden></label><button class="ghost" id="r_avatar" type="button">Remove</button></div>
 </div>
 <div id="msg" class="muted" aria-live="polite"></div>
+<div class="hub">
+  <h2>Your business</h2>
+  <div id="hubcards"><div class="muted">Loading...</div></div>
+  <h2>Your tools</h2>
+  <div class="tools">
+    <a class="tool" href="/site"><b>My website</b><span>Build it, host it and share it. You see the price before you add anything.</span></a>
+    <a class="tool" href="/citypages"><b>City pages</b><span>A page for each town you serve, so local customers find you.</span></a>
+    <a class="tool" href="/ai-studio"><b>AI Studio</b><span>Pictures, colors and more, made with your AI credits.</span></a>
+    <a class="tool" href="/pulse"><b>Business health</b><span>Money in, money out and profit, from your real jobs.</span></a>
+    <a class="tool" href="/credits"><b>AI credits</b><span>See what you have and what each tool costs.</span></a>
+    <a class="tool" href="/brand"><b>Brand kit and campaigns</b><span>Your look, flyers and messages in one place.</span></a>
+  </div>
+</div>
 </main>
 <script>
 var $=function(i){return document.getElementById(i);};
@@ -93,5 +116,25 @@ fetch('/api/home').then(function(r){return r.ok?r.json():null;}).then(function(h
   var nk=P.next&&P.next.key;
   $('gl').innerHTML=P.steps.map(function(x){return '<div class="st '+(x.done?'done':(x.key===nk?'next':''))+'"><span class="dot">'+(x.done?'&#10003;':'')+'</span><div><b>'+esc(x.label)+'</b><span class="muted">'+esc(x.why)+'</span></div><a class="go" href="'+esc(x.link)+'">'+(x.done?'Open':esc(x.cta))+'</a></div>';}).join('');
 }).catch(function(){$('gs').style.display='none';});
+var TIERS={high:'High-cost market',average:'Average market',low:'Lower-cost or rural market'};
+var TRADE={interior:'Interior painting',exterior:'Exterior painting',commercial:'Commercial',new_construction:'New construction (builders)',power_washing:'Power washing',drywall:'Drywall repair',cabinets:'Cabinet painting',decks_fences:'Decks and fence staining',fencing:'Fence installation',remodeling:'Remodeling',epoxy_floors:'Epoxy floors',industrial:'Industrial coatings',accent_walls:'Accent walls',decorative_painting:'Decorative painting',decorative_texture:'Decorative texture',parking_lot_striping:'Parking lot striping',glow_paint:'Glow-in-the-dark paint'};
+function card(title,link,val,use,todo){return '<div class="hc"><div class="top"><b>'+esc(title)+'</b><a href="'+esc(link)+'">'+(todo?'Add':'Change')+'</a></div><div class="val'+(todo?' todo':'')+'">'+val+'</div><div class="use">'+esc(use)+'</div></div>';}
+function pills(a){return '<div class="pills">'+a.map(function(x){return '<span>'+esc(x)+'</span>';}).join('')+'</div>';}
+fetch('/api/profile').then(function(r){if(r.status===401){location.href='/login';throw 0;}return r.json();}).then(function(j){
+  var p=j.profile||{},c=p.company||{},l=p.labor||{},w=p.warranty||{},ins=p.insurance||{},m=p.materials||{},b=p.business||{},h='';
+  var addr=[c.address,[c.city,c.state].filter(Boolean).join(', '),c.zip].filter(Boolean).join(' ');
+  h+=card('Your painting company','/app#company',c.legalName?'<b>'+esc(c.legalName)+'</b><br>'+esc([c.phone,c.email].filter(Boolean).join('  |  '))+(addr?'<br>'+esc(addr):''):'Add your company name, phone and email.','Printed on every estimate, contract and invoice, so you type it once.',!c.legalName);
+  var tr=(p.trades||[]).map(function(t){return TRADE[t]||t;});
+  h+=card('What you do','/app#services',tr.length?pills(tr):'Choose the work you do.','Each service gets its own price list, and can get its own page on your website.',!tr.length);
+  var ct=p.cities||[];
+  h+=card('Cities you serve','/app#cities',ct.length?pills(ct):'Pick the towns you work in.','Each town can get its own page on your website. Write them on City pages.',!ct.length);
+  var rc=(j.rateCards||[]).length;
+  h+=card('Your prices','/app#pricing',rc?'Starting prices for your area are in use. Market: <b>'+esc(TIERS[(p.market||{}).tier]||'Average market')+'</b>':'Starting prices are not set yet.','Every estimate fills in from these. Change any number any time. Use the starting prices for your first year.',!rc);
+  var lv=[];if(l.crewSize)lv.push(l.crewSize+(Number(l.crewSize)===1?' person':' people')+' on your crew');if(l.hourlyRate)lv.push('$'+l.hourlyRate+' an hour');if(l.depositPct)lv.push(l.depositPct+'% deposit');if((b.payMethods||[]).length)lv.push('Accepts '+b.payMethods.length+' ways to pay');
+  h+=card('Crew and getting paid','/app#labor',lv.length?esc(lv.join('  |  ')):'Optional. Crew size and how customers pay you.','Used to price labor, set deposits and print how to pay on your invoices.',!lv.length);
+  var pv=[];if(w.laborMonths)pv.push(w.laborMonths+' month labor warranty');if(ins.carrier)pv.push('Insurance: '+ins.carrier+(ins.expires?' (expires '+ins.expires+')':''));if((m.brands||[]).length)pv.push((m.brands.length)+' paint brands');
+  h+=card('Promises and protection','/app#extras',pv.length?esc(pv.join('  |  ')):'Optional. Your warranty, insurance and paint brands.','Customers read your warranty before they say yes. Insurance is added whenever you are ready.',!pv.length);
+  $('hubcards').innerHTML=h;
+}).catch(function(x){if(x)$('hubcards').innerHTML='<div class="muted">Could not load your details.</div>';});
 fetch('/api/settings').then(function(r){if(r.status===401){location.href='/login';throw 0;}return r.json();}).then(function(j){$('nm').textContent=j.name||'Your company';show('cover');show('avatar');}).catch(function(){show('cover');show('avatar');});
 </script><script src="/nav.js"></script><script src="/helpvideo.js" defer></script><script src="/logo-apply.js"></script></body></html>
