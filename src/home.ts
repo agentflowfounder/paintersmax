@@ -201,13 +201,7 @@ export async function handleHome(request: Request, env: Env): Promise<Response> 
   const trial = co ? trialDaysLeft(co) : 0;
   if (trial > 0) attention.unshift({ type: "billing", link: "/dashboard#billing", text: `Your free trial has ${trial} day${trial === 1 ? "" : "s"} left. You have extra AI use until it ends. Choose a plan to keep it.` });
   if (pastDue) attention.unshift({ type: "billing", link: "/dashboard#billing", text: "Your last PaintersMax payment did not go through. Update your card so your plan stays active." });
-  if (!policy) {
-    attention.push({
-      type: "insurance",
-      link: "/insurance",
-      text: "No insurance policy on file. Add yours so PaintersMax can tell you if each job is covered. If you do not have coverage yet, the Insurance guide explains how it helps you win jobs and how to get it.",
-    });
-  } else {
+  if (policy) {
     try {
       const summary = sanitizeSummary(JSON.parse(policy.summary));
       const open = await env.DB.prepare("SELECT trade FROM jobs WHERE company_id = ? AND stage IN ('lead','bid','contract','scheduled','in_progress','punch')").bind(c).all<{ trade: string }>();
