@@ -60,13 +60,15 @@ export function parseGeocode(j: any): (City & { zip: string | null }) | null {
   return { key: cityKey(name, state), name, state, lat, lng, zip: comp("postal_code") || null };
 }
 
-export async function geocode(env: Env, query: string): Promise<(City & { zip: string | null }) | null> {
+export async function geocode(env: Env, query: string, why?: { msg?: string }): Promise<(City & { zip: string | null }) | null> {
   if (!env.GOOGLE_MAPS_SERVER_KEY) return null;
   const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(query)}&components=country:US&key=${env.GOOGLE_MAPS_SERVER_KEY}`;
   const res = await fetch(url).catch(() => null);
-  const g = res?.ok ? parseGeocode(await res.json().catch(() => null)) : null;
+  const gj: any = res?.ok ? await res.json().catch(() => null) : null;
+  const g = gj ? parseGeocode(gj) : null;
+  if (why && !g && gj?.status && gj.status !== "OK" && gj.status !== "ZERO_RESULTS") why.msg = `Geocoding: ${gj.status}${gj.error_message ? " - " + String(gj.error_message).replace(/key=\S+|AIza\S+/g, "").slice(0, 160) : ""}`;
   // The Geocoding API may not be switched on for the key. The Places API (New), which the address box already uses, can find the place instead.
-  return g ?? (await placesGeocode(env, query));
+  return g ?? (await placesGeocode(env, query, why));
 }
 
 /** Reads a Places API (New) text search answer into a city. Returns null when there is no usable result. */
@@ -86,7 +88,7 @@ export function parsePlacesSearch(j: any): (City & { zip: string | null }) | nul
   return { key: cityKey(name, state), name, state, lat, lng, zip: get("postal_code") || null };
 }
 
-async function placesGeocode(env: Env, query: string): Promise<(City & { zip: string | null }) | null> {
+async function placesGeocode(env: Env, query: string, why?: { msg?: string }): Promise<(City & { zip: string | null }) | null> {
   try {
     const base = env.PLACES_API_BASE ?? "https://places.googleapis.com";
     const res = await fetch(`${base}/v1/places:searchText`, {
@@ -94,7 +96,14 @@ async function placesGeocode(env: Env, query: string): Promise<(City & { zip: st
       headers: { "content-type": "application/json", "X-Goog-Api-Key": env.GOOGLE_MAPS_SERVER_KEY as string, "X-Goog-FieldMask": "places.location,places.addressComponents" },
       body: JSON.stringify({ textQuery: query, regionCode: "US", maxResultCount: 1 }),
     });
-    return res.ok ? parsePlacesSearch(await res.json()) : null;
+    if (!res.ok) {
+      if (why) {
+        const e: any = await res.json().catch(() => null);
+        why.msg = (why.msg ? why.msg + " | " : "") + `Places: ${res.status} ${String(e?.error?.status ?? "")} ${String(e?.error?.message ?? "").replace(/AIza\S+/g, "").slice(0, 200)}`.trim();
+      }
+      return null;
+    }
+    return parsePlacesSearch(await res.json());
   } catch {
     return null;
   }
@@ -428,8 +437,9 @@ export async function handleCities(request: Request, env: Env): Promise<Response
     if (!env.GOOGLE_MAPS_SERVER_KEY) return json({ error: "City lookup is not set up yet." }, 503);
     const base = await baseLocation(env, user.companyId, profile.company ?? {});
     if (!base) return json({ error: "Add your company address first (Your company info)." }, 400);
-    const g = await geocode(env, isZip ? q : /,/.test(q) ? q : `${q}, ${base.state}`);
-    if (!g || g.lat == null || g.lng == null) return json({ error: "I could not find that place. Try the city name and state." }, 404);
+    const why: { msg?: string } = {};
+    const g = await geocode(env, isZip ? q : /,/.test(q) ? q : `${q}, ${base.state}`, why);
+    if (!g || g.lat == null || g.lng == null) return json({ error: why.msg ? `City lookup is blocked by Google (${why.msg}). Tell support.` : "I could not find that place. Try the city name and state." }, why.msg ? 502 : 404);
     const d = Math.round(miles(base.lat, base.lng, g.lat, g.lng));
     if (d > radius) return json({ error: `${g.name}, ${g.state} is ${d} miles away. Your plan covers up to ${radius} miles.` }, 400);
     await saveCity(env, g);
