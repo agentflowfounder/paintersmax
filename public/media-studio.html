@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en"><head><link rel="icon" type="image/svg+xml" href="/favicon.svg"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Media Studio - PaintersMax</title><script src="/i18n.js" data-app></script>
+<link rel="stylesheet" href="/colorcode.css"><style>
+*{box-sizing:border-box}
+body{font-family:Inter,system-ui,sans-serif;background:#F7F5F1;color:#0F1B2D;margin:0}
+header{background:#0F1B2D;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+header b{font-family:Newsreader,Georgia,serif;font-size:19px;font-weight:500}
+main{max-width:980px;margin:0 auto;padding:16px 12px 80px}
+h1{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:28px;margin:8px 0}
+h2{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:20px;margin:0 0 8px}
+p.lead{color:#4A5568;margin-top:0}
+.card{background:#fff;border:1px solid rgba(15,27,45,.1);border-radius:10px;padding:16px;margin-bottom:14px}
+.muted{color:#4A5568;font-size:14px}
+.small{font-size:13px}
+.groups{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media(max-width:700px){.groups{grid-template-columns:1fr}}
+.grp h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:#4A5568;margin:0 0 6px}
+.pick{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;font:inherit;border:1px solid rgba(15,27,45,.15);background:#fff;border-radius:8px;padding:10px 12px;margin-bottom:6px;cursor:pointer;color:#0F1B2D}
+.pick[aria-pressed="true"]{border-color:#E8A33D;background:#fff8e6;box-shadow:0 0 0 2px #E8A33D inset}
+.pick[disabled]{opacity:.5;cursor:not-allowed}
+.pick span{font-weight:600}
+.pick em{font-style:normal;font-size:12px;color:#4A5568;white-space:nowrap;margin-left:8px}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+textarea,select,input[type=text]{width:100%;font:inherit;padding:10px;border:1px solid rgba(15,27,45,.2);border-radius:8px;background:#fff;color:#0F1B2D}
+textarea{min-height:90px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{font:inherit;font-size:13px;border:1px solid rgba(15,27,45,.15);background:#F7F5F1;border-radius:999px;padding:6px 10px;cursor:pointer;color:#0F1B2D}
+.ratios{display:flex;gap:6px;flex-wrap:wrap}
+.ratios button{font:inherit;border:1px solid rgba(15,27,45,.2);background:#fff;border-radius:8px;padding:8px 10px;cursor:pointer;color:#0F1B2D}
+.ratios button[aria-pressed="true"]{background:#0F1B2D;color:#fff}
+button.go,.btn{font:inherit;font-weight:700;border:0;border-radius:8px;padding:12px 16px;background:#E8A33D;color:#0F1B2D;cursor:pointer;text-decoration:none;display:inline-block}
+button.go[disabled]{opacity:.55;cursor:not-allowed}
+.btn.s,button.s{background:#eceae4;font-weight:600;padding:8px 10px;border:0;border-radius:8px;cursor:pointer;font:inherit;color:#0F1B2D}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.thumb{max-width:160px;max-height:120px;border-radius:8px;display:block;margin-top:8px}
+.note{background:#fff8e6;border-left:4px solid #E8A33D;padding:8px 10px;border-radius:6px;font-size:13px}
+.err{background:#fdecea;border-left:4px solid #b42318;padding:8px 10px;border-radius:6px;font-size:14px}
+.ok{background:#e9f6ee;border-left:4px solid #1f7a44;padding:8px 10px;border-radius:6px;font-size:14px}
+.jobs .job{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid rgba(15,27,45,.08);font-size:14px}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid #E8A33D;border-right-color:transparent;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.it{background:#fff;border:1px solid rgba(15,27,45,.1);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+.it .media{background:#0F1B2D;display:flex;align-items:center;justify-content:center;min-height:140px}
+.it img,.it video{width:100%;display:block;max-height:260px;object-fit:contain}
+.it audio{width:92%;margin:40px 0}
+.it .body{padding:10px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.ai{display:inline-block;font-size:11px;font-weight:700;background:#0F1B2D;color:#fff;border-radius:999px;padding:2px 8px;align-self:flex-start}
+.it .acts{display:flex;gap:6px;flex-wrap:wrap}
+.it .acts a,.it .acts button{font-size:13px}
+.clip{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+details.admin summary{cursor:pointer;font-weight:700}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.grid2 label{font-weight:500}
+.grid2 input[type=number]{width:100%;font:inherit;padding:8px;border:1px solid rgba(15,27,45,.2);border-radius:8px}
+table.cost{border-collapse:collapse;width:100%;font-size:13px;margin-top:8px}
+table.cost td,table.cost th{border-top:1px solid rgba(15,27,45,.08);padding:6px 4px;text-align:left}
+</style></head><body>
+<header><div><b>PaintersMax</b> Media Studio</div><div></div></header>
+<main>
+<h1 id="t_h1">Media Studio</h1>
+<p class="lead" id="t_lead">Make pictures, short videos, voice-overs and music for your posts, ads and website. Every item shows its credits before you start, and a failed try gives the credits back.</p>
+<div id="state"></div>
+<div id="admin"></div>
+
+<div class="card" id="maker" hidden>
+ <h2 id="t_what">1. What do you want to make?</h2>
+ <div class="groups" id="picks"></div>
+ <div id="form"></div>
+</div>
+
+<div class="card jobs" id="jobsCard" hidden><h2 id="t_making">Making now</h2><div id="jobs"></div></div>
+
+<div class="card"><div class="row" style="justify-content:space-between"><h2 id="t_lib" style="margin:0">My studio library</h2><span class="muted small" id="libCount"></span></div>
+ <p class="muted small" id="t_keep"></p>
+ <div class="lib" id="lib"><p class="muted">Loading...</p></div>
+</div>
+<p class="note" id="t_honest">Everything here is made with AI and is labeled that way. Never present it as a photo of your own finished job. For before-and-after posts, use your real photos.</p>
+</main>
+<script>
+(function(){
+var ES=window.PM_LANG==='es';
+var L=function(en,es){return ES?es:en;};
+var $=function(i){return document.getElementById(i);};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function api(u,body){return fetch(u,body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{}).then(function(r){if(r.status===401){location.href='/login';throw null;}return r.json().then(function(j){if(!r.ok){var e=new Error(j.error||L('Something went wrong.','Algo salió mal.'));e.reason=j.reason;throw e;}return j;});});}
+if(ES){$('t_h1').textContent='Estudio de medios';$('t_lead').textContent='Haga fotos, videos cortos, voces y música para sus publicaciones, anuncios y sitio web. Cada opción muestra sus créditos antes de empezar, y si algo falla le devolvemos los créditos.';$('t_what').textContent='1. ¿Qué quiere hacer?';$('t_making').textContent='Haciéndose ahora';$('t_lib').textContent='Mi biblioteca';$('t_honest').textContent='Todo lo de aquí está hecho con IA y lleva esa etiqueta. Nunca lo presente como foto de su propio trabajo. Para antes y después, use sus fotos reales.';}
+
+var NAMES={
+ image_draft:[L('Quick picture','Foto rápida'),L('Fast draft to try ideas','Borrador rápido para probar ideas')],
+ image:[L('Quality picture','Foto de calidad'),L('Sharp picture for posts and ads','Foto nítida para publicaciones y anuncios')],
+ edit:[L('Edit my photo','Editar mi foto'),L('Change a photo you upload','Cambie una foto que suba')],
+ video:[L('Short video','Video corto'),L('6 seconds, from a photo or words','6 segundos, de una foto o de palabras')],
+ video_pro:[L('Premium video','Video premium'),L('5 seconds, smoothest motion, from a photo','5 segundos, movimiento más suave, de una foto')],
+ voice:[L('Voice-over','Voz'),L('A voice reads your script (ElevenLabs)','Una voz lee su texto (ElevenLabs)')],
+ music:[L('Background music','Música de fondo'),L('30 seconds, no singing','30 segundos, sin canto')]
+};
+var GROUPS=[[L('Pictures','Fotos'),['image_draft','image','edit']],[L('Video','Video'),['video','video_pro']],[L('Sound','Sonido'),['voice','music']]];
+var IDEAS={
+ image_draft:[L('Freshly painted living room in warm white, sunny afternoon, realistic photo','Sala recién pintada en blanco cálido, tarde soleada, foto realista'),L('Two-story Texas home with new navy siding and white trim at golden hour','Casa de dos pisos en Texas con fachada azul marino nueva y molduras blancas al atardecer')],
+ image:[L('Bright kitchen with freshly painted sage green cabinets, realistic interior photo','Cocina luminosa con gabinetes recién pintados en verde salvia, foto realista'),L('Painter rolling paint on a wall seen from behind, drop cloth and blue tape, bright room','Pintor pasando el rodillo en una pared visto de espaldas, lona y cinta azul, cuarto luminoso'),L('Holiday promo background: cozy painted living room with a Christmas tree, empty space on the left for text','Fondo para promoción navideña: sala acogedora con árbol de Navidad, espacio libre a la izquierda para texto')],
+ edit:[L('Repaint the house exterior a light gray with white trim. Keep everything else the same.','Pinte el exterior de la casa gris claro con molduras blancas. Deje todo lo demás igual.'),L('Make the photo brighter and clean up the clutter on the floor','Haga la foto más luminosa y quite el desorden del piso'),L('Change the accent wall to deep navy blue','Cambie la pared de acento a azul marino oscuro')],
+ video:[L('Slow camera push toward a freshly painted wall as soft morning light moves across it','Cámara que se acerca despacio a una pared recién pintada mientras entra la luz de la mañana'),L('Camera glides along clean white trim of a freshly painted home at sunset','La cámara recorre las molduras blancas de una casa recién pintada al atardecer')],
+ video_pro:[L('Slow, smooth camera move around the room. Keep the scene as it is.','Movimiento de cámara lento y suave por el cuarto. Deje la escena igual.'),L('Gentle push in toward the front door, leaves moving in the breeze','Acercamiento suave hacia la puerta principal, hojas moviéndose con la brisa')],
+ voice:[L('Need your home painted before the holidays? Call us today for a free estimate. Licensed, insured, and on time.','¿Necesita pintar su casa antes de las fiestas? Llámenos hoy para un estimado gratis. Con licencia, asegurados y puntuales.')],
+ music:[L('Upbeat friendly acoustic guitar with light percussion for a home improvement promo','Guitarra acústica alegre con percusión suave para un anuncio de mejoras del hogar'),L('Calm warm piano for a before and after slideshow','Piano tranquilo y cálido para una presentación de antes y después')]
+};
+var S={st:null,pick:'',ratio:'4:5',image:'',busy:false,poll:{}};
+
+function stateBox(){
+ var st=S.st,h='';
+ if(!st.on){
+  var why={off:L('Media Studio is not turned on yet.','El estudio de medios aún no está activado.'),no_key:L('Media Studio is waiting for its AI key.','El estudio espera su clave de IA.'),no_storage:L('Media Studio is waiting for file storage.','El estudio espera el almacenamiento de archivos.'),paused:L('AI help is paused right now.','La ayuda de IA está en pausa.')}[st.why]||'';
+  h='<div class="note">'+esc(why)+' '+esc(L('You can still look at your library.','Aún puede ver su biblioteca.'))+'</div>';
+ }else{
+  h='<p class="muted small">'+esc(L('Today: ','Hoy: '))+st.today.runs+' / '+st.today.maxRuns+esc(L(' made',' hechos'))+' · '+esc(L('videos ','videos '))+st.today.videos+' / '+st.today.maxVideos+(st.free?' · <b>'+esc(L('PaintersMax team: no credits used','Equipo PaintersMax: sin créditos'))+'</b>':' · <a href="/credits">'+esc(L('AI credits','Créditos de IA'))+'</a>')+'</p>';
+ }
+ $('state').innerHTML=h;
+ $('maker').hidden=!st.on;
+}
+
+function drawPicks(){
+ var by={};S.st.presets.forEach(function(p){by[p.id]=p;});
+ $('picks').innerHTML=GROUPS.map(function(g){return '<div class="grp"><h3>'+esc(g[0])+'</h3>'+g[1].map(function(id){var p=by[id];if(!p)return '';var lock=p.isVideo&&S.st.videoLocked;return '<button class="pick" data-id="'+id+'" aria-pressed="'+(S.pick===id)+'"'+(lock?' disabled title="'+esc(L('Videos come with a paid plan.','Los videos vienen con un plan de pago.'))+'"':'')+'><span>'+esc(NAMES[id][0])+'<br><small class="muted" style="font-weight:400">'+esc(lock?L('Paid plans','Planes de pago'):NAMES[id][1])+'</small></span><em>'+(S.st.free?esc(L('free for team','gratis equipo')):p.credits+' '+esc(p.credits===1?L('credit','crédito'):L('credits','créditos')))+'</em></button>';}).join('')+'</div>';}).join('');
+ [].forEach.call($('picks').querySelectorAll('.pick'),function(b){b.onclick=function(){S.pick=b.dataset.id;S.image='';drawPicks();drawForm();};});
+}
+
+function shrink(file,cb){
+ var img=new Image(),url=URL.createObjectURL(file);
+ img.onload=function(){var m=1536,w=img.naturalWidth,h=img.naturalHeight,k=Math.min(1,m/Math.max(w,h));var c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);cb(c.toDataURL('image/jpeg',0.86));};
+ img.onerror=function(){URL.revokeObjectURL(url);cb('');};
+ img.src=url;
+}
+
+function drawForm(){
+ var id=S.pick,f=$('form');
+ if(!id){f.innerHTML='<p class="muted">'+esc(L('Pick one above to start.','Elija una opción para empezar.'))+'</p>';return;}
+ var p=S.st.presets.filter(function(x){return x.id===id;})[0];
+ var h='<h2 style="margin-top:16px">2. '+esc(L('Describe it','Descríbalo'))+'</h2>';
+ if(p.needsImage!=='no'){
+  h+='<label for="ph">'+esc(p.needsImage==='yes'?L('Your photo (needed)','Su foto (necesaria)'):L('Start from a photo (optional)','Empezar con una foto (opcional)'))+'</label><input type="file" id="ph" accept="image/jpeg,image/png,image/webp"><img id="phv" class="thumb" alt="" hidden>';
+  if(id==='edit')h+='<p class="muted small">'+esc(L('Use photos you took or have the right to use. Never edit a customer photo to show work you did not do.','Use fotos suyas o que tenga derecho a usar. Nunca edite una foto para mostrar trabajo que no hizo.'))+'</p>';
+ }
+ if(id==='voice'){
+  h+='<label for="pr">'+esc(L('What should the voice say? (up to 800 letters, about 50 seconds)','¿Qué debe decir la voz? (hasta 800 letras, unos 50 segundos)'))+'</label><textarea id="pr" maxlength="800"></textarea>';
+  h+='<div class="row"><div style="flex:1;min-width:160px"><label for="vo">'+esc(L('Voice','Voz'))+'</label><select id="vo">'+S.st.voices.map(function(v){return '<option>'+esc(v)+'</option>';}).join('')+'</select></div><div style="flex:1;min-width:160px"><label for="lg">'+esc(L('Language','Idioma'))+'</label><select id="lg"><option value="en">English</option><option value="es"'+(ES?' selected':'')+'>Español</option></select></div></div>';
+ }else{
+  h+='<label for="pr">'+esc(id==='edit'?L('What should change?','¿Qué debe cambiar?'):id==='music'?L('What should it sound like?','¿Cómo debe sonar?'):L('What should it show?','¿Qué debe mostrar?'))+'</label><textarea id="pr" maxlength="1200"></textarea>';
+ }
+ h+='<div class="chips">'+(IDEAS[id]||[]).map(function(t,i){return '<button type="button" class="chip" data-i="'+i+'">'+esc(L('Idea','Idea'))+' '+(i+1)+': '+esc(t.length>60?t.slice(0,58)+'…':t)+'</button>';}).join('')+'</div>';
+ if(id==='image'||id==='image_draft'){
+  h+='<label>'+esc(L('Shape','Forma'))+'</label><div class="ratios" id="ra">'+[['1:1',L('Square post','Cuadrado')],['4:5',L('Instagram / Facebook','Instagram / Facebook')],['9:16',L('Story / Reel / TikTok','Historia / Reel / TikTok')],['16:9',L('Website banner / YouTube','Banner / YouTube')]].map(function(r){return '<button type="button" data-r="'+r[0]+'" aria-pressed="'+(S.ratio===r[0])+'">'+esc(r[1])+' <small>'+r[0]+'</small></button>';}).join('')+'</div>';
+ }
+ if(id==='video')h+='<p class="muted small">'+esc(L('With a photo, the video keeps the photo’s shape. Without one, it is wide (16:9).','Con foto, el video mantiene la forma de la foto. Sin foto, sale ancho (16:9).'))+'</p>';
+ if(p.isVideo)h+='<p class="muted small">'+esc(L('Videos take 1 to 4 minutes. You can leave this page; it keeps working.','Los videos tardan de 1 a 4 minutos. Puede salir de esta página; sigue trabajando.'))+'</p>';
+ h+='<div class="row" style="margin-top:14px"><button class="go" id="go">'+esc(L('Make it','Hacerlo'))+' · '+(S.st.free?esc(L('no credits','sin créditos')):p.credits+' '+esc(p.credits===1?L('credit','crédito'):L('credits','créditos')))+'</button><span id="msg" role="status" class="small"></span></div>';
+ f.innerHTML=h;
+ [].forEach.call(f.querySelectorAll('.chip'),function(c){c.onclick=function(){$('pr').value=IDEAS[id][+c.dataset.i];$('pr').focus();};});
+ var ra=$('ra');if(ra)[].forEach.call(ra.querySelectorAll('button'),function(b){b.onclick=function(){S.ratio=b.dataset.r;[].forEach.call(ra.querySelectorAll('button'),function(x){x.setAttribute('aria-pressed',String(x===b));});};});
+ var ph=$('ph');if(ph)ph.onchange=function(){var file=ph.files[0];if(!file)return;shrink(file,function(d){S.image=d;var v=$('phv');if(d){v.src=d;v.hidden=false;}else{msg(L('That photo could not be read. Try a JPG or PNG.','No se pudo leer la foto. Pruebe un JPG o PNG.'),true);}});};
+ $('go').onclick=run;
+}
+function msg(t,bad){var m=$('msg');if(m){m.className='small '+(bad?'err':'ok');m.textContent=t;}}
+
+function run(){
+ if(S.busy)return;
+ var id=S.pick,body={preset:id,ratio:S.ratio,image:S.image||undefined};
+ var pr=$('pr').value.trim();
+ if(id==='voice'){body.text=pr;body.voice=$('vo').value;body.lang=$('lg').value;}else body.prompt=pr;
+ S.busy=true;$('go').disabled=true;msg(L('Sending...','Enviando...'));
+ api('/api/studio/run',body).then(function(j){
+  msg(L('Started. It shows in your library when ready.','Empezó. Aparecerá en su biblioteca cuando esté listo.'));
+  S.st.today.runs++;if(S.st.presets.some(function(p){return p.id===id&&p.isVideo;}))S.st.today.videos++;stateBox();
+  addJob(j.job);
+ }).catch(function(e){if(e)msg(e.message,true);}).then(function(){S.busy=false;var g=$('go');if(g)g.disabled=false;});
+}
+
+var JOBS={};
+function addJob(job){JOBS[job.id]=job;drawJobs();watch(job.id);}
+function drawJobs(){
+ var ids=Object.keys(JOBS);$('jobsCard').hidden=!ids.length;
+ $('jobs').innerHTML=ids.map(function(k){var j=JOBS[k];var s=j.state==='failed'?'<span class="err" style="padding:2px 6px">'+esc(j.error||L('Failed','Falló'))+'</span>':j.state==='done'?'<b>'+esc(L('Ready','Listo'))+'</b>':'<span><span class="spin"></span>'+esc(j.state==='queued'?L('Waiting in line','En espera'):L('Working','Trabajando'))+'</span>';return '<div class="job"><span>'+esc((NAMES[j.preset]||[''])[0])+': '+esc(j.text.slice(0,80))+'</span>'+s+'</div>';}).join('');
+}
+function watch(id){
+ if(S.poll[id])return;
+ var tick=function(){api('/api/studio/job?id='+id).then(function(r){JOBS[id]=r.job;drawJobs();if(r.job.state==='done'){delete S.poll[id];setTimeout(function(){delete JOBS[id];drawJobs();},8000);library();return;}if(r.job.state==='failed'){delete S.poll[id];return;}S.poll[id]=setTimeout(tick,5000);}).catch(function(){S.poll[id]=setTimeout(tick,10000);});};
+ S.poll[id]=setTimeout(tick,4000);
+}
+
+function library(){
+ api('/api/studio/library').then(function(r){
+  var items=r.items;$('libCount').textContent=items.length+' / '+S.st.maxItems;
+  if(!items.length){$('lib').innerHTML='<p class="muted">'+esc(L('Nothing here yet. What you make shows up here.','Aún no hay nada. Lo que haga aparecerá aquí.'))+'</p>';return;}
+  $('lib').innerHTML=items.map(function(i){
+   var m=i.type==='image'?'<img loading="lazy" src="'+i.src+'" alt="'+esc(L('Made with AI: ','Hecho con IA: ')+i.text.slice(0,100))+'">':i.type==='video'?'<video controls playsinline preload="metadata" src="'+i.src+'"></video>':'<audio controls preload="none" src="'+i.src+'"></audio>';
+   return '<div class="it" data-id="'+i.id+'"><div class="media">'+m+'</div><div class="body"><span class="ai">'+esc(L('Made with AI','Hecho con IA'))+'</span><b>'+esc((NAMES[i.preset]||[''])[0])+'</b><span class="muted clip">'+esc(i.text)+'</span><span class="muted">'+esc(i.at.slice(0,10))+'</span><div class="acts"><a class="btn s" href="'+i.src+'&dl=1">'+esc(L('Download','Descargar'))+'</a><button class="s" data-a="fav" aria-pressed="'+i.fav+'">'+(i.fav?'★ '+esc(L('Kept','Guardado')):'☆ '+esc(L('Keep','Guardar')))+'</button><button class="s" data-a="del">'+esc(L('Delete','Borrar'))+'</button></div></div></div>';
+  }).join('');
+  [].forEach.call($('lib').querySelectorAll('.it'),function(card){
+   var id=card.dataset.id,it=items.filter(function(x){return x.id===id;})[0];
+   card.querySelector('[data-a=fav]').onclick=function(){api('/api/studio/library',{id:id,fav:!it.fav}).then(library).catch(function(e){if(e)alertBox(e.message);});};
+   var del=card.querySelector('[data-a=del]');
+   del.onclick=function(){if(del.dataset.sure){api('/api/studio/library',{id:id,remove:true}).then(library).catch(function(e){if(e)alertBox(e.message);});return;}del.dataset.sure='1';del.textContent=L('Tap again to delete','Toque otra vez para borrar');setTimeout(function(){if(del.isConnected){delete del.dataset.sure;del.textContent=L('Delete','Borrar');}},4000);};
+  });
+ }).catch(function(e){if(e)$('lib').innerHTML='<p class="err">'+esc(e.message)+'</p>';});
+}
+function alertBox(t){$('state').insertAdjacentHTML('beforeend','<p class="err">'+esc(t)+'</p>');}
+
+function adminBox(){
+ var m=S.st.manage;if(!m){$('admin').innerHTML='';return;}
+ var s=m.settings;
+ var rows=S.st.presets.map(function(p){return '<tr><td>'+esc(NAMES[p.id][0])+'</td><td>'+p.credits+'</td></tr>';}).join('');
+ $('admin').innerHTML='<div class="card"><details class="admin"'+(s.enabled?'':' open')+'><summary>Owner settings (only you see this)</summary>'+
+ ((!s.enabled||!m.falKey||!m.storage)?'<p class="note">The create form (step 1, What do you want to make?) appears above your library once all three are true: fal key found, file storage found, and Studio on for clients ticked and saved. '+(!m.falKey?'The fal key is read when the site is deployed: after adding FAL_KEY in Cloudflare, the next deploy picks it up.':'')+'</p>':'')+'<p class="small">fal key: <b>'+(m.falKey?'found':'missing')+'</b> · file storage: <b>'+(m.storage?'found':'missing')+'</b> · studio fal spend this month: <b>$'+m.monthSpentUsd.toFixed(2)+'</b> of $'+s.monthlyUsd.toFixed(2)+'</p>'+
+ '<div class="grid2"><label><input type="checkbox" id="sOn"'+(s.enabled?' checked':'')+'> Studio on for clients</label><label><input type="checkbox" id="sPaid"'+(s.videoPaidOnly?' checked':'')+'> Videos only on paid plans</label>'+
+ '<label>Runs per client per day<input type="number" id="sRuns" min="1" max="200" value="'+s.dailyRuns+'"></label><label>Videos per client per day<input type="number" id="sVid" min="0" max="50" value="'+s.dailyVideos+'"></label>'+
+ '<label>Monthly fal cap for the studio ($)<input type="number" id="sUsd" min="0" step="5" value="'+s.monthlyUsd+'"></label><label>Keep items (days, starred kept)<input type="number" id="sKeep" min="7" value="'+s.keepDays+'"></label></div>'+
+ '<div class="row" style="margin-top:10px"><button class="go" id="sSave">Save</button><span id="sMsg" class="small"></span></div>'+
+ '<table class="cost"><tr><th>Item</th><th>Credits</th></tr>'+rows+'</table><p class="muted small">Credit prices are set in code (src/credits.ts). The monthly cap stops the studio for everyone once reached; the real bill is on your fal dashboard.</p></details></div>';
+ $('sSave').onclick=function(){api('/api/studio',{settings:{enabled:$('sOn').checked,videoPaidOnly:$('sPaid').checked,dailyRuns:+$('sRuns').value,dailyVideos:+$('sVid').value,monthlyUsd:+$('sUsd').value,keepDays:+$('sKeep').value}}).then(function(){$('sMsg').textContent='Saved.';load();}).catch(function(e){if(e)$('sMsg').textContent=e.message;});};
+}
+
+function load(){
+ api('/api/studio').then(function(st){
+  S.st=st;stateBox();adminBox();
+  $('t_keep').textContent=L('Items are kept '+st.keepDays+' days. Tap Keep to save one for good.','Se guardan '+st.keepDays+' días. Toque Guardar para conservarlo siempre.');
+  if(st.on){drawPicks();drawForm();}
+  st.jobs.forEach(function(j){JOBS[j.id]=j;watch(j.id);});drawJobs();
+  library();
+ }).catch(function(e){if(e)$('state').innerHTML='<p class="err">'+esc(e.message)+'</p>';});
+}
+load();
+})();
+</script><script src="/nav.js"></script><script src="/logo-apply.js"></script><script src="/pmhelp.js"></script></body></html>

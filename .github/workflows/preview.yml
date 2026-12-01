@@ -52,6 +52,32 @@ jobs:
         if: steps.gate.outputs.ok == '1'
         run: npm test && npx tsc --noEmit
 
+      - name: Refresh secrets if Previews Base gained new ones
+        # Cloudflare copies Previews Base secrets into a Preview only when that Preview is first created.
+        # A secret added to Previews Base later (like FAL_KEY) never reaches an existing Preview, even after rebuilds.
+        # So: if Base has a secret this Preview lacks, delete the Preview here; the next step creates it fresh with every Base secret.
+        # Same address afterwards. Only secret NAMES are compared and printed, never values.
+        if: steps.gate.outputs.ok == '1'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          NAME: pr-${{ github.event.pull_request.number }}
+        run: |
+          BASE=$(npx wrangler preview base-config secret list --json 2>/dev/null | jq -r '.[].name' | sort -u || true)
+          if ! HAVE_JSON=$(npx wrangler preview secret list --name "$NAME" --json 2>/dev/null); then
+            echo "Preview $NAME does not exist yet (or could not be read). It will be created with all Base secrets."; exit 0
+          fi
+          HAVE=$(echo "$HAVE_JSON" | jq -r '.[].name' | sort -u)
+          echo "Previews Base secrets: $(echo $BASE)"
+          echo "Secrets on $NAME: $(echo $HAVE)"
+          MISSING=$(comm -23 <(echo "$BASE") <(echo "$HAVE") | grep -v '^$' || true)
+          if [ -n "$MISSING" ]; then
+            echo "Missing on $NAME: $(echo $MISSING). Recreating the Preview so it gets them."
+            npx wrangler preview delete --name "$NAME" -y
+          else
+            echo "Nothing missing."
+          fi
+
       - name: Build the preview
         id: preview
         if: steps.gate.outputs.ok == '1'

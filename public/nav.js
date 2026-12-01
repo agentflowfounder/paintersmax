@@ -16,7 +16,7 @@
     { name: 'Estimates and prices', hint: 'Your prices, rate sheets and paint costs', links: [['/app', 'My prices'], ['/builders', 'Builder rates'], ['/materials', 'Materials and tools'], ['/vendors', 'Paint stores and prices']] },
     { name: 'Money', hint: 'Expenses, mileage and how the business is doing', links: [['/records', 'Records'], ['/pulse', 'Business health', ['/analysis']]] },
     { name: 'Marketing', hint: 'Get found and win more work', links: [['/site', 'My website', ['/device-preview']], ['/citypages', 'City pages'], ['/brand', 'Brand kit and campaigns'], ['/import', 'Import customers']] },
-    { name: 'Studio', hint: 'AI tools for colors, logos and pictures', links: [['/ai-studio', 'AI Studio'], ['/colors', 'Color preview'], ['/logo-studio', 'Logo studio']] },
+    { name: 'Studio', hint: 'AI tools for colors, logos, pictures and video', links: [['/ai-studio', 'AI Studio'], ['/media-studio', 'Media Studio'], ['/colors', 'Color preview'], ['/logo-studio', 'Logo studio']] },
     { name: 'My business', hint: 'Your profile, insurance and plan', links: [['/profile', 'My profile'], ['/dashboard#settings', 'Business details'], ['/insurance', 'Insurance', ['/insurance-guide']], ['/grow', 'Grow your business'], ['/credits', 'Plan and AI credits']] },
   ];
   var HELP = [['/help', 'Help'], ['/lessons', 'Lessons'], ['/feedback', 'Feedback']];
