@@ -50,6 +50,7 @@ import { handleWeather } from "./weather.ts";
 import { handleLogoActive, handleLogoFile, handleLogoPublic, handleLogos } from "./logos.ts";
 import { handleLogoSettings, handleLandingAdmin, handleLandingPage, handleLpEvent } from "./landing.ts";
 import { handlePublicMedia, handleSandbox, handleSandboxFile, handleSandboxItem, handleSandboxJob, handleSandboxLibrary, handleSandboxModel, handleSandboxModels, handleSandboxRun, sandboxCleanup } from "./sandbox.ts";
+import { handleStudio, handleStudioFile, handleStudioJob, handleStudioLibrary, handleStudioRun, studioCleanup } from "./studio.ts";
 import { handleTemplatePacks } from "./sitepacks.ts";
 import { handleImageAi, handleImageAiSettings, handleTemplateSlotImage, handleTemplateSlotImageGet, handleTemplateThumb, handleTemplateThumbGet, handleTemplatesAdmin } from "./sitetemplatesapi.ts";
 import { handleDemo } from "./demo.ts";
@@ -469,6 +470,7 @@ export default {
     ctx.waitUntil(refreshStaleCities(env).catch((err) => console.error("city refresh failed", String(err))));
     // Once a day (the 09:00 UTC run): AI sandbox items past their keep window.
     const at = new Date(_event.scheduledTime);
+    if (at.getUTCHours() === 9 && at.getUTCMinutes() < 5) ctx.waitUntil(studioCleanup(env).catch((err) => console.error("studio cleanup failed", String(err))));
     if (at.getUTCHours() === 9 && at.getUTCMinutes() < 5) ctx.waitUntil(sandboxCleanup(env).catch((err) => console.error("sandbox cleanup failed", String(err))));
     if (at.getUTCHours() === 9 && at.getUTCMinutes() < 5) ctx.waitUntil(syncTierDemos(env).catch((err) => console.error("tier demo sync failed", String(err))));
     // Once a day (the 12:00 UTC run, 6 AM in Texas): welcome credits that waited because yesterday's sign-ups were over the ceiling.
@@ -760,6 +762,7 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
       "/api/weather": handleWeather, "/api/logos": handleLogos, "/api/logos/active": handleLogoActive, "/api/logos/public": handleLogoPublic, "/api/lp/event": handleLpEvent, "/api/admin/landing": handleLandingAdmin, "/api/admin/pm-logo": handleLogoSettings, "/api/help-videos": handleHelpVideos, "/api/admin/help-videos": handleHelpVideosAdmin, "/api/youtube/search": handleYoutubeSearch,
       "/api/admin/sandbox": handleSandbox, "/api/admin/sandbox/models": handleSandboxModels, "/api/admin/sandbox/model": handleSandboxModel, "/api/admin/sandbox/run": (r, e) => handleSandboxRun(r, e),
       "/api/admin/sandbox/job": (r, e) => handleSandboxJob(r, e), "/api/admin/sandbox/library": handleSandboxLibrary, "/api/admin/sandbox/item": handleSandboxItem, "/api/admin/sandbox/file": handleSandboxFile,
+      "/api/studio": handleStudio, "/api/studio/run": (r, e) => handleStudioRun(r, e), "/api/studio/job": (r, e) => handleStudioJob(r, e), "/api/studio/library": handleStudioLibrary, "/api/studio/file": handleStudioFile,
       "/api/reviews": handleSiteReviews, "/api/review/submit": handleReviewSubmit,
       "/api/dir/lead": handleDirLead, "/api/dir/claim": handleDirClaim, "/api/dir/me": handleDirMe, "/api/dir/admin": handleDirAdmin,
     };

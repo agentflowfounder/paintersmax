@@ -13,6 +13,7 @@ export const FEATURE_LABELS: Record<Feature, string> = {
   hd_render: "HD color renders", ai_assistant: "Job assistant questions", insurance_scan: "Insurance policy reads", ai_detailed: "Detailed answers",
   photo_analysis: "Photo analysis", ai_deep: "Step-by-step deep answers", receipt_read: "Receipt reads", bank_read: "Bank statement reads",
   quote_helper: "Quote helper", estimate_draft: "Estimate drafts", help_chat: "Help chat", vehicle_read: "Vehicle photo reads", color_repaint: "Color previews on a photo", site_write: "Website writing help", site_image: "Website photos made with AI", logo_design: "Logo designs", site_image_draft: "Website photo drafts made with AI",
+  studio_image_draft: "Studio quick pictures", studio_image: "Studio quality pictures", studio_edit: "Studio photo edits", studio_video: "Studio short videos", studio_video_pro: "Studio premium videos", studio_voice: "Studio voice-overs", studio_music: "Studio music",
 };
 
 /** The Stripe Checkout form for one top-up (a single payment, not a subscription). */

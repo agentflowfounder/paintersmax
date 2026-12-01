@@ -73,6 +73,8 @@ export const CREDIT_COST: Record<Feature, number> = {
   ai_quote: 1, ai_estimate: 1, ai_invoice: 1, photo_tag: 1, smart_select: 1, hd_render: 5, ai_assistant: 1, insurance_scan: 2,
   ai_detailed: 2, photo_analysis: 2, ai_deep: 3, receipt_read: 1, bank_read: 2, quote_helper: 1, estimate_draft: 1, help_chat: 1, vehicle_read: 1,
   color_repaint: 3, site_write: 1, site_image: 3, site_image_draft: 1, logo_design: 1,
+  // Media Studio (2026-12-01). fal cost per use: about $0.005, $0.05, $0.08, $0.16, $0.35, $0.032, $0.075; a credit sells for $0.077 to $0.10.
+  studio_image_draft: 1, studio_image: 2, studio_edit: 3, studio_video: 5, studio_video_pro: 10, studio_voice: 1, studio_music: 2,
 };
 
 export interface Grant {
