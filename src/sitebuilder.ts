@@ -14,7 +14,9 @@ import {
   type Door, type DoorRecord, type Site,
 } from "./sitecore.ts";
 import { handleReviewsApi, shownReviews } from "./reviews.ts";
-import { siteRobots, siteSitemap } from "./siterender.ts";
+import { siteSitemap } from "./siterender.ts";
+import { findSamplePhotos, sampleBlockers } from "./samplephotos.ts";
+import { readAiTrain, writeAiTrain } from "./crawl.ts";
 import { configOf } from "../templates/configs.ts";
 import { bumpDaily, callFal, loadImageAiSettings, modelInput, NO_AI_SLOTS, promptFor, unbumpDaily } from "./imageai.ts";
 import { CREDIT_COST } from "./credits.ts";
@@ -241,6 +243,7 @@ export async function handleSiteApi(request: Request, env: Env, ctx?: ExecutionC
       photoStorage: !!env.FILES,
       imageAi: await loadImageAiSettings(env).then((x) => ({ on: x.enabled && !!env.FAL_KEY && !!env.FILES && door !== "free", dailyCap: x.dailyCap, draftCredits: CREDIT_COST.site_image_draft, qualityCredits: CREDIT_COST.site_image })).catch(() => ({ on: false, dailyCap: 0, draftCredits: 1, qualityCredits: 3 })),
       stripe: !!env.STRIPE_SECRET_KEY,
+      aiTraining: (await readAiTrain(env, co.id)).on,
     });
   }
   if (request.method !== "POST") return json({ error: "Not found." }, 404);
@@ -266,9 +269,19 @@ export async function handleSiteApi(request: Request, env: Env, ctx?: ExecutionC
     }
     const blockers = publishBlockers(r.site);
     if (blockers.length) return json({ error: "Fix these first:", blockers }, 400);
+    // D37: no sample photos on a published site.
+    const samples = await samplePhotoBlockers(env, co, r.site, reg, door);
+    if (samples.length) return json({ error: "Fix these first:", blockers: samples, over: null }, 400);
     const publishedAt = new Date().toISOString();
     await setKv(env, liveKey(co.id), JSON.stringify({ site: r.site, publishedAt }));
     return json({ ok: true, publishedAt, site: r.site, origin: await siteOrigin(env, co.slug) });
+  }
+  if (action === "ai_training") {
+    // D41: the painter decides whether AI companies may train on their published site (default on). Search and AI answers are not affected.
+    const on = b?.on !== false;
+    await writeAiTrain(env, co.id, on, by);
+    if (a.viewAs) await audit(env, co.id, by, "AI training", on ? "on" : "off");
+    return json({ ok: true, aiTraining: on });
   }
   if (action === "unpublish") {
     await env.DB.prepare("DELETE FROM app_settings WHERE key = ?").bind(liveKey(co.id)).run();
@@ -323,7 +336,7 @@ export async function handleSiteApi(request: Request, env: Env, ctx?: ExecutionC
     }
     const id = crypto.randomUUID().replace(/-/g, "").slice(0, 20);
     await env.FILES.put(`site/${co.id}/${id}`, out.bytes, { httpMetadata: { contentType: out.type, cacheControl: "public, max-age=31536000, immutable" } });
-    const meta = { id, alt: `${sl.alt[lang]} (${lang === "es" ? "imagen hecha con IA" : "AI-made picture"})`.slice(0, 160), w: out.w || sl.w, h: out.h || sl.h, bytes: out.bytes.byteLength, at: new Date().toISOString(), ai: true };
+    const meta = { id, alt: `${sl.alt[lang]} (${lang === "es" ? "Foto de muestra" : "Sample photo"})`.slice(0, 160), w: out.w || sl.w, h: out.h || sl.h, bytes: out.bytes.byteLength, at: new Date().toISOString(), ai: true };
     cur.photos.push(meta);
     await setKv(env, draftKey(co.id), JSON.stringify(cur));
     await audit(env, co.id, by, "AI picture", `${sl.slot} ${feature}`);
@@ -552,6 +565,13 @@ async function renderContext(env: Env, co: CompanyRow, site: Site, origin: strin
   };
 }
 
+/** D37: every page drawn as it would be published, then checked for sample photos (src/samplephotos.ts). */
+async function samplePhotoBlockers(env: Env, co: CompanyRow, site: Site, reg: Registry, door: Door): Promise<string[]> {
+  const base = await renderContext(env, co, site, "https://example.invalid");
+  const htmls = site.pages.map((page) => renderWithTemplate({ ...base, page, link: (p: string) => p, quoteHref: "/quote" }, { reg, door, balance: null, langHref: "/" }));
+  return sampleBlockers(findSamplePhotos(htmls, site, co.id));
+}
+
 /** GET /api/site/preview?path=/about[&as=]: the draft as visitors would see it, marked as a preview and hidden from search engines. */
 export async function handleSitePreview(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
@@ -591,7 +611,6 @@ export async function serveTenantSite(env: Env, slug: string, pathname: string, 
   const co = await env.DB.prepare("SELECT id, slug, name, plan, settings, notify_email, created_at FROM companies WHERE slug = ?").bind(slug).first<CompanyRow>();
   if (!co) return null;
   const live = await loadLive(env, co.id);
-  if (pathname === "/robots.txt") return new Response(siteRobots(origin), { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=3600" } });
   if (pathname === "/sitemap.xml") {
     const cps = (await env.DB.prepare("SELECT slug, updated_at FROM city_pages WHERE company_id = ? AND published = 1 ORDER BY slug").bind(co.id).all<{ slug: string; updated_at: string }>()).results ?? [];
     return new Response(siteSitemap(origin, live?.site ?? null, cps.map((c) => ({ slug: c.slug, updated: c.updated_at })), live?.publishedAt ?? todayLocal()), { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" } });
@@ -601,6 +620,8 @@ export async function serveTenantSite(env: Env, slug: string, pathname: string, 
   if (!page) return null;
   const base = await renderContext(env, co, live.site, origin);
   const { door } = await loadDoor(env, co.id, co.plan);
+  // Free has no public website (D33): a live copy left from before (or after a refund, D26) stays saved but is not shown.
+  if (!canPublish(door)) return null;
   const uiLang = uiLangOf(new URL(`https://x${search}`), live.site.lang);
   const keepLang = (p: string) => (uiLang !== live.site.lang ? `${p}?lang=${uiLang}` : p);
   const html = renderWithTemplate({ ...base, page, link: keepLang, quoteHref: "/quote" }, {

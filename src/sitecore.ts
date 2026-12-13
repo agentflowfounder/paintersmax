@@ -20,15 +20,15 @@ export const DOOR_NAMES: Record<Door, string> = { free: "Free", launch: "Local P
 
 export interface Limits { pages: number; services: number; photos: number }
 
-/** Pages include the 5 core pages. Free builds a full Local Pro-size draft and publishes it as one page with five tabs on a free template. */
+/** Pages include the 5 core pages. Free builds a full Local Pro-size draft (previewed as one page with five tabs) but does not publish it (D33). */
 export const DOOR_LIMITS: Record<Door, Limits> = {
   free: { pages: 5, services: 3, photos: 30 },
   launch: { pages: 5, services: 3, photos: 30 },
   grow: { pages: 10, services: 6, photos: 75 },
   signature: { pages: 15, services: 10, photos: 150 },
 };
-/** Every door may publish. Free publishes only a free-class template (checked with the template list). */
-export const canPublish = (_door: Door) => true;
+/** Publishing comes with a paid door (D33, Rogelio 2026-12-13). Free keeps its draft and a private, noindex quote-form link. */
+export const canPublish = (door: Door) => door !== "free";
 
 /** The floor prices (what a promotion lands on). The upgrade notice charges the difference between two floors. */
 export const DOOR_FLOOR_CENTS: Record<Door, number> = { free: 0, launch: 29900, grow: 39900, signature: 49900 };

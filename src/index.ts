@@ -1,3 +1,5 @@
+import { showcaseAllows, SHOWCASE_BUSY } from "./showcase.ts";
+import { closedRobots, isMarketingHost, NOINDEX, isOpenSite, isPreviewHost, marketingRobots, publishedRobots, robotsResponse, tenantFacts, withNoindex } from "./crawl.ts";
 import { coverageLine } from "./insurance.ts";
 import { geminiModel } from "./gemini.ts";
 import { handleHome } from "./home.ts";
@@ -114,6 +116,7 @@ async function handleQuote(request: Request, env: Env, ctx: ExecutionContext): P
   if (!company) return json({ error: "Unknown company." }, 404);
   const visitor = await visitorKey(request, body?.visitor);
   if (!(await dailyCap(env, company.id, `quote:v:${visitor}`, 10))) return json({ error: "That is a lot of quotes for one day. Please call or email us and we will help you directly." }, 429);
+  if (!(await showcaseAllows(env, { id: company.id, slug: q.companySlug }, "quote", visitor))) return json({ error: SHOWCASE_BUSY }, 429);
 
   const { lowCents, highCents } = priceRange(q.jobType, q.sqft, readSettings(company.settings).rates);
   const { provider, summary } = await writeSummary(env, q, lowCents, highCents);
@@ -224,7 +227,9 @@ async function handleLeadNote(request: Request, env: Env, ctx: ExecutionContext)
     .first<{ id: number; name: string; notify_email: string | null }>();
   if (!company) return json({ error: "Unknown company." }, 404);
   // One answer whether or not the email is known, so nobody can use this to list a painter's customers.
-  if (!(await dailyCap(env, company.id, `leadnote:v:${await visitorKey(request)}`, 30))) return json({ ok: true });
+  const noteVisitor = await visitorKey(request);
+  if (!(await dailyCap(env, company.id, `leadnote:v:${noteVisitor}`, 30))) return json({ ok: true });
+  if (!(await showcaseAllows(env, { id: company.id, slug: str(body?.companySlug, 60) || "dfw-painters" }, "note", noteVisitor))) return json({ ok: true });
   const lead = await env.DB.prepare(
     "SELECT id, name, phone, notes, job_id FROM leads WHERE company_id = ? AND lower(email) = ? ORDER BY id DESC LIMIT 1",
   )
@@ -255,7 +260,9 @@ async function handleLead(request: Request, env: Env, ctx?: ExecutionContext): P
     .first<{ id: number; name: string; notify_email: string | null }>();
   if (!company) return json({ error: "Unknown company." }, 404);
   // A flood from one address is accepted quietly and dropped, like the honeypot, so the script learns nothing.
-  if (!(await dailyCap(env, company.id, `lead:v:${await visitorKey(request)}`, 20))) return json({ ok: true });
+  const leadVisitor = await visitorKey(request);
+  if (!(await dailyCap(env, company.id, `lead:v:${leadVisitor}`, 20))) return json({ ok: true });
+  if (!(await showcaseAllows(env, { id: company.id, slug: str(body?.companySlug, 60) || "dfw-painters" }, "lead", leadVisitor))) return json({ error: SHOWCASE_BUSY }, 429);
   const source = str(body?.source, 60) || "website";
   const leadIns = await env.DB.prepare("INSERT INTO leads (company_id, name, email, phone, zip, source, notes) VALUES (?, ?, ?, ?, ?, ?, ?)")
     .bind(company.id, name, email, str(body?.phone, 40) || null, str(body?.zip, 10) || null, source, str(body?.details, 2000) || null)
@@ -309,6 +316,8 @@ async function handleConsume(request: Request, env: Env): Promise<Response> {
     await refund(env, company, body.feature, visitor);
     return json({ ok: true });
   }
+  // The showcase site (D44) has its own tighter limits on AI tools.
+  if (!(await showcaseAllows(env, { id: company.id, slug: String(body.companySlug ?? "") }, "ai", visitor))) return json({ allowed: false, reason: "visitor_limit", used: 0, limit: 0 }, 429);
   const result = await consume(env, company, body.feature, visitor);
   return json(result, result.allowed ? 200 : 429);
 }
@@ -332,6 +341,7 @@ async function handleBrief(request: Request, env: Env): Promise<Response> {
     .first<{ id: number; plan: string; createdAt?: string }>();
   if (!company) return json({ error: "Unknown company." }, 404);
   const visitor = str(body?.visitor, 64) || undefined;
+  if (!(await showcaseAllows(env, { id: company.id, slug: str(body?.companySlug, 60) }, "brief", visitor))) return json({ error: "limit", reason: "visitor_limit" }, 429);
   const use = await consume(env, company, "ai_estimate", visitor);
   if (!use.allowed) return json({ error: "limit", reason: use.reason }, 429);
   const service = str(body?.service, 100);
@@ -427,7 +437,8 @@ async function handleQuotePage(request: Request, env: Env, slug: string): Promis
   // Optional "Insured" badge, only when the painter chose to show their coverage and has a valid proof page.
   const proof = (await showsCustomers(env, c.id)) ? await coiLink(env, c.id, new URL(request.url).origin) : null;
   const html = renderQuotePage(await tpl.text(), c, readSettings(c.settings), proof);
-  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" } });
+  // The quote page is a private link a painter texts to customers (D33), never a search result (D36).
+  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60", "x-robots-tag": NOINDEX } });
 }
 
 /** Signed-in owner reads and updates their company's settings. */
@@ -480,7 +491,9 @@ export default {
     if (at.getUTCHours() === 12 && at.getUTCMinutes() < 5) ctx.waitUntil(releaseHeldWelcome(env, todayLocal()).catch((err) => console.error("held welcome failed", String(err))));
   },
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    return withSecurityHeaders(await friendly404(request, env, await handle(request, env, ctx)));
+    const res = withSecurityHeaders(await friendly404(request, env, await handle(request, env, ctx)));
+    // Preview builds are never indexed (D36).
+    return isPreviewHost(new URL(request.url).hostname) ? withNoindex(res) : res;
   },
 } satisfies ExportedHandler<Env>;
 
@@ -531,8 +544,25 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
       return (await safePage(() => handleDirectory(request, env, "", pathname))) ?? new Response("Not found.", { status: 404 });
     }
     const tenant = tenantFromHost(hostname) ?? (await slugForHost(env, hostname).catch(() => null));
+    // One crawler rule (D36): on a painter's address only a published, paid, non-demo site is open. Everything else there is closed.
+    let closed = false;
     if (tenant) {
-      // A published website answers its own pages (and its sitemap and robots file). Unpublished: the quote page as before.
+      const facts = await tenantFacts(env, tenant).catch(() => null);
+      const open = !!facts && isOpenSite(facts);
+      closed = !open;
+      if (pathname === "/robots.txt") return robotsResponse(open ? publishedRobots(visitorOrigin(request), facts!.aiTrain) : closedRobots());
+      if (!open && pathname === "/sitemap.xml") return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>', { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" } });
+      const res = await tenantAnswer(request, env, ctx, tenant, pathname);
+      if (res) return open ? res : withNoindex(res);
+    }
+    const res = await mainAnswer(request, env, ctx, pathname, hostname);
+    return closed ? withNoindex(res) : res;
+}
+
+/** What a painter's own address answers. null: not one of these pages (the main routes take over). */
+async function tenantAnswer(request: Request, env: Env, ctx: ExecutionContext, tenant: string, pathname: string): Promise<Response | null> {
+    {
+      // A published website answers its own pages (and its sitemap). Unpublished: the quote page as before.
       const sitePage = request.method === "GET" ? await safePage(() => serveTenantSite(env, tenant, pathname, visitorOrigin(request), new URL(request.url).search)) : null;
       if (sitePage) return sitePage;
       const ao = pathname.match(/^\/areas\/([a-z0-9-]{3,70})\/?$/);
@@ -548,6 +578,12 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
         return Response.redirect(`https://paintersmax.app${pathname}`, 302);
       }
     }
+    return null;
+}
+
+/** paintersmax.app (and preview builds): the marketing pages, the app and every API. */
+async function mainAnswer(request: Request, env: Env, ctx: ExecutionContext, pathname: string, hostname: string): Promise<Response> {
+    if (pathname === "/robots.txt" && request.method === "GET") return robotsResponse(isMarketingHost(hostname) ? marketingRobots() : closedRobots());
     // A signed-in browser's writes must come from our own pages. Public forms (no session cookie) are not affected.
     if (pathname.startsWith("/api/") && crossSiteWrite(request, hasSessionCookie(request))) return json({ error: "This request came from another site and was not applied." }, 403);
     if (pathname === "/api/health") {

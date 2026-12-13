@@ -66,6 +66,11 @@ export async function dailyCap(env: Env, companyId: number, key: string, limit: 
   return (await bump(env, companyId, key, dayKey(), limit)) !== null;
 }
 
+/** Like dailyCap, but for one clock hour (UTC). Used for burst limits on the showcase site (D44). */
+export async function hourlyCap(env: Env, companyId: number, key: string, limit: number, now = new Date()): Promise<boolean> {
+  return (await bump(env, companyId, key, now.toISOString().slice(0, 13), limit)) !== null;
+}
+
 /** Adds 1 to a counter with no limit (used to count the uses paid for with credits). */
 async function bumpAlways(env: Env, companyId: number, feature: string, period: string) {
   await env.DB.prepare(

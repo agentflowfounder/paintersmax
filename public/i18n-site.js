@@ -3,6 +3,17 @@
 (function () {
   if (!window.pmI18n) return;
   pmI18n.add({
+"Your private quote link": "Su enlace privado de cotización",
+"Copy": "Copiar",
+"Link copied.": "Enlace copiado.",
+"Text it to customers to collect quote requests. It is private: search engines do not list it. Your website goes public when you upgrade to Local Pro.": "Envíelo por mensaje a sus clientes para recibir solicitudes de cotización. Es privado: los buscadores no lo muestran. Su sitio web se publica cuando sube a Local Pro.",
+"AI training": "Entrenamiento de IA",
+"Let AI companies train their models on my published website": "Permitir que las empresas de IA entrenen sus modelos con mi sitio web publicado",
+"On: AI companies may learn from your pages. Off: we tell their training crawlers to stay away. Either way, Google search and AI answers (like ChatGPT search) can still find and show your site.": "Encendido: las empresas de IA pueden aprender de sus páginas. Apagado: les pedimos a sus robots de entrenamiento que no entren. En los dos casos, la búsqueda de Google y las respuestas de IA (como la búsqueda de ChatGPT) pueden encontrar y mostrar su sitio.",
+"AI training is on for your website.": "El entrenamiento de IA está encendido para su sitio web.",
+"AI training is off for your website.": "El entrenamiento de IA está apagado para su sitio web.",
+"Some photo spaces still show a sample photo. Add your own job photo to each one under Look and Google, Photo spaces.": "Algunos espacios de foto todavía muestran una foto de muestra. Agregue su propia foto de trabajo en cada uno en Diseño y Google, Espacios para fotos.",
+"Your site still uses pictures made with AI (sample photos). Replace them with your own job photos before you publish.": "Su sitio todavía usa imágenes hechas con IA (fotos de muestra). Cámbielas por sus propias fotos de trabajo antes de publicar.",
 "Describe the look you want, for example warm and friendly": "Describa el estilo que desea, por ejemplo cálido y amigable",
 "Suggest colors and fonts": "Sugerir colores y letras",
 "The AI only suggests. You can undo it by changing the colors back. Uses AI credits.": "La IA solo sugiere. Puede deshacerlo cambiando los colores otra vez. Usa créditos de IA.",
