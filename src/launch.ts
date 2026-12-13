@@ -24,7 +24,7 @@ export const MANUAL_ITEMS: { id: string; group: LaunchItem["group"]; label: stri
   { id: "wildcard_dns", group: "Safety", label: "Wildcard DNS and route work (client sites open at their own address)", how: "Open demo-local-pro.paintersmax.app. It should show the example site." },
   { id: "help_reviewed", group: "Content", label: "All help pages reviewed and updated", how: "Admin > Help guide. Features changed since they were written." },
   { id: "pricing_pages", group: "Content", label: "Pricing and tier pages show Local Pro, Contractor and Commercial", how: "Open /pricing and the Website upgrade window and read every price once." },
-  { id: "broadcast_address", group: "Customers", label: "Real business address in the broadcast email footer", how: "Replace the placeholder Dallas address after your Texas LLC is registered." },
+  { id: "broadcast_address", group: "Customers", label: "Real business address in the broadcast email footer", how: "Use the Agent Flow mailing address: PO Box 1077, Tyler, TX 75701. Never a home address." },
   { id: "broadcast_on", group: "Customers", label: "Broadcast emails switched on", how: "Marketing > Broadcasts > Email settings." },
   { id: "preview_tested", group: "Safety", label: "You tried the estimate flow on the preview link and it works", how: "Open the preview from the latest pull request, make a bid, create an estimate, save a version, download the PDF." },
   { id: "print_partners", group: "Content", label: "Print partner research read, and affiliate wording approved by you", how: "Read the print partner research. No page may name a partner or promise a price until you approve the wording." },

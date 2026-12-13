@@ -33,6 +33,6 @@ export async function loadCommercialStatus(env: Env, companyId: number, jobId: n
 
 export function commercialBlockedMessage(s: CommercialStatus): string {
   return s.limit === 0
-    ? "Commercial bids are on the Basic and Pro plans."
-    : "You have used your free commercial bid. Pro includes unlimited commercial bids.";
+    ? "Commercial bids are on the Contractor and Commercial plans."
+    : "You have used your free commercial bid. The Commercial plan includes unlimited commercial bids.";
 }

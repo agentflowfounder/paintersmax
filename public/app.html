@@ -91,7 +91,7 @@ const HELP={
 const SERVICE_HELP={
  interior:'Repainting rooms, walls, ceilings, trim and doors inside homes. Pick the items you do and set a price for each.',
  exterior:'Painting house exteriors: siding, stucco, brick, trim, doors and garage doors, plus the prep that goes with them.',
- commercial:'Painting commercial buildings such as warehouses, retail centers and apartments. Most contractors need insurance to bid commercial work, and commercial bids are on the Basic (one free try) and Pro plans.',
+ commercial:'Painting commercial buildings such as warehouses, retail centers and apartments. Most contractors need insurance to bid commercial work, and commercial bids are on the Contractor (one free try) and Commercial plans.',
  power_washing:'Pressure and soft washing for houses, concrete, decks, roofs and commercial areas.',
  cabinets:'Spraying or brushing kitchen and bath cabinets, priced by the door, drawer, panel or linear foot.',
  decks_fences:'Staining and sealing decks, fences, pergolas, pavilions, gazebos and concrete patios.',
@@ -322,7 +322,7 @@ function reviewHtml(){
    ${sh('Labor, money and warranty',4)}<div class="stats">${stat('crew','Crew',l.crewSize?l.crewSize+(Number(l.crewSize)===1?' person':' people'):'',4)}${stat('dollar','Hourly rate',money(l.hourlyRate)?money(l.hourlyRate)+' an hour':'',4)}${stat('doc','Deposit',l.depositPct?l.depositPct+'% up front':'',4)}${stat('shield','Labor warranty',w.laborMonths?w.laborMonths+' months':'',5)}</div>
    <div class="sh"><h3>Rate cards and sheets</h3></div><div class="card" style="padding:4px 16px">
     <div class="act"><span>${pmIcon('doc',34)}</span><div><b>Your rate card</b><small style="display:block">A branded PDF of your prices to share.</small></div><button type="button" class="abtn" data-pdf="retail">Download</button></div>
-    <div class="act"><span>${pmIcon('builder',34)}</span><div><b>Builder rate sheets</b><small style="display:block">${bOk?'A private price sheet for each home builder.':'On the Basic and Pro plans.'}</small></div>${bOk?'<a class="abtn" href="/builders">Open</a>':''}</div>
+    <div class="act"><span>${pmIcon('builder',34)}</span><div><b>Builder rate sheets</b><small style="display:block">${bOk?'A private price sheet for each home builder.':'On the Contractor and Commercial plans.'}</small></div>${bOk?'<a class="abtn" href="/builders">Open</a>':''}</div>
    </div>
    <div id="prev"></div>
    <div class="card"><b>Your setup is saved.</b><p style="margin:6px 0">Your prices and towns are ready. Your profile is your control center: everything you set up is there.</p><a class="abtn" href="/profile">Go to my profile</a></div>`;
@@ -493,7 +493,7 @@ function cmDraw(){
   box.innerHTML=`<div class="card"><div id="cmap" style="height:260px;border-radius:8px;background:#eceae4;display:flex;align-items:center;justify-content:center;color:#4A5568;font-size:14px">Loading map...</div>
    <p class="muted" id="cmcount"></p>
    <label>Add a city${D.zipSearch?' or ZIP code':''}</label><div class="row"><input id="cadd" placeholder="${D.zipSearch?'Plano or 75024':'Plano'}"><button class="btn sec" type="button" id="caddbtn">Add</button></div>
-   <small>${D.zipSearch?'Pro: you can pick cities by ZIP code.':'ZIP code selection is on the Pro plan.'} Up to ${D.radius} miles from your address.</small>
+   <small>${D.zipSearch?'Commercial plan: you can pick cities by ZIP code.':'ZIP code selection is on the Commercial plan.'} Up to ${D.radius} miles from your address.</small>
    <div style="margin-top:10px">${rows||'<small>No nearby cities found yet. Add your company address first, or type a city above.</small>'}</div></div>`;
   cmCount();cmMap();
 }
