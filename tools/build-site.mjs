@@ -81,13 +81,13 @@ ${body}
 <footer>
   <div class="wrap">
     <div class="foot-grid">
-      <div><span class="brand"><b>PaintersMax</b></span><p>The painter's business in a box. A product of AgentFlow LLC. Built by a painter, for painters.</p></div>
+      <div><span class="brand"><b>PaintersMax</b></span><p>The painter's business in a box. A product of Agent Flow. Built by a painter, for painters.</p></div>
       <div><h4>Product</h4><ul><li><a href="/features">Features</a></li><li><a href="/pricing">Pricing</a></li><li><a href="/how-it-works">How it works</a></li><li><a href="/why-paintersmax">Why PaintersMax</a></li></ul></div>
       <div><h4>Try it</h4><ul><li><a href="/instant-quote">Instant quote</a></li><li><a href="/color-studio">Color Studio</a></li><li><a href="/painting-materials">Painting materials list</a></li><li><a href="/insurance-for-painters">Painter's insurance guide</a></li></ul></div>
       <div><h4>Account</h4><ul><li><a href="/start">Get started</a></li><li><a href="/login">Sign in</a></li><li><a href="mailto:support@paintersmax.app">support@paintersmax.app</a></li><li><a href="/terms">Terms</a> &middot; <a href="/privacy">Privacy</a> &middot; <a href="/early-access-agreement">Early access</a></li></ul></div>
     </div>
     <div class="foot-bottom">
-      <span>&copy; 2026 AgentFlow LLC. All rights reserved.</span>
+      <span>&copy; 2026 Agent Flow. All rights reserved.</span>
       <span>Bid it &middot; Book it &middot; Bank it</span>
     </div>
   </div>
@@ -188,7 +188,7 @@ page({
   active: "",
   title: "PaintersMax | The painter's business in a box",
   desc: "PaintersMax gives painting contractors a website that brings leads, estimates your customer signs on their phone, invoices by milestone and job records, in English and Spanish. Built by a painter.",
-  ld: `<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"PaintersMax","applicationCategory":"BusinessApplication","operatingSystem":"Web","description":"Website, leads, estimates, e-signed contracts, milestone invoices and job records for painting contractors, in English and Spanish.","offers":[{"@type":"Offer","name":"Free","price":"0","priceCurrency":"USD"},{"@type":"Offer","name":"Launch","price":"399","priceCurrency":"USD"},{"@type":"Offer","name":"Grow","price":"549","priceCurrency":"USD"},{"@type":"Offer","name":"Signature","price":"699","priceCurrency":"USD"}],"publisher":{"@type":"Organization","name":"AgentFlow LLC","email":"support@paintersmax.app"}}</script>`,
+  ld: `<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"PaintersMax","applicationCategory":"BusinessApplication","operatingSystem":"Web","description":"Website, leads, estimates, e-signed contracts, milestone invoices and job records for painting contractors, in English and Spanish.","offers":[{"@type":"Offer","name":"Free","price":"0","priceCurrency":"USD"},{"@type":"Offer","name":"Local Pro","price":"399","priceCurrency":"USD"},{"@type":"Offer","name":"Contractor","price":"549","priceCurrency":"USD"},{"@type":"Offer","name":"Commercial","price":"699","priceCurrency":"USD"}],"publisher":{"@type":"Organization","name":"Agent Flow","email":"support@paintersmax.app"}}</script>`,
   body: `
 <section class="hero">
   <div class="wrap hero-grid">
@@ -448,7 +448,7 @@ page({
     <li><b>Honest about the legal stuff.</b> Records are for your accountant, not tax advice. Contracts are templates for you and your attorney to shape. Insurance notes are general information.</li>
   </ul>
   <h2>Who's behind it</h2>
-  <p>PaintersMax is a product of AgentFlow LLC. Questions, ideas or something broken? Write to <a href="mailto:support@paintersmax.app">support@paintersmax.app</a>. A person reads it.</p>
+  <p>PaintersMax is a product of Agent Flow. Questions, ideas or something broken? Write to <a href="mailto:support@paintersmax.app">support@paintersmax.app</a>. A person reads it.</p>
   <p>${startFree}</p>
 </div></section>`,
 });

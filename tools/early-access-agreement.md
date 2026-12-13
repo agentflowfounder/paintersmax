@@ -1,10 +1,10 @@
 # PaintersMax Early Access Agreement
 
-**Version 2, November 15, 2026.** This agreement has not yet been reviewed by an attorney. It is written for a short early-access period and will be replaced by reviewed Terms of Service. It lowers risk for both of us; it does not remove it.
+**Version 3, December 13, 2026.** This agreement has not yet been reviewed by an attorney. It is written for a short early-access period and will be replaced by reviewed Terms of Service. It lowers risk for both of us; it does not remove it.
 
 ## 1. Who this is between
 
-This agreement is between AgentFlow LLC, which runs PaintersMax ("PaintersMax", "we"), and the painting company that signs up ("you"). It adds to the PaintersMax Terms of Service and Privacy Policy. If this agreement and the Terms say different things, this agreement wins during early access.
+This agreement is between Agent Flow, which runs PaintersMax ("PaintersMax", "we"), and the painting company that signs up ("you"). It adds to the PaintersMax Terms of Service and Privacy Policy. If this agreement and the Terms say different things, this agreement wins during early access.
 
 ## 2. What early access means
 
@@ -67,7 +67,7 @@ We will email you at least 14 days before any change to this agreement that matt
 
 ## 11. Law and contact
 
-This agreement is governed by the laws of the State of Texas. Questions go to support@paintersmax.app. Legal notices go to legal@paintersmax.app and to AgentFlow LLC, 409 Lindsey Ln, Tyler, TX 75701.
+This agreement is governed by the laws of the State of Texas. Questions go to support@paintersmax.app. Legal notices go to legal@paintersmax.app and to Agent Flow, PO BOX 1077, TYLER TX 75701.
 
 ---
 
