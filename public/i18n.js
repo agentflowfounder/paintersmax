@@ -215,7 +215,6 @@
     'That Google account is not linked to a PaintersMax account. Use the email you signed up with, or contact us.': 'Esa cuenta de Google no está vinculada a una cuenta de PaintersMax. Use el correo con el que se registró o contáctenos.',
     // plans (start page)
     'Start with PaintersMax': 'Comience con PaintersMax', 'Starter': 'Starter', 'Basic': 'Basic', 'Pro': 'Pro', 'Company name': 'Nombre de la empresa', 'Your email': 'Su correo electrónico',
-    'Pick a plan, pay securely, and sign in. A one-time setup fee of $499 applies to every plan.': 'Elija un plan, pague de forma segura e inicie sesión. Se aplica una cuota de instalación única de $499 a cada plan.',
     'Continue to secure payment': 'Continuar al pago seguro', 'Quotes, estimates and contracts in one place': 'Cotizaciones, presupuestos y contratos en un solo lugar',
     'Estimates, contracts, invoices': 'Presupuestos, contratos y facturas', 'Builder rate cards': 'Tarifas para constructores',
     'Up to 2 services and 2 cities': 'Hasta 2 servicios y 2 ciudades', 'Up to 5 services and 6 cities': 'Hasta 5 servicios y 6 ciudades', 'Up to 15 services and 25 cities': 'Hasta 15 servicios y 25 ciudades',
@@ -418,7 +417,7 @@
     'Each extra color ($)': 'Cada color adicional ($)', 'Each gate ($)': 'Cada portón ($)', 'Repairs per hour ($)': 'Reparaciones por hora ($)', 'Wood repair per hour ($)': 'Reparación de madera por hora ($)', 'Power washing, whole house ($)': 'Lavado a presión, casa completa ($)', 'Old fence removal per ft ($)': 'Quitar cerca vieja por pie ($)',
     'Staining or painting per ft ($)': 'Teñido o pintura por pie ($)', 'Mobilization ($)': 'Movilización ($)', 'Lift or scaffold per day ($)': 'Elevador o andamio por día ($)', 'Typical 1-story house ($)': 'Casa típica de 1 piso ($)', 'Typical 2-story house ($)': 'Casa típica de 2 pisos ($)', 'Typical 3-story house ($)': 'Casa típica de 3 pisos ($)',
     'Extra coat surcharge (%)': 'Recargo por capa extra (%)', 'High ceiling surcharge (%)': 'Recargo por techo alto (%)', 'Night or weekend surcharge (%)': 'Recargo por noche o fin de semana (%)',
-    'Power washing is always its own line on the estimate.': 'El lavado a presión siempre es una línea aparte en el presupuesto.', 'Builder rates': 'Tarifas para constructores', 'Builder rate cards are on the Basic and Pro plans.': 'Las tarifas para constructores están en los planes Basic y Pro.',
+    'Power washing is always its own line on the estimate.': 'El lavado a presión siempre es una línea aparte en el presupuesto.', 'Builder rates': 'Tarifas para constructores', 'Builder rate cards are on the Contractor and Commercial plans.': 'Las tarifas para constructores están en los planes Contractor y Commercial.',
     'Builder rates are the lower per-house or per-sq-ft prices you give a home builder or contractor who keeps you busy all year. Customers never see them.': 'Las tarifas para constructores son los precios más bajos por casa o por pie cuadrado que da a un constructor o contratista que le da trabajo todo el año. Los clientes nunca las ven.',
     'Floor area: length x width of each room, added together. Example: a 12 ft x 15 ft bedroom is 180 sq ft. Most repaints are quoted from the whole home floor area.': 'Área de piso: largo x ancho de cada cuarto, sumados. Ejemplo: una recámara de 12 pies x 15 pies son 180 pies cuadrados. La mayoría de los repintados se cotizan por el área de piso de toda la casa.',
     'Paintable wall area: add up the length of every wall, multiply by the height, then subtract about 20 sq ft for each door and 15 sq ft for each window. Example: 4 walls totaling 54 ft x 8 ft = 432 sq ft, minus 1 door and 1 window = about 397 sq ft.': 'Área de pared pintable: sume el largo de todas las paredes, multiplíquelo por la altura y reste unos 20 pies cuadrados por cada puerta y 15 por cada ventana. Ejemplo: 4 paredes que suman 54 pies x 8 pies = 432 pies cuadrados, menos 1 puerta y 1 ventana = unos 397 pies cuadrados.',
@@ -663,7 +662,7 @@
     'Spraying or brushing kitchen and bath cabinets, priced by the door, drawer, panel or linear foot.': 'Pintura con pistola o brocha de gabinetes de cocina y baño, con precio por puerta, cajón, panel o pie lineal.',
     'Staining and sealing decks, fences, pergolas, pavilions, gazebos and concrete patios.': 'Teñido y sellado de terrazas, cercas, pérgolas, pabellones, cenadores y patios de concreto.',
     'Garage, basement and commercial floor coatings: epoxy, flake, metallic and polyaspartic systems with their prep.': 'Recubrimientos de pisos de garaje, sótano y comerciales: sistemas epóxicos, de hojuelas, metálicos y de poliaspártico con su preparación.',
-    'Painting commercial buildings such as warehouses, retail centers and apartments. Most contractors need insurance to bid commercial work, and commercial bids are on the Basic (one free try) and Pro plans.': 'Pintura de edificios comerciales como bodegas, centros comerciales y apartamentos. La mayoría de los contratistas necesita seguro para ofertar trabajo comercial, y las ofertas comerciales están en los planes Basic (una prueba gratis) y Pro.',
+    'Painting commercial buildings such as warehouses, retail centers and apartments. Most contractors need insurance to bid commercial work, and commercial bids are on the Contractor (one free try) and Commercial plans.': 'Pintura de edificios comerciales como bodegas, centros comerciales y apartamentos. La mayoría de los contratistas necesita seguro para ofertar trabajo comercial, y las ofertas comerciales están en los planes Contractor (una prueba gratis) y Commercial.',
   });
 
   /* ---- Part 11: builder rate sheets ---- */
@@ -678,16 +677,16 @@
     'Terms for this builder (payment schedule, change orders, schedule)': 'Términos para este constructor (calendario de pagos, órdenes de cambio, calendario)',
     'Change or hide individual lines': 'Cambiar u ocultar líneas individuales', 'Create sheet': 'Crear hoja', 'Save changes': 'Guardar cambios', 'Open PDF': 'Abrir PDF', 'Preview': 'Vista previa', 'Make a new link': 'Crear un enlace nuevo', 'Delete': 'Eliminar', 'New builder sheet': 'Nueva hoja para constructor',
     'My labor warranty': 'Mi garantía de mano de obra',
-    'Builder rate sheets are on the Basic and Pro plans.': 'Las hojas de tarifas para constructores están en los planes Basic y Pro.',
+    'Builder rate sheets are on the Contractor and Commercial plans.': 'Las hojas de tarifas para constructores están en los planes Contractor y Commercial.',
     'Set your builder rates first.': 'Primero fije sus tarifas para constructores.',
   });
 
   /* ---- Part 12: commercial trial ---- */
   pmI18n.add({
-    'Commercial bids are on the Basic and Pro plans.': 'Las ofertas comerciales están en los planes Basic y Pro.',
+    'Commercial bids are on the Contractor and Commercial plans.': 'Las ofertas comerciales están en los planes Contractor y Commercial.',
     'Try your first commercial bid on us.': 'Pruebe su primera oferta comercial por nuestra cuenta.',
     'You have used your free commercial bid.': 'Ya usó su oferta comercial gratis.',
-    'Pro includes unlimited commercial bids.': 'Pro incluye ofertas comerciales ilimitadas.',
+    'The Commercial plan includes unlimited commercial bids.': 'El plan Commercial incluye ofertas comerciales ilimitadas.',
     'Most contractors also need insurance to bid commercial work.': 'La mayoría de los contratistas también necesita seguro para ofertar trabajo comercial.',
     'See plans': 'Ver planes',
   });
@@ -748,8 +747,8 @@
     'Add a city': 'Agregar una ciudad',
     'Add a city or ZIP code': 'Agregar una ciudad o código postal',
     'Add': 'Agregar',
-    'Pro: you can pick cities by ZIP code.': 'Pro: puede elegir ciudades por código postal.',
-    'ZIP code selection is on the Pro plan.': 'La selección por código postal está en el plan Pro.',
+    'Commercial plan: you can pick cities by ZIP code.': 'Plan Commercial: puede elegir ciudades por código postal.',
+    'ZIP code selection is on the Commercial plan.': 'La selección por código postal está en el plan Commercial.',
     'No nearby cities found yet. Add your company address first, or type a city above.': 'Aún no hay ciudades cercanas. Agregue primero la dirección de su empresa, o escriba una ciudad arriba.',
   });
 
@@ -826,7 +825,7 @@
   pmI18n.add({
     'Lessons learned': 'Lecciones aprendidas', 'Lessons': 'Lecciones', 'Draft lessons from this job': 'Redactar lecciones de este trabajo', 'Write one myself': 'Escribir una yo mismo', 'Approve and save': 'Aprobar y guardar', 'What you learned': 'Lo que aprendió', 'Tags (comma separated)': 'Etiquetas (separadas por coma)', 'Nothing saved for this job yet.': 'Todavía no hay nada guardado para este trabajo.',
     "The draft comes from this job's notes, issues, change orders and chat. You edit it before anything is saved. Your library is private to your company.": 'El borrador sale de las notas, problemas, órdenes de cambio y chat de este trabajo. Usted lo edita antes de guardar nada. Su biblioteca es privada de su empresa.',
-    'Build your own playbook: after each job, save what you learned. The job assistant reads it, so future answers fit how you work. Included in Basic and Pro.': 'Construya su propio manual: después de cada trabajo, guarde lo que aprendió. El asistente lo lee, así sus respuestas encajan con su forma de trabajar. Incluido en Basic y Pro.',
+    'Build your own playbook: after each job, save what you learned. The job assistant reads it, so future answers fit how you work. Included in Contractor and Commercial.': 'Construya su propio manual: después de cada trabajo, guarde lo que aprendió. El asistente lo lee, así sus respuestas encajan con su forma de trabajar. Incluido en Contractor y Commercial.',
     'Photo attached.': 'Foto adjunta.', 'Ask': 'Preguntar', 'Photo': 'Foto',
   });
 
@@ -1461,7 +1460,7 @@
     "Your services": "Sus servicios", "Labor, money and warranty": "Mano de obra, dinero y garantía", "Rate cards and sheets": "Tarifarios y hojas de tarifas",
     "Your rate card": "Su tarifario", "A branded PDF of your prices to share.": "Un PDF con su marca con sus precios para compartir.",
     "A private price sheet for each home builder.": "Una hoja de precios privada para cada constructor.",
-    "On the Basic and Pro plans.": "En los planes Basic y Pro.",
+    "On the Contractor and Commercial plans.": "En los planes Contractor y Commercial.",
     "Crew": "Cuadrilla", "Hourly rate": "Tarifa por hora", "Deposit": "Depósito", "Labor warranty": "Garantía de mano de obra",
     "Not set. Tap to add.": "Sin definir. Toque para agregar.",
     "Add your company name": "Agregue el nombre de su empresa", "No phone or email yet": "Aún no hay teléfono ni correo",
@@ -1904,7 +1903,7 @@
     "Monthly amount": "Cantidad mensual", "Used": "Usado", "Paid with credits": "Pagado con créditos", "Credits per use": "Créditos por uso",
     "Credits left": "Créditos disponibles", "About": "Unos", "Call this painter": "Llamar a este pintor", "Reply by email": "Responder por correo", "Reply by text": "Responder por texto", "full jobs left": "trabajos completos restantes", "credits each, from estimate to invoice": "créditos cada uno, del presupuesto a la factura", "can be used until": "se pueden usar hasta",
     "Credits come with a paid plan.": "Los créditos vienen con un plan de pago.", "You have no credits right now.": "Ahora no tiene créditos.",
-    "Your free trial has the Basic monthly amounts. Credits start once you choose a plan.": "Su prueba gratis tiene las cantidades mensuales del plan Basic. Los créditos empiezan cuando elija un plan.",
+    "Your free trial has the Contractor monthly amounts. Credits start once you choose a plan.": "Su prueba gratis tiene las cantidades mensuales del plan Contractor. Los créditos empiezan cuando elija un plan.",
     "Add credits": "Agregar créditos", "Choose a paid plan to add credits.": "Elija un plan de pago para agregar créditos.", "credits": "créditos",
     "Packs are not for sale yet. Ask us and we can add credits to your account.": "Los paquetes todavía no están a la venta. Pídanoslo y podemos agregar créditos a su cuenta.",
     "Not in your plan": "No está en su plan", "Nothing used yet this month.": "Todavía no se ha usado nada este mes.",
@@ -1962,7 +1961,7 @@
     "What the email would say today": "Lo que diría el correo hoy",
     "It goes to": "Se envía a", "Change that address in Settings.": "Cambie esa dirección en Ajustes.",
     "The morning email comes with a paid plan. On the free plan, Home shows your first 3 reminders.": "El correo de la mañana viene con un plan de pago. En el plan gratis, Inicio muestra sus primeros 3 recordatorios.",
-    "Your plan sends this email once a week, on Monday. Basic and Pro get it every day there is something new.": "Su plan envía este correo una vez por semana, el lunes. Basic y Pro lo reciben cada día que hay algo nuevo.",
+    "Your plan sends this email once a week, on Monday. Contractor and Commercial get it every day there is something new.": "Su plan envía este correo una vez por semana, el lunes. Contractor y Commercial lo reciben cada día que hay algo nuevo.",
     "Home and email": "Inicio y correo",
     "This is everything open right now. After today, the email only lists what is new.": "Esto es todo lo que está abierto ahora. Después de hoy, el correo solo incluye lo nuevo.",
     "Nothing needs you right now, so no email would go out.": "Nada necesita su atención ahora, así que no saldría ningún correo.",
@@ -2063,7 +2062,7 @@
     "In the 14-day refund window": "Dentro de los 14 días para reembolso", "In the refund window": "Dentro del plazo de reembolso", "In the refund window until": "En plazo de reembolso hasta", "Invalid JSON.": "JSON no válido.",
     "Job assistant and deep answers": "Asistente de trabajos y respuestas a fondo", "Joined": "Se unió", "Land on the floor price": "Llevar al precio mínimo", "Language": "Idioma", "Last changed by": "Último cambio por",
     "Last outreach update": "Última actualización de contacto", "Last sign-in": "Última entrada", "Left": "Quedan", "Lesson added.": "Lección agregada.", "Lessons log": "Registro de lecciones",
-    "Let the painter change them (Pro feature)": "Dejar que el pintor los cambie (función Pro)", "Load more": "Cargar más", "Logins": "Accesos",
+    "Let the painter change them (Commercial plan feature)": "Dejar que el pintor los cambie (función del plan Commercial)", "Load more": "Cargar más", "Logins": "Accesos",
     "Mark the domain generic or branded. A branded name has the client's business name in it and is never reused.": "Marque el dominio como genérico o con marca. Un nombre con marca tiene el nombre del negocio del cliente y nunca se reutiliza.",
     "Mark the renewal paid": "Marcar la renovación pagada", "Mark the renewal paid? The next renewal moves one year later.": "¿Marcar la renovación pagada? La próxima renovación pasa un año después.",
     "Market": "Mercado", "Market not found.": "Mercado no encontrado.", "Market saved.": "Mercado guardado.", "Marketing (posts, emails, images)": "Mercadeo (publicaciones, correos, imágenes)", "Marketing research": "Investigación de mercado", "Markets": "Mercados",
@@ -2171,7 +2170,7 @@
     "Brand": "Marca",
     "Build the estimate from all of this": "Armar el presupuesto con todo esto",
     "Calls": "Llamadas",
-    "Card payments through PaintersMax come after launch. Never type a full card or bank number here.": "Los pagos con tarjeta por PaintersMax llegan después del lanzamiento. Nunca escriba aquí un número completo de tarjeta o de banco.",
+    "PaintersMax does not take card payments on invoices. Never type a full card or bank number here.": "PaintersMax no cobra pagos con tarjeta en las facturas. Nunca escriba aquí un número completo de tarjeta o de banco.",
     "Check number or last 4 digits (optional)": "Número de cheque o últimos 4 dígitos (opcional)",
     "Clear": "Borrar",
     "Colonial blue": "Azul colonial",

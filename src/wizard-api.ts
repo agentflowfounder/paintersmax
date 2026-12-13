@@ -106,7 +106,7 @@ export async function handleRateCard(request: Request, env: Env): Promise<Respon
   const company = await env.DB.prepare("SELECT plan FROM companies WHERE id = ?").bind(user.companyId).first<{ plan: string }>();
   // Builder rate cards are for Basic and Pro only.
   if (audience === "builder" && ["free", "starter"].includes(normalizePlan(company?.plan))) {
-    return json({ error: "Builder rate cards are available on the Basic and Pro plans." }, 403);
+    return json({ error: "Builder rate cards are available on the Contractor and Commercial plans." }, 403);
   }
   const data = sanitizeRateData(body?.data) ?? {};
   if (body.method === "catalog") {

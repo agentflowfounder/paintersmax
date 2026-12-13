@@ -68,7 +68,7 @@ function draw(d){
  $('to').textContent=T('It goes to')+' '+d.email+'. '+T('Change that address in Settings.');
  var pn=$('planNote');
  if(d.mode==='none'){pn.style.display='';pn.innerHTML=esc(T('The morning email comes with a paid plan. On the free plan, Home shows your first 3 reminders.'))+' <a href="/dashboard#billing">'+esc(T('See plans'))+'</a>';}
- else if(d.mode==='weekly'){pn.style.display='';pn.textContent=T('Your plan sends this email once a week, on Monday. Basic and Pro get it every day there is something new.');}
+ else if(d.mode==='weekly'){pn.style.display='';pn.textContent=T('Your plan sends this email once a week, on Monday. Contractor and Commercial get it every day there is something new.');}
  else pn.style.display='none';
  $('groups').innerHTML=d.groups.filter(function(g){return g.rules.length}).map(function(g){
   var off=s.groupsOff.indexOf(g.id)>=0;

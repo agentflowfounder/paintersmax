@@ -135,7 +135,7 @@ export async function handleRateSheets(request: Request, env: Env): Promise<Resp
 
   if (b?.action === "seed") {
     // Creates the builder price list (Standard level, the painter's market) so there is something to share. Never overwrites a saved one.
-    if (limit === 0) return json({ error: "Builder rate sheets are on the Basic and Pro plans." }, 403);
+    if (limit === 0) return json({ error: "Builder rate sheets are on the Contractor and Commercial plans." }, 403);
     const have = await env.DB.prepare("SELECT method FROM rate_cards WHERE company_id = ? AND trade = 'interior' AND audience = 'builder'").bind(user.companyId).first<{ method: string }>();
     if (have?.method === "catalog") return json({ ok: true, existed: true });
     const prof = parse((await env.DB.prepare("SELECT data FROM company_profiles WHERE company_id = ?").bind(user.companyId).first<{ data: string }>())?.data ?? null);
@@ -150,11 +150,11 @@ export async function handleRateSheets(request: Request, env: Env): Promise<Resp
   }
 
   if (b?.action === "save") {
-    if (limit === 0) return json({ error: "Builder rate sheets are on the Basic and Pro plans." }, 403);
+    if (limit === 0) return json({ error: "Builder rate sheets are on the Contractor and Commercial plans." }, 403);
     const sheets = await listSheets(env, user.companyId);
     const existing = id ? sheets.find((s) => s.id === id) : undefined;
     if (id && !existing) return json({ error: "Sheet not found." }, 404);
-    if (!existing && sheets.length >= limit) return json({ error: `Your plan includes ${limit} builder rate sheet${limit === 1 ? "" : "s"}. Pro has unlimited.` }, 403);
+    if (!existing && sheets.length >= limit) return json({ error: `Your plan includes ${limit} builder rate sheet${limit === 1 ? "" : "s"}. The Commercial plan has unlimited.` }, 403);
     const clean = cleanSheet(b.sheet, existing);
     if (existing) {
       const next: Sheet = { ...existing, ...clean };

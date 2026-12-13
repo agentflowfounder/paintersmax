@@ -42,7 +42,7 @@ a.lk{color:#0F1B2D;font-weight:600}
 <main><div id="msg"></div>
 <section class="area" data-area="clients"><div id="su_box"></div><h2>Needs attention</h2><div class="card" id="ex_box">Loading...</div><h2>Clients</h2><div class="card" id="cl_box">Loading...</div>
 <h2 style="font-size:20px">Add a client</h2>
-<div class="card"><div class="row"><div><label>Company name</label><input id="n"></div><div><label>Owner email</label><input id="e" type="email"></div><div><label>Plan</label><select id="p"><option value="free">Free</option><option value="starter">Starter</option><option value="basic">Basic</option><option value="pro">Pro</option></select></div></div>
+<div class="card"><div class="row"><div><label>Company name</label><input id="n"></div><div><label>Owner email</label><input id="e" type="email"></div><div><label>Plan</label><select id="p"><option value="free">Free</option><option value="starter">Local Pro</option><option value="basic">Contractor</option><option value="pro">Commercial</option></select></div></div>
 <button class="btn" id="go">Create client and email sign-in link</button>
 <p><small>The owner gets a one-time sign-in link at that email. Creating the same email twice does nothing.</small></p></div></section>
 <section class="area" data-area="client"><div id="cp_box">Loading...</div></section>
@@ -95,7 +95,7 @@ a.lk{color:#0F1B2D;font-weight:600}
 <div><button class="btn" id="m_save">Save item</button> <button class="btn" id="m_clear" style="background:#eceae4;color:#0F1B2D">New item</button> <button class="btn" id="m_reset" style="background:#fbe9e7;color:#b42318">Reset to starting list</button></div>
 <div id="m_list" style="margin-top:10px"></div></div>
 <h2 style="font-size:20px">Reminders for every plan</h2>
-<div class="card"><small>Each reminder follows the plan by default: the free plan sees 3 Home lines and gets no email, Starter gets a Monday email, Basic and Pro get the daily email. Choose <b>On for all plans</b> to give a reminder to everyone, or <b>Off for everyone</b> to hide it. Changes apply the next time a painter opens Home, and to the next morning email.</small>
+<div class="card"><small>Each reminder follows the plan by default: the free plan sees 3 Home lines and gets no email, Local Pro gets a Monday email, Contractor and Commercial get the daily email. Choose <b>On for all plans</b> to give a reminder to everyone, or <b>Off for everyone</b> to hide it. Changes apply the next time a painter opens Home, and to the next morning email.</small>
 <div id="nt_list" style="margin-top:10px;overflow-x:auto">Loading...</div></div>
 <h2 style="font-size:20px">AI model for text tools</h2>
 <div class="card"><small>The everyday text tools (help chat, job assistant, estimate drafts, invoice notes, Quote helper) ask this model first and fall back to the others if it fails. Photos always use Gemini. The Gemini price doubles on January 1, 2027, so test Claude Haiku here and switch when the answers hold up.</small>
