@@ -1,6 +1,6 @@
 # PaintersMax Early Access Agreement
 
-**Version 3, December 13, 2026.** This agreement has not yet been reviewed by an attorney. It is written for a short early-access period and will be replaced by reviewed Terms of Service. It lowers risk for both of us; it does not remove it.
+**Version 4, December 13, 2026.** This agreement explains how PaintersMax works with you during early access. It will be replaced by the full PaintersMax Terms of Service.
 
 ## 1. Who this is between
 
@@ -45,6 +45,7 @@ Your business data is yours. You can download your records at any time while you
 - Monthly AI credit allowances and one-time credit top-ups are optional. They are charged only when you choose them, and you can stop an allowance at any time from your dashboard.
 - You can cancel at any time from your dashboard or by emailing billing@paintersmax.app. Canceling stops future charges.
 - **Refund:** if you cancel within 14 days of your first payment, we refund it in full, less $20 for the website address (domain) we registered for you.
+- **Credits:** a monthly allowance stops at the next charge when you cancel it; the current month is not refunded. A credit top-up is refunded in full within 14 days if none of its credits were used.
 - **If a renewal is not paid,** your website, your listing and the free tools stay on; only the paid extras stop.
 - AI features have monthly amounts that depend on your plan. When a monthly amount runs out, that feature waits until the next month unless you have AI credits. Credits given free (welcome, sign-up and promotion credits) can be used until the date shown on your Credits page. Credits you buy as top-ups do not expire during early access.
 
