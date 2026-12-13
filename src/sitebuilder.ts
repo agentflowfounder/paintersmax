@@ -1,5 +1,5 @@
 import { getSessionUser, type SessionUser } from "./auth.ts";
-import { ADMIN_COMPANY_SLUG } from "./admin.ts";
+import { ADMIN_COMPANY_SLUG, adminActor, sitesAccess } from "./adminroles.ts";
 import { completeEx } from "./assistant.ts";
 import { afterDoorPaid, autoPromoFor, doorCharge, pickPromo } from "./starter.ts";
 import { loadPromos, type Promo } from "./promos.ts";
@@ -120,9 +120,13 @@ export async function loadDraft(env: Env, co: CompanyRow, lang: "en" | "es"): Pr
   return { site, fresh: true };
 }
 
-async function isAdmin(env: Env, user: SessionUser): Promise<boolean> {
-  const me = await env.DB.prepare("SELECT slug FROM companies WHERE id = ?").bind(user.companyId).first<{ slug: string }>();
-  return me?.slug === ADMIN_COMPANY_SLUG;
+/**
+ * An admin who may work on client sites: a master-company login with an admin role that allows Sites
+ * ("see" for reads, "change" for writes). A read-only, removed or role-less staff login gets "Not found".
+ */
+async function isAdmin(env: Env, request: Request): Promise<boolean> {
+  const who = await adminActor(env, request).catch(() => null);
+  return sitesAccess(who?.role, request.method);
 }
 
 /** Who is acting on which company. Admin may open any client's editor ("view as"); every change is then written to an audit log. */
@@ -131,7 +135,7 @@ async function actor(env: Env, request: Request, asRaw: unknown): Promise<{ user
   if (!user) return json({ error: "Not signed in." }, 401);
   const as = Number(asRaw);
   if (asRaw != null && asRaw !== "" && Number.isInteger(as) && as !== user.companyId) {
-    if (!(await isAdmin(env, user))) return json({ error: "Not found." }, 404);
+    if (!(await isAdmin(env, request))) return json({ error: "Not found." }, 404);
     return { user, companyId: as, viewAs: true };
   }
   return { user, companyId: user.companyId, viewAs: false };
@@ -618,7 +622,7 @@ export async function serveTenantSite(env: Env, slug: string, pathname: string, 
 export async function handleSiteAdmin(request: Request, env: Env): Promise<Response> {
   const user = await getSessionUser(env, request);
   if (!user) return json({ error: "Not signed in." }, 401);
-  if (!(await isAdmin(env, user))) return json({ error: "Not found." }, 404);
+  if (!(await isAdmin(env, request))) return json({ error: "Not found." }, 404);
   const url = new URL(request.url);
   if (request.method === "POST") {
     let b: any;

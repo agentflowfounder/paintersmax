@@ -42,6 +42,10 @@ export const ROLE_LIMITS: Record<AdminRole, { maxGrantCredits: number; maxPromoB
 
 export const can = (role: AdminRole, area: Area, what: "see" | "change") => PERMS[role][what].includes(area);
 
+/** Opening a client's site as admin ("view as", the site list): reading needs "see" on Sites, anything that writes needs "change". */
+export const sitesAccess = (role: AdminRole | null | undefined, method: string) =>
+  !!role && can(role, "sites", method === "GET" || method === "HEAD" ? "see" : "change");
+
 export interface AdminActor {
   userId: number;
   email: string;

@@ -233,7 +233,7 @@
     if (!$('agree').checked) { $('msg').textContent = w('agreeMsg'); return; }
     b.disabled = true;
     var door = (document.querySelector('input[name=door]:checked') || {}).value || '';
-    fetch('/api/start/free', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: $('n').value, email: $('e').value, city: $('c').value, phone: $('p').value, website: $('w').value, heard: $('h').value, door: door, code: $('code').value, lang: lang, lp: Q.get('lp') || '', src: Q.get('utm_source') || '', browserId: bid, agreed: true }) })
+    fetch('/api/start/free', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: $('n').value, email: $('e').value, city: $('c').value, phone: $('p').value, website: $('w').value, heard: $('h').value, door: door, code: $('code').value, lang: lang, lp: Q.get('lp') || '', src: Q.get('src') || Q.get('utm_source') || '', browserId: bid, agreed: true }) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong.'); return j; }); })
       .then(function (j) {
         if (j.checkout) { location.href = j.checkout; return; }
