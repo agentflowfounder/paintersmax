@@ -4,6 +4,7 @@ import { FEATURE_LABELS } from "./creditsapi.ts";
 import { listDomains } from "./domains.ts";
 import { envelopeUse, forgetClientModel, FEATURE_GROUP, GROUP_LABELS, GROUPS, loadEnvelopes, saveEnvelopes } from "./envelopes.ts";
 import { adminFeedbackAct, adminFeedbackList, feedbackForCompany, saveQuick } from "./feedback.ts";
+import { checkNames, findNames, parseNames } from "./domainsearch.ts";
 import { decideHeld, domainQueue, loadHeld, saveHeld } from "./helddomains.ts";
 import { blobsWithPrefix, readBlob, str, updateBlob, writeBlob } from "./kv.ts";
 import { ALERT_KEY, readAlert } from "./aialert.ts";
@@ -238,6 +239,9 @@ export async function adminView(env: Env, actor: AdminActor, url: URL, today: st
       data: { domains: held.map((d) => ({ ...d, client: d.companyId ? names.get(d.companyId) ?? `#${d.companyId}` : "", ...domainQueue(d, today, d.companyId ? ended.get(d.companyId) ?? null : null) })), clients: subs.map((s) => ({ id: s.companyId, name: s.name })) },
     };
   }
+  // Domain name search (D42): look up names to suggest with a demo. Read only, never buys.
+  if (q.has("domainsearch")) return { area: "domains", data: await findNames(env, q.get("domainsearch"), q.get("city") ?? "") };
+  if (q.has("domaincheck")) return { area: "domains", data: await checkNames(env, parseNames(q.get("domaincheck"))) };
   if (q.get("team") === "1") return { area: "security", data: { team: await teamView(env) } };
   if (q.get("audit") === "1") {
     const company = Number(q.get("company"));

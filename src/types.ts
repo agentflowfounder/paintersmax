@@ -40,6 +40,9 @@ export interface Env {
   GOOGLE_REDIRECT_BASE?: string; // canonical site address, default https://paintersmax.app
   GOOGLE_TOKEN_URL?: string; // local testing only
   DEV_LOG_LINKS?: string; // local development only
+  CF_REGISTRAR_TOKEN?: string; // secret: Cloudflare API token with "Registrar Domains Read" only (domain search, D42)
+  CF_ACCOUNT_ID?: string; // secret: the Cloudflare account the domain search runs in
+  CF_API_BASE?: string; // tests only: a mock for the Cloudflare API
   PREVIEW_SIGNIN?: string; // "1" on branch previews only: show the sign-in link on the page because previews send no email
 }
 

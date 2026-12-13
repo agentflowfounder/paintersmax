@@ -491,6 +491,37 @@
     if (typeof dmLoad === 'function') dmLoad();
   }
 
+  // ------------------------------------------------------------- domain name search (D42: search only, never buys)
+  function dsInit() {
+    if (!$('ds_box') || $('ds_go')) return;
+    $('ds_box').innerHTML = '<div class="card"><small>' + esc(T('Look up names to suggest to a painter with their demo. This only searches. Nothing is bought here.')) + '</small>' +
+      '<div class="g3" style="margin-top:8px"><div><label>' + esc(T('Business name')) + '</label><input id="ds_biz" maxlength="80" placeholder="Rivera Painting"></div><div><label>' + esc(T('City')) + '</label><input id="ds_city" maxlength="40" placeholder="Longview"></div><div style="align-self:end"><button class="btn" id="ds_go">' + esc(T('Find names')) + '</button></div></div>' +
+      '<div class="g3"><div style="grid-column:span 2"><label>' + esc(T('Or check exact names (up to 20, separated by commas)')) + '</label><input id="ds_names" placeholder="riverapainting.com, longviewpainters.pro"></div><div style="align-self:end"><button class="btn gray" id="ds_check">' + esc(T('Check names')) + '</button></div></div>' +
+      '<div id="ds_out"></div></div>';
+    var money = function (c) { return c == null ? '' : '$' + (c / 100).toFixed(2); };
+    var show = function (v) {
+      if (v && v.ok === false) { $('ds_out').innerHTML = '<p style="color:#b42318">' + esc(T(v.error)) + '</p>'; return; }
+      if (!v.configured) { $('ds_out').innerHTML = '<p>' + esc(T(v.note)) + '</p>'; return; }
+      var rows = v.results.map(function (x) {
+        return '<tr><td><b>' + esc(x.name) + '</b>' + (x.ours ? '' : ' <small>' + esc(T('Cloudflare idea')) + '</small>') + '</td>' +
+          '<td>' + (x.available ? pill(T('Available'), 'green') : pill(T(x.why), '')) + (x.premium ? pill(T('Premium'), 'gold') : '') + '</td>' +
+          '<td>' + esc(money(x.costCents)) + (x.renewCents != null && x.renewCents !== x.costCents ? '<br><small>' + esc(T('renews at')) + ' ' + esc(money(x.renewCents)) + '</small>' : '') + '</td>' +
+          '<td>' + (x.available ? '<button class="btn sm gray" data-dscopy="' + esc(x.name) + '">' + esc(T('Copy')) + '</button>' : '') + '</td></tr>';
+      }).join('');
+      $('ds_out').innerHTML = '<p><small>' + esc(T(v.note)) + ' ' + esc(T('Prices are what Cloudflare charges us per year (at cost), not a price for the client.')) + '</small></p>' +
+        (rows ? '<div class="scroll"><table class="t"><thead><tr><th>' + esc(T('Domain')) + '</th><th>' + esc(T('Status')) + '</th><th>' + esc(T('Our cost / year')) + '</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<small>' + esc(T('None.')) + '</small>');
+      [].forEach.call(document.querySelectorAll('[data-dscopy]'), function (b) {
+        b.onclick = function () { var n = b.getAttribute('data-dscopy'); if (navigator.clipboard) navigator.clipboard.writeText(n).then(function () { ok('Copied.'); }).catch(function () {}); };
+      });
+    };
+    var run = function (url, btn) {
+      btn.disabled = true; $('ds_out').innerHTML = '<p><small>' + esc(T('Searching...')) + '</small></p>';
+      api(url).then(show).catch(function (x) { $('ds_out').innerHTML = '<p style="color:#b42318">' + esc(x ? x.message : '') + '</p>'; }).then(function () { btn.disabled = false; });
+    };
+    $('ds_go').onclick = function () { run('/api/admin?domainsearch=' + encodeURIComponent($('ds_biz').value) + '&city=' + encodeURIComponent($('ds_city').value), $('ds_go')); };
+    $('ds_check').onclick = function () { run('/api/admin?domaincheck=' + encodeURIComponent($('ds_names').value), $('ds_check')); };
+  }
+
   // ------------------------------------------------------------- team and audit
   function auditTable(entries) {
     return '<div class="scroll"><table class="t"><thead><tr><th>When</th><th>Who</th><th>What</th><th>Client</th><th>Details</th></tr></thead><tbody>' + entries.map(function (e) {
@@ -597,7 +628,7 @@
     promos: promosLoad,
     research: researchLoad,
     feedback: feedbackLoad,
-    domains: function () { heldLoad(); if (typeof load === 'function') load(); },
+    domains: function () { dsInit(); heldLoad(); if (typeof load === 'function') load(); },
     content: function () { if (typeof hLoad === 'function') hLoad(); },
     launch: launchLoad,
     settings: function () { logoPermLoad(); samplesLoad(); ['tkLoad', 'mkLoad', 'mLoad', 'ntLoad', 'amLoad'].forEach(function (f) { if (typeof window[f] === 'function') window[f](); }); },
