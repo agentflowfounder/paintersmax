@@ -182,8 +182,7 @@ ${onePage ? ONE_PAGE_JS : ""}
 /** One page, five tabs: tapping a menu item or an inside link swaps the panel and updates the address (every address also works on its own). */
 const ONE_PAGE_JS = `<script>(function(){var P=document.querySelectorAll('.panel'),N=document.querySelectorAll('nav.m a[data-p]');function go(id,push){var hit=null;P.forEach(function(x){var on=x.id==='p-'+id;x.hidden=!on;if(on)hit=x});if(!hit)return false;N.forEach(function(a){var on=a.getAttribute('data-p')===id;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});document.title=hit.getAttribute('data-title');if(push)history.pushState({id:id},'',hit.getAttribute('data-path'));window.scrollTo(0,0);return true}document.addEventListener('click',function(ev){var a=ev.target.closest&&ev.target.closest('a[data-p]');if(!a||ev.metaKey||ev.ctrlKey||ev.shiftKey)return;if(go(a.getAttribute('data-p'),true))ev.preventDefault()});window.addEventListener('popstate',function(){var m=location.pathname+location.search,f=null;P.forEach(function(x){if(x.getAttribute('data-path')===m)f=x.id.slice(2)});go(f||(P[0]&&P[0].id.slice(2)),false)})})()</script>`;
 
-/** robots.txt for a painter's own address. */
-export const siteRobots = (origin: string) => `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${origin.replace(/\/$/, "")}/sitemap.xml\n`;
+/** robots.txt for a painter's own address: see src/crawl.ts (one crawler rule, D36). */
 
 /** sitemap.xml with every page of the published site plus the published city pages. */
 export function siteSitemap(origin: string, site: Site | null, cityPages: { slug: string; updated: string }[], lastmod: string): string {

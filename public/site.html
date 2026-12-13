@@ -140,6 +140,7 @@ function meters(){
   const u=usage(),L=S.limits;
   const m=(n,of,label)=>`<div class="meter${n>=of?' full':''}"><b>${n} of ${of}</b> ${T(label)}</div>`;
   $('meters').innerHTML=`<div class="meter"><b>${esc(T(S.name))}</b> ${T('door')}</div>`+m(u.pages,L.pages,'pages')+m(u.services,L.services,'service pages')+m(u.photos,L.photos,'photos')+(S.next?`<button class="btn sm" type="button" id="seeUp">${T('See what')} ${esc(T(S.next.name))} ${T('gives')}</button>`:'');
+  if(!S.canPublish&&S.company){const q='https://paintersmax.app/q/'+encodeURIComponent(S.company.slug);$('meters').insertAdjacentHTML('beforeend',`<div class="meter" id="qlink"><b>${T('Your private quote link')}</b> <a href="${esc(q)}" target="_blank" rel="noopener">${esc(q)}</a> <button class="btn sec sm" type="button" id="qcopy">${T('Copy')}</button><br><small class="muted">${T('Text it to customers to collect quote requests. It is private: search engines do not list it. Your website goes public when you upgrade to Local Pro.')}</small></div>`);$('qcopy').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(q).then(()=>msg(T('Link copied.'),true));};}
   if($('seeUp'))$('seeUp').onclick=()=>openUp(null);
   const st=$('pubState');
   st.textContent=S.publishedAt?(T('Published')+' '+(window.pmDate?pmDate(S.publishedAt.slice(0,10)):S.publishedAt.slice(0,10))+(dirty||S.changed?' · '+T('Draft has changes'):'')):T('Not published yet');
@@ -490,7 +491,8 @@ ${(()=>{const w=settingWarnings(I,th,secs);return w.length?`<div class="card war
 <h3 style="margin-top:14px">${T('Your policy pages (optional)')}</h3><p class="muted">${T('Link your own privacy policy and terms if you have them. We do not write legal text for you.')}</p>
 <label for="lg_p">${T('Privacy policy link')}</label><input id="lg_p" maxlength="300" placeholder="https://" value="${esc(th.legal.privacy)}"><label for="lg_t">${T('Terms link')}</label><input id="lg_t" maxlength="300" placeholder="https://" value="${esc(th.legal.terms)}"></div>`;
   }else if(I&&I.legacy){look=`<div class="card"><p class="muted">${T('Your brand color and logo come from Settings.')}</p></div>`;}
-  $('body').innerHTML=pick+look+`<div class="card"><h3>${T('Google Search Console')}</h3><p class="muted">${T('Search Console shows which of your pages Google has found and what people searched to find you. It is free.')}</p>
+  $('body').innerHTML=pick+look+`<div class="card"><h3>${T('AI training')}</h3><label class="switch"><input type="checkbox" id="aiTrain"${S.aiTraining===false?'':' checked'}> ${T('Let AI companies train their models on my published website')}</label><p class="muted">${T('On: AI companies may learn from your pages. Off: we tell their training crawlers to stay away. Either way, Google search and AI answers (like ChatGPT search) can still find and show your site.')}</p></div>
+<div class="card"><h3>${T('Google Search Console')}</h3><p class="muted">${T('Search Console shows which of your pages Google has found and what people searched to find you. It is free.')}</p>
 <ol class="muted"><li>${T('Open search.google.com/search-console and add your site address as a URL prefix property:')} <b>${esc(S.origin)}</b></li><li>${T('Pick the HTML tag method and copy the tag.')}</li><li>${T('Paste it below, save and publish, then tap Verify in Search Console.')}</li><li>${T('In Search Console, open Sitemaps and add sitemap.xml.')}</li></ol>
 <label for="gsc">${T('Search Console code or the whole tag')}</label><input id="gsc" maxlength="120" value="${esc(S.site.gscToken)}">
 <p class="muted">${T('Your sitemap:')} <a href="${esc(S.origin)}/sitemap.xml" target="_blank" rel="noopener">${esc(S.origin)}/sitemap.xml</a> &middot; ${T('City pages published:')} ${S.cityPages} <a href="/citypages">${T('Edit city pages')}</a></p></div>
@@ -499,6 +501,7 @@ ${(()=>{const w=settingWarnings(I,th,secs);return w.length?`<div class="card war
   const re=()=>{touch();rLook();};
   all('[data-use]',b=>b.onclick=async()=>{S.site.template=b.dataset.use;const nt=themeOf();nt.pv=(nt.pv||0)+1;touch();if(await save(true).catch(()=>false)){msg('Template changed. Your content is the same; check the preview.',true);rLook();}});
   all('[data-upg]',b=>b.onclick=()=>openUp('template'));
+  $('aiTrain').onchange=async e=>{const on=e.target.checked;e.target.disabled=true;try{const j=await api('/api/site',{action:'ai_training',on});S.aiTraining=j.aiTraining;msg(T(on?'AI training is on for your website.':'AI training is off for your website.'),true);}catch(er){e.target.checked=!on;if(er)msg(er.message);}e.target.disabled=false;};
   if(I&&!I.legacy){
     let eyeBefore=false;const paintCol=()=>{$('colWarn').innerHTML=warnHtml(colorWarnings(I,th));$('colPrev').innerHTML=colorPreview(I,th,eyeBefore);$('colEye').setAttribute('aria-pressed',eyeBefore);$('colEye').innerHTML='&#128065; '+T('Preview')+': '+T(eyeBefore?'before':'after');};
     all('[data-tok]',x=>x.oninput=()=>{th.tokens[x.dataset.tok]=x.value;touch();paintCol();});
