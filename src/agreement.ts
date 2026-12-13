@@ -2,7 +2,7 @@ import { sha256Hex } from "./auth.ts";
 import type { Env } from "./types.ts";
 
 /** The version of the Early Access Agreement on /early-access-agreement. Bump it when the text changes, so each acceptance names the text that was agreed to. */
-export const AGREEMENT_VERSION = "early-access-2026-12-13-v3";
+export const AGREEMENT_VERSION = "early-access-2026-12-13-v4";
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 

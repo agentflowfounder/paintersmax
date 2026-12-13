@@ -35,7 +35,9 @@ Marks: **Verified** = checked in this repo on 2026-12-13. **Inferred** = from pr
 - AI images are labeled "Sample photo" until swapped for the client's real photos.
 - Never store Google Places content (photos, reviews). Link to it or use the owner's own photos.
 - Client sites use one-level subdomains only: `<slug>.paintersmax.app` (two levels break Cloudflare free SSL).
-- Never write legal text. Leave a placeholder for the attorney. PaintersMax legal waits for the attorney.
+- Legal pages (terms, privacy, agreement) are plain statements of how we operate, written from approved facts and
+  decisions (D29, Leo). No "not reviewed by an attorney" lines. Attorney review is optional and later.
+  Keep "not legal advice" notes on templates painters use for their own customers (contracts, warranties).
 - No claims like "best", "#1", "guaranteed", "licensed". No fake reviews. Facts come from Leo.
 - Don't block setup choices by plan; protect cost with credits, page caps, rate limits and review before publish.
 - dfwpainters.pro is a labeled sample: never present its demo facts as a real company's claims.
