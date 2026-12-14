@@ -410,6 +410,7 @@ export interface Job {
   items: string[];
   tries: number;
   savingSince?: string;
+  folder?: string;
 }
 
 export interface Item {
@@ -429,7 +430,43 @@ export interface Item {
   public: boolean;
   key: string; // secret part of the private link (also how fal fetches a library image for image-to-video)
   jobId: string;
+  folder: string; // demo media library folder (FOLDERS), "" = not sorted yet
+  name: string; // file name people see and download, without the extension
+  source?: string; // fal file it was imported from (skips double imports)
 }
+
+/* ---------------------------------------------------------------- demo media library folders */
+
+/** Folders follow the Business in a Box steps, so demo media lines up with what each step needs. */
+export const FOLDERS: { id: string; label: string }[] = [
+  { id: "1-get-found/brand", label: "1 Get found: brand (logos, icons, favicons, frames)" },
+  { id: "1-get-found/website-hero", label: "1 Get found: website hero videos and photos" },
+  { id: "1-get-found/service-photos", label: "1 Get found: service page photos" },
+  { id: "1-get-found/weather", label: "1 Get found: weather and sky" },
+  { id: "2-get-the-lead/social-reels", label: "2 Get the lead: social reels (tall)" },
+  { id: "2-get-the-lead/square-posts", label: "2 Get the lead: square posts and ads" },
+  { id: "2-get-the-lead/quote-form", label: "2 Get the lead: quote form backgrounds" },
+  { id: "8-help/help-videos", label: "8 Stay on top of it: help video pictures" },
+];
+export const cleanFolder = (v: unknown): string => (typeof v === "string" && FOLDERS.some((f) => f.id === v) ? v : "");
+/** A safe file name: lower case letters, numbers and dashes, at most 60 characters. */
+export const cleanName = (v: unknown): string =>
+  String(v ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60)
+    .replace(/-+$/, "");
+/** Only files fal itself serves can be imported (never any other address). */
+export const isFalFile = (v: unknown): v is string => {
+  if (typeof v !== "string" || v.length > 500) return false;
+  try {
+    const u = new URL(v);
+    return u.protocol === "https:" && !u.port && !u.username && /(^|\.)fal\.media$/.test(u.hostname);
+  } catch {
+    return false;
+  }
+};
 
 const QUEUE_RE = /^https:\/\/queue\.fal\.run\/[A-Za-z0-9._~/-]{3,300}$/;
 export const isQueueUrl = (v: unknown): v is string => typeof v === "string" && QUEUE_RE.test(v) && !v.includes("..");
@@ -489,6 +526,9 @@ export function cleanItem(raw: any): Item | null {
     public: raw.public === true,
     key: typeof raw.key === "string" ? raw.key : "",
     jobId: String(raw.jobId ?? ""),
+    folder: cleanFolder(raw.folder),
+    name: cleanName(raw.name),
+    source: typeof raw.source === "string" ? raw.source.slice(0, 500) : undefined,
   };
 }
 export const readItem = (env: Env, id: string) => (/^[a-z0-9]{6,40}$/.test(id) ? readBlob(env, ITEM(id), cleanItem) : Promise.resolve(null));
@@ -504,9 +544,10 @@ const newId = () => `${Date.now().toString(36)}${crypto.randomUUID().replace(/-/
 const secret = () => crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "").slice(0, 8);
 
 /** Copies one fal media file into R2 and writes its library row. */
-async function saveMedia(env: Env, job: Job, m: { url: string; mime: string }, usd: number, f: typeof fetch): Promise<string> {
+async function saveMedia(env: Env, job: Job, m: { url: string; mime: string }, usd: number, f: typeof fetch, extra: { name?: string; source?: string } = {}): Promise<string> {
   const r = await f(m.url);
   if (!r.ok || !r.body) throw new Error(`media fetch ${r.status}`);
+  if (extra.source && r.url && !isFalFile(r.url)) throw new Error("not a fal file");
   const type = (r.headers.get("content-type") ?? "").split(";")[0];
   const mime = EXT[type] ? type : m.mime;
   const kind = mediaType(mime);
@@ -525,7 +566,7 @@ async function saveMedia(env: Env, job: Job, m: { url: string; mime: string }, u
     await env.FILES!.put(r2, buf, { httpMetadata: { contentType: mime } });
     bytes = buf.byteLength;
   }
-  const item: Item = { id, type: kind, mime, r2, bytes, model: job.model, kind: job.kind, prompt: job.prompt, usd, rough: job.rough, by: job.by, at: new Date().toISOString(), fav: false, public: false, key: secret(), jobId: job.id };
+  const item: Item = { id, type: kind, mime, r2, bytes, model: job.model, kind: job.kind, prompt: job.prompt, usd, rough: job.rough, by: job.by, at: new Date().toISOString(), fav: false, public: false, key: secret(), jobId: job.id, folder: cleanFolder(job.folder), name: cleanName(extra.name), source: extra.source };
   const note = { id, model: item.model, kind: item.kind, prompt: item.prompt, costUsd: usd, estimated: true, rough: item.rough, by: item.by, at: item.at, source: "fal.ai", aiMade: true };
   await env.FILES!.put(`sandbox/${job.month}/${id}.json`, JSON.stringify(note, null, 2), { httpMetadata: { contentType: "application/json" } });
   await writeBlob(env, ITEM(id), item);
@@ -590,13 +631,17 @@ async function finish(env: Env, job: Job, patch: Partial<Job>, giveBack: boolean
 
 /* ---------------------------------------------------------------- starter prompts */
 
-export const TEMPLATES: { id: string; title: string; kind: Kind; ratio: string; duration?: string; prompt: string }[] = [
+export const TEMPLATES: { id: string; title: string; kind: Kind; ratio: string; duration?: string; prompt: string; folder?: string }[] = [
   { id: "before-after", title: "Before and after wall", kind: "image", ratio: "16:9", prompt: "Split view of the same living room wall: the left half has faded, scuffed beige paint, the right half is freshly painted deep navy with a crisp clean line between them. Natural daylight, realistic interior photography, wide shot." },
   { id: "painter-at-work", title: "Painter at work (no faces)", kind: "image", ratio: "4:5", prompt: "Over-the-shoulder view of a house painter rolling warm white paint onto a living room wall, seen from behind so the face is not visible, drop cloth and blue tape, bright room, realistic photo." },
   { id: "color-reveal", title: "Color wall reveal (video)", kind: "video", ratio: "9:16", duration: "5", prompt: "Slow camera push toward a bedroom wall while painter's tape is peeled away to reveal a sharp sage-green accent wall, soft morning light, realistic, smooth motion." },
   { id: "mockup", title: "App mock-up on a phone", kind: "image", ratio: "16:9", prompt: "A modern smartphone lying on a clean wooden workbench next to a paint can and a brush. The phone screen shows a simple, blank app screen in navy and orange. Shallow depth of field, product photography." },
   { id: "promo-10s", title: "10-second vertical promo", kind: "video", ratio: "9:16", duration: "10", prompt: "Vertical promo clip: a freshly painted Texas home exterior at golden hour, the camera glides along clean white trim, then a close-up of a roller finishing a wall in one smooth stroke. Upbeat, bright, realistic." },
   { id: "thumbnail", title: "Help video thumbnail", kind: "image", ratio: "16:9", prompt: "Clean bright background with a laptop and a paint roller on the right side, large empty space on the left for a title to be added later, navy and orange accents, soft even light." },
+  { id: "demo-hero", title: "Demo: website hero loop (video)", kind: "video", ratio: "16:9", duration: "8", folder: "1-get-found/website-hero", prompt: "Slow aerial glide toward a freshly painted Texas home with crisp white trim, golden hour. Realistic. No faces visible, no readable text, no logos." },
+  { id: "demo-service", title: "Demo: service page photo", kind: "image", ratio: "4:3", folder: "1-get-found/service-photos", prompt: "Freshly refinished white kitchen cabinets in a bright Texas kitchen, realistic interior photography, no people, no text, no logos." },
+  { id: "demo-reel", title: "Demo: tall social reel (video)", kind: "video", ratio: "9:16", duration: "8", folder: "2-get-the-lead/social-reels", prompt: "Vertical close-up of a roller gliding smooth paint over a wall, satisfying even coverage. Realistic. No faces visible, no readable text, no logos." },
+  { id: "demo-form-bg", title: "Demo: quote form background", kind: "image", ratio: "16:9", folder: "2-get-the-lead/quote-form", prompt: "Soft, slightly blurred photo of a freshly painted living room in warm white, lots of calm empty space, realistic, no people, no text, no logos." },
   { id: "music", title: "Background music for a promo", kind: "audio", ratio: "", duration: "30", prompt: "Upbeat, friendly acoustic background music for a 30-second home improvement promo. Warm guitar and light percussion, no vocals." },
 ];
 
@@ -619,7 +664,7 @@ export async function handleSandbox(request: Request, env: Env): Promise<Respons
   if (request.method === "GET") {
     const [settings, money, jobs] = await Promise.all([loadSettings(env), spent(env), blobsWithPrefix(env, "sandbox:job:", 300)]);
     const open = jobs.map((r) => cleanJob(r.value)).filter((j): j is Job => !!j && j.state !== "done" && j.state !== "failed" && Date.now() - Date.parse(j.at) < 6 * 3600 * 1000);
-    return json({ settings, spent: money, falOn: !!env.FAL_KEY, filesOn: !!env.FILES, canChange: can(a.role, "content", "change"), isOwner: a.role === "owner", templates: TEMPLATES, jobs: open.map(publicJob), safetyTail: SAFETY_TAIL });
+    return json({ settings, spent: money, falOn: !!env.FAL_KEY, filesOn: !!env.FILES, canChange: can(a.role, "content", "change"), isOwner: a.role === "owner", templates: TEMPLATES, jobs: open.map(publicJob), safetyTail: SAFETY_TAIL, folders: FOLDERS });
   }
   if (request.method !== "POST") return notFound();
   if (a.role !== "owner") return json({ error: "Only the owner can change the sandbox limits." }, 403);
@@ -695,7 +740,7 @@ export async function handleSandboxRun(request: Request, env: Env, f: typeof fet
     await refund(env, held.mills, held.day, held.month);
     return json({ error: "fal sent an unexpected answer. Nothing was counted." }, 502);
   }
-  const job: Job = { id: newId(), model: info.id, kind: b.kind, prompt: pc.prompt, statusUrl: sub.status_url, responseUrl: sub.response_url, mills: held.mills, rough: est.rough, day: held.day, month: held.month, by: a.email, at: new Date().toISOString(), state: "queued", items: [], tries: 0 };
+  const job: Job = { id: newId(), model: info.id, kind: b.kind, prompt: pc.prompt, statusUrl: sub.status_url, responseUrl: sub.response_url, mills: held.mills, rough: est.rough, day: held.day, month: held.month, by: a.email, at: new Date().toISOString(), state: "queued", items: [], tries: 0, folder: cleanFolder(b?.folder) || undefined };
   await writeBlob(env, JOB(job.id), job);
   await logAudit(env, a, "sandbox.run", { detail: { job: job.id, model: info.id, kind: b.kind, usd: est.usd, rough: est.rough } });
   return json({ ok: true, job: publicJob(job), spent: await spent(env) });
@@ -715,7 +760,7 @@ const itemView = (i: Item) => ({ ...i, key: undefined, r2: undefined, src: `/api
 export async function handleSandboxLibrary(request: Request, env: Env): Promise<Response> {
   const a = await gate(env, request, "see");
   if (a instanceof Response) return a;
-  return json({ items: (await listItems(env)).map(itemView), isOwner: a.role === "owner", canChange: can(a.role, "content", "change") });
+  return json({ items: (await listItems(env)).map(itemView), isOwner: a.role === "owner", canChange: can(a.role, "content", "change"), folders: FOLDERS });
 }
 
 /** POST {id, fav} | {id, public} | {id, useIn: slug} | {id, remove: true} (owner). */
@@ -744,9 +789,12 @@ export async function handleSandboxItem(request: Request, env: Env): Promise<Res
     if (typeof b.fav === "boolean") next.fav = b.fav;
     if (typeof b.public === "boolean") next.public = b.public;
     if (typeof b.useIn === "string") next.public = true; // the person chose to show it on a page
+    if (typeof b.folder === "string") next.folder = cleanFolder(b.folder);
+    if (typeof b.name === "string") next.name = cleanName(b.name);
     return { value: next };
   });
   if (!r.ok) return json({ error: r.error }, 400);
+  if (typeof b.folder === "string" || typeof b.name === "string") await logAudit(env, a, "sandbox.file", { detail: { id, folder: r.value!.folder, name: r.value!.name } });
   if (typeof b.useIn === "string") await logAudit(env, a, "sandbox.use_in_landing", { detail: { id, slug: b.useIn } });
   else if (typeof b.public === "boolean") await logAudit(env, a, b.public ? "sandbox.publish" : "sandbox.unpublish", { detail: { id } });
   return json({ ok: true, item: itemView(r.value!) });
@@ -766,7 +814,7 @@ async function serve(env: Env, request: Request, item: Item, cache: string, down
   const range = request.headers.get("range");
   const m = range?.match(/^bytes=(\d+)-(\d*)$/);
   const headers = new Headers({ "content-type": item.mime, "cache-control": cache, "accept-ranges": "bytes", "x-robots-tag": "noindex", "x-ai-generated": "true" });
-  if (download) headers.set("content-disposition", `attachment; filename="paintersmax-ai-${item.id}.${item.r2.split(".").pop()}"`);
+  if (download) headers.set("content-disposition", `attachment; filename="${downloadName(item)}"`);
   if (m) {
     const start = Number(m[1]);
     const end = m[2] ? Number(m[2]) : undefined;
@@ -783,6 +831,92 @@ async function serve(env: Env, request: Request, item: Item, cache: string, down
   if (!obj) return new Response("Not found.", { status: 404 });
   headers.set("content-length", String(obj.size));
   return new Response((obj as any).body, { headers });
+}
+
+/** The download name: folder parts, then the item's name (or its id), so files sort the same way on any computer. */
+export function downloadName(item: Item): string {
+  const ext = item.r2.split(".").pop() ?? "bin";
+  const base = item.name || `paintersmax-ai-${item.id}`;
+  const prefix = item.folder ? item.folder.replace(/\//g, "--") + "--" : "";
+  return `${prefix}${base}.${ext}`;
+}
+
+/* ---------------------------------------------------------------- demo media library: import and catalog */
+
+const IMPORT_MAX = 8; // files per call, so one call stays well inside the Worker's limits; the page sends the rest in turns
+
+/** Copies fal.media files into the library, filed by folder; skips files already imported. Exported for tests. */
+export async function importFalFiles(env: Env, list: any[], by: string, f: typeof fetch = fetch): Promise<{ added: string[]; skipped: string[]; failed: { name: string; error: string }[] }> {
+  const have = new Set((await listItems(env)).map((i) => i.source).filter(Boolean));
+  const { month } = periods();
+  const added: string[] = [];
+  const skipped: string[] = [];
+  const failed: { name: string; error: string }[] = [];
+  for (const raw of list) {
+    const name = cleanName(raw?.name);
+    const url = raw?.url;
+    if (!isFalFile(url)) {
+      failed.push({ name, error: "Only fal.media file links can be imported." });
+      continue;
+    }
+    if (have.has(url)) {
+      skipped.push(name);
+      continue;
+    }
+    const ext = (new URL(url).pathname.split(".").pop() ?? "").toLowerCase();
+    const mime = BY_EXT[ext] ?? "";
+    const kind: Kind = mime.startsWith("video/") ? "video" : mime.startsWith("audio/") ? "audio" : "image";
+    const model = isModelId(raw?.model) ? raw.model : "fal";
+    const job: Job = { id: `import-${newId()}`, model, kind, prompt: String(raw?.prompt ?? "").slice(0, 2000), statusUrl: "", responseUrl: "", mills: 0, rough: false, day: "", month, by, at: new Date().toISOString(), state: "done", items: [], tries: 0, folder: cleanFolder(raw?.folder) || undefined };
+    try {
+      added.push(await saveMedia(env, job, { url, mime }, 0, f, { name, source: url }));
+      have.add(url);
+    } catch (err) {
+      failed.push({ name, error: String((err as Error)?.message ?? err).slice(0, 120) });
+    }
+  }
+  return { added, skipped, failed };
+}
+
+/**
+ * POST {items:[{url, folder, name, prompt?, model?}]}: owner copies media already made in fal (for example the free
+ * Seedance videos made from Claude) into the library, filed in a folder. Only fal.media files; nothing is charged here.
+ */
+export async function handleSandboxImport(request: Request, env: Env, f: typeof fetch = fetch): Promise<Response> {
+  const a = await gate(env, request, "change");
+  if (a instanceof Response) return a;
+  if (request.method !== "POST") return notFound();
+  if (a.role !== "owner") return json({ error: "Only the owner can import into the library." }, 403);
+  if (!env.FILES) return json({ error: "File storage (R2) is not connected." }, 400);
+  const b: any = await request.json().catch(() => null);
+  const list: any[] = Array.isArray(b?.items) ? b.items : [];
+  if (!list.length) return json({ error: "Nothing to import." }, 400);
+  if (list.length > IMPORT_MAX) return json({ error: `Send at most ${IMPORT_MAX} files at a time.` }, 400);
+  const { added, skipped, failed } = await importFalFiles(env, list, a.email, f);
+  await logAudit(env, a, "sandbox.import", { detail: { added: added.length, skipped: skipped.length, failed: failed.length } });
+  return json({ ok: true, added, skipped, failed });
+}
+
+const csvCell = (v: unknown) => {
+  const t = String(v ?? "").replace(/\r?\n/g, " ");
+  return /[",]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+};
+
+/** GET ?folder= : the library list as a CSV (folder, file name, type, label, model, made, prompt, full download link). */
+export async function handleSandboxCatalog(request: Request, env: Env): Promise<Response> {
+  const a = await gate(env, request, "see");
+  if (a instanceof Response) return a;
+  const u = new URL(request.url);
+  const folder = u.searchParams.get("folder") ?? "";
+  const items = (await listItems(env)).filter((i) => !folder || i.folder === folder).sort((x, y) => (x.folder + x.name).localeCompare(y.folder + y.name));
+  const rows = [["folder", "file", "type", "label", "model", "made", "prompt", "download"]];
+  for (const i of items) {
+    const made = i.at.slice(0, 10);
+    const shown = /^\d{4}-\d{2}-\d{2}$/.test(made) ? `${made.slice(5, 7)}/${made.slice(8, 10)}/${made.slice(0, 4)}` : "";
+    rows.push([i.folder || "not sorted", downloadName(i), i.type, i.type === "audio" ? "Made with AI" : "Sample photo", i.model, shown, i.prompt, `${u.origin}/api/admin/sandbox/file?id=${i.id}&dl=1`]);
+  }
+  const body = rows.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
+  return new Response(body, { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="paintersmax-media-library-${todayLocal()}.csv"`, "cache-control": "no-store" } });
 }
 
 /** GET ?id=&dl=1 : the file, for admins. */
@@ -808,7 +942,7 @@ export async function handlePublicMedia(request: Request, env: Env): Promise<Res
 /* ---------------------------------------------------------------- daily clean-up */
 
 export function expired(item: Item, keepDays: number, now = Date.now()): boolean {
-  if (item.fav || item.public) return false;
+  if (item.fav || item.public || item.folder) return false; // filed library items are kept
   const t = Date.parse(item.at);
   return Number.isFinite(t) && now - t > keepDays * 86400 * 1000;
 }

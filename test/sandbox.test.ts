@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import {
   DEFAULT_SB, TEMPLATES, buildInput, checkPrompt, cleanSettings, estimate, expired, fieldsFrom, finalPrompt, isFalMedia, isModelId, isQueueUrl, mediaIn, missingRequired,
-  pollJob, refund, reserve, spent, cleanItem, SAFETY_TAIL,
+  pollJob, refund, reserve, spent, cleanItem, SAFETY_TAIL, FOLDERS, cleanFolder, cleanName, isFalFile, downloadName, importFalFiles, listItems,
 } from "../src/sandbox.ts";
 import { cleanLanding, renderLanding } from "../src/landing.ts";
 
@@ -235,4 +235,53 @@ test("landing: an AI sandbox image or video shows with a made-with-AI label; a Y
   assert.doesNotMatch(renderLanding(both, "en", { origin: "o", preview: true }), /made with AI/);
   assert.equal(cleanLanding({ name: "ab", media: "../x", mediaType: "image" })!.media, "");
   assert.equal(cleanLanding({ name: "ab", media: "abc123def", mediaType: "pdf" })!.media, "");
+});
+
+test("media library: folders follow Business in a Box, names are safe, only fal.media files import", () => {
+  assert.ok(FOLDERS.every((f) => /^\d-[a-z-]+\/[a-z-]+$/.test(f.id)));
+  assert.equal(cleanFolder("1-get-found/website-hero"), "1-get-found/website-hero");
+  assert.equal(cleanFolder("../etc"), "");
+  assert.equal(cleanName("Hero: Front Door (v2)!"), "hero-front-door-v2");
+  assert.equal(cleanName("x".repeat(90)).length, 60);
+  assert.equal(isFalFile("https://v3b.fal.media/files/b/0ab/x_video.mp4"), true);
+  for (const bad of ["http://v3b.fal.media/a.mp4", "https://fal.media.evil.com/a.mp4", "https://evil.com/fal.media/a.mp4", "https://v3b.fal.media:8443/a.mp4", "https://u:p@v3b.fal.media/a.mp4", 5]) assert.equal(isFalFile(bad), false, String(bad));
+  const it = cleanItem({ id: "abc123", r2: "sandbox/2026-12/abc123.mp4", folder: "2-get-the-lead/social-reels", name: "reel-tape-reveal" })!;
+  assert.equal(downloadName(it), "2-get-the-lead--social-reels--reel-tape-reveal.mp4");
+  assert.equal(downloadName(cleanItem({ id: "abc123", r2: "sandbox/x.png", folder: "nope" })!), "paintersmax-ai-abc123.png");
+  // Filed items are kept for good.
+  const old = new Date(Date.UTC(2026, 0, 1)).toISOString();
+  assert.equal(expired({ ...it, at: old }, 90), false);
+  assert.equal(expired({ ...it, folder: "", at: old }, 90), true);
+  for (const t of TEMPLATES.filter((x) => x.folder)) assert.equal(cleanFolder(t.folder), t.folder, t.id);
+});
+
+test("media library: fal files are copied in, filed, named, and never imported twice", async () => {
+  const { env, r2 } = realEnv();
+  const vid = new Uint8Array(3000).fill(7);
+  const asked: string[] = [];
+  const f = (async (u: any) => {
+    asked.push(String(u));
+    return new Response(vid, { headers: { "content-type": "video/mp4", "content-length": "3000" } });
+  }) as typeof fetch;
+  const list = [
+    { folder: "1-get-found/website-hero", name: "Hero Front Door", url: "https://v3b.fal.media/files/b/1/door_video.mp4", prompt: "red door", model: "bytedance/seedance-2.5/us/text-to-video" },
+    { folder: "nowhere", name: "odd", url: "https://v3b.fal.media/files/b/1/odd.mp4" },
+    { folder: "1-get-found/website-hero", name: "evil", url: "https://example.com/x.mp4" },
+  ];
+  const r = await importFalFiles(env, list, "owner@x.com", f);
+  assert.equal(r.added.length, 2);
+  assert.equal(r.failed.length, 1);
+  assert.equal(asked.length, 2);
+  assert.ok(!asked.some((u) => u.includes("example.com")));
+  const items = await listItems(env);
+  const door = items.find((i) => i.name === "hero-front-door")!;
+  assert.equal(door.folder, "1-get-found/website-hero");
+  assert.equal(door.type, "video");
+  assert.equal(door.usd, 0);
+  assert.equal(door.model, "bytedance/seedance-2.5/us/text-to-video");
+  assert.equal(items.find((i) => i.name === "odd")!.folder, "");
+  assert.equal([...r2.keys()].filter((k) => k.endsWith(".mp4")).length, 2);
+  const again = await importFalFiles(env, list.slice(0, 1), "owner@x.com", f);
+  assert.deepEqual([again.added.length, again.skipped], [0, ["hero-front-door"]]);
+  assert.equal(asked.length, 2);
 });
