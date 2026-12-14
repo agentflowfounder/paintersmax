@@ -6,7 +6,7 @@ import {
   bumpRoute, cleanListing, DEFAULT_DAILY_CAP, DIR_HOST, DIR_SERVICES, dirCityKey, dirCitySlug, isDirService, isDuplicate, keyFromCitySlug, parseImport, pickMember,
   readMember, SEED_CITIES, type DirService, type Listing, type MemberSettings, type RouteState,
 } from "./dircore.ts";
-import { sendCustomerEmail, sendLeadEmail } from "./email.ts";
+import { companyInbox, sendCustomerEmail, sendLeadEmail } from "./email.ts";
 import { coiLink, showsCustomers } from "./insurance.ts";
 import { priceRange } from "./pricing.ts";
 import { escapeHtml as e, readSettings } from "./settings.ts";
@@ -418,13 +418,14 @@ async function deliverLead(env: Env, ctx: ExecutionContext | undefined, companyI
   const ids = await ensureCustomerAndJob(env, { companyId: co.id, leadId, name: q.name, email: q.email, phone: q.phone, zip: q.zip, title: `${t}${q.sqft ? `, ${q.sqft} sq ft` : ""}`, trade: q.service === "cabinets" ? "cabinets" : q.service, firstEvent: `PainterSelect directory request from ${q.place}. ${q.details || "No notes."}` });
   if (ids) await addJobEvent(env, co.id, ids.jobId, "note", pooled ? "Assigned to you from the PainterSelect market pool." : "Sent to you by PainterSelect because you serve this city.");
   const send = (p: Promise<unknown>) => (ctx ? ctx.waitUntil(p) : p);
-  send(sendLeadEmail(env, co.notify_email, `New PainterSelect lead for ${co.name}: ${q.name}`, [
+  const inbox = await companyInbox(env, co.id, co.notify_email);
+  send(sendLeadEmail(env, inbox, `New PainterSelect lead for ${co.name}: ${q.name}`, [
     `A homeowner in ${q.place} asked for a painter on PainterSelect and you were matched.`, "",
     `Name: ${q.name}`, `Email: ${q.email}`, `Phone: ${q.phone || "n/a"}`, `ZIP: ${q.zip || "n/a"}`, `Job: ${t}${q.sqft ? `, about ${q.sqft} sq ft` : ""}`, `Notes: ${q.details || "none"}`, "",
     "Call them today: the first painter to answer usually gets the job. The lead is also in your PaintersMax Jobs list.",
   ].join("\n")));
   const es = q.lang === "es";
-  send(sendCustomerEmail(env, q.email, "PainterSelect", co.notify_email, es ? `Su solicitud de pintura: ${co.name}` : `Your painting request: ${co.name}`, (es
+  send(sendCustomerEmail(env, q.email, "PainterSelect", inbox, es ? `Su solicitud de pintura: ${co.name}` : `Your painting request: ${co.name}`, (es
     ? [`Hola ${q.name.split(" ")[0]},`, "", `Gracias por usar PainterSelect. Enviamos su solicitud a ${co.name}, que trabaja en ${q.place}. Le contactarán pronto.`, "", "Puede responder a este correo para escribirles directamente.", "", "PainterSelect"]
     : [`Hi ${q.name.split(" ")[0]},`, "", `Thanks for using PainterSelect. We sent your request to ${co.name}, who serves ${q.place}. They will contact you soon.`, "", "You can reply to this email to write to them directly.", "", "PainterSelect"]).join("\n")));
   return co.name;
