@@ -144,6 +144,7 @@
   </div>
 </main>
 </div>
+<script src="/speak.js"></script>
 <script>
 const START='{{JOB}}', SLUG='{{SLUG}}', NAME=document.querySelector('h1').textContent.replace('Get your free estimate from ',''), VIDEO='{{VIDEO}}', TS_KEY='{{TURNSTILE}}';
 const $=id=>document.getElementById(id);
@@ -152,9 +153,10 @@ $('ava').textContent=(NAME.trim()[0]||'P').toUpperCase();
 
 // ---------- the assistant's voice (the phone's own speech, free, off until the customer turns it on)
 let voiceOn=false;
-function say(t){$('say').textContent=t;if(voiceOn&&'speechSynthesis' in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.onstart=()=>$('ava').classList.add('talk');u.onend=u.onerror=()=>$('ava').classList.remove('talk');speechSynthesis.speak(u);}}
-if(!('speechSynthesis' in window))$('voice').hidden=true;
-$('voice').onclick=()=>{voiceOn=!voiceOn;$('voice').setAttribute('aria-pressed',voiceOn);if(voiceOn)say($('say').textContent);else speechSynthesis.cancel();};
+// pmSpeak (public/speak.js) picks the most natural voice the device has, so it doesn't sound like a robot.
+function say(t){$('say').textContent=t;if(voiceOn&&window.pmSpeak)pmSpeak.say(t,{onstart:()=>$('ava').classList.add('talk'),onend:()=>$('ava').classList.remove('talk')});}
+if(!window.pmSpeak||!pmSpeak.available)$('voice').hidden=true;
+$('voice').onclick=()=>{voiceOn=!voiceOn;$('voice').setAttribute('aria-pressed',voiceOn);if(voiceOn)say($('say').textContent);else pmSpeak.stop();};
 if(VIDEO){$('vidBtn').hidden=false;$('vidBtn').onclick=()=>{$('video').hidden=false;$('video').innerHTML='<iframe src="https://www.youtube-nocookie.com/embed/'+encodeURIComponent(VIDEO)+'?autoplay=1&rel=0" title="A hello from '+esc(NAME)+'" allow="autoplay; encrypted-media" allowfullscreen></iframe>';$('vidBtn').hidden=true;};}
 
 // ---------- services and the questions each one asks

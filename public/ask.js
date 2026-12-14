@@ -117,6 +117,7 @@
     if (!talk || !window.speechSynthesis) return Promise.resolve();
     return new Promise(function (res) {
       try {
+        if (window.pmSpeak) { pmSpeak.say(text, { lang: es() ? 'es' : 'en', onend: res }); return; }
         speechSynthesis.cancel();
         var u = new SpeechSynthesisUtterance(text.slice(0, 1200)); u.lang = es() ? 'es-US' : 'en-US'; u.rate = 1.02;
         u.onend = res; u.onerror = res; speechSynthesis.speak(u);
