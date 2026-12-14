@@ -28,7 +28,7 @@ import { syncTierDemos } from "./tierdemos.ts";
 import { adminActor } from "./adminroles.ts";
 import { endSession, getSessionUser, hasSessionCookie, pickLang, requestLoginLink, signInLinkPage, verifyLoginLink } from "./auth.ts";
 import { crossSiteWrite, visitorKey } from "./guard.ts";
-import { sendCustomerEmail, sendLeadEmail } from "./email.ts";
+import { companyInbox, sendCustomerEmail, sendLeadEmail } from "./email.ts";
 import { priceRange } from "./pricing.ts";
 import { readSettings, renderQuotePage, sanitize, tenantFromHost } from "./settings.ts";
 import { handleImport } from "./import.ts";
@@ -157,10 +157,11 @@ async function handleQuote(request: Request, env: Env, ctx: ExecutionContext): P
   if (fileIds && brief) await addJobEvent(env, company.id, fileIds.jobId, "photo_brief", ownerBriefText(brief.brief, lowCents, highCents));
 
   const covQuote = await coverageLine(env, company.id, tradeFor(q.jobType));
+  const inbox = await companyInbox(env, company.id, company.notify_email);
   ctx.waitUntil(
     sendLeadEmail(
       env,
-      company.notify_email,
+      inbox,
       `New quote lead for ${company.name}: ${q.name}`,
       [
         `Name: ${q.name}`,
@@ -187,7 +188,7 @@ async function handleQuote(request: Request, env: Env, ctx: ExecutionContext): P
       env,
       q.email,
       company.name,
-      company.notify_email || env.NOTIFY_EMAIL,
+      inbox || env.NOTIFY_EMAIL,
       `Your painting estimate from ${company.name}`,
       [
         `Hi ${q.name.split(" ")[0]},`,
@@ -283,10 +284,11 @@ async function handleLead(request: Request, env: Env, ctx?: ExecutionContext): P
   // The contact form emails the owner itself; other sources (like the chat) are alerted here.
   if (ctx && source !== "website-contact-form") {
     const covChat = await coverageLine(env, company.id, tradeFor(detailsText.match(/Service:\s*([^.]*)/i)?.[1] ?? detailsText));
+    const inbox = await companyInbox(env, company.id, company.notify_email);
     ctx.waitUntil(
       sendLeadEmail(
         env,
-        company.notify_email,
+        inbox,
         `New ${source} lead for ${company.name}: ${name}`,
         [`Name: ${name}`, `Email: ${email}`, `Phone: ${str(body?.phone, 40) || "n/a"}`, `ZIP: ${str(body?.zip, 10) || "n/a"}`, "", str(body?.details, 2000), covChat].join("\n"),
       ),
@@ -369,7 +371,7 @@ const CHAT_QUIET_MINUTES = 10;
 /** Runs every few minutes (see wrangler.jsonc triggers). Sends one chat summary email per finished conversation. */
 async function sendChatDigests(env: Env): Promise<number> {
   const rows = await env.DB.prepare(
-    `SELECT l.id, l.name, l.email, l.phone, l.zip, l.notes, c.name AS company, c.notify_email AS notifyEmail
+    `SELECT l.id, l.name, l.email, l.phone, l.zip, l.notes, c.id AS companyId, c.name AS company, c.notify_email AS notifyEmail
        FROM leads l JOIN companies c ON c.id = l.company_id
       WHERE l.notes_updated_at IS NOT NULL
         AND (l.notes_emailed_at IS NULL OR l.notes_emailed_at < l.notes_updated_at)
@@ -377,12 +379,12 @@ async function sendChatDigests(env: Env): Promise<number> {
       LIMIT 25`,
   )
     .bind(`-${CHAT_QUIET_MINUTES} minutes`)
-    .all<{ id: number; name: string; email: string; phone: string | null; zip: string | null; notes: string | null; company: string; notifyEmail: string | null }>();
+    .all<{ id: number; name: string; email: string; phone: string | null; zip: string | null; notes: string | null; companyId: number; company: string; notifyEmail: string | null }>();
   let sent = 0;
   for (const r of rows.results) {
     const result = await sendLeadEmail(
       env,
-      r.notifyEmail,
+      await companyInbox(env, r.companyId, r.notifyEmail),
       `Chat summary: ${r.name}`,
       [
         `${r.name} finished a chat with the website assistant.`,

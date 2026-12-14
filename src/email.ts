@@ -24,6 +24,21 @@ export function customerSender(subject: string): string {
 
 const fromAddress = (local: string) => `${local}@mail.paintersmax.app`;
 
+/**
+ * Where a painter's own lead emails go: the notification email from Settings, or else the owner's sign-in email.
+ * Only when a company has neither does an email fall back to NOTIFY_EMAIL (the PaintersMax master inbox), so a lead is never lost.
+ * Before 2026-12-13 a company with no notification email sent every lead to the master inbox instead of to the painter.
+ */
+export async function companyInbox(env: Env, companyId: number, notifyEmail: string | null | undefined): Promise<string | null> {
+  const n = (notifyEmail ?? "").trim();
+  if (n) return n;
+  const o = await env.DB.prepare("SELECT email FROM users WHERE company_id = ? ORDER BY CASE role WHEN 'owner' THEN 0 ELSE 1 END, id LIMIT 1")
+    .bind(companyId)
+    .first<{ email: string }>()
+    .catch(() => null);
+  return o?.email ?? null;
+}
+
 /** Sends a lead alert through Resend. Silently skips (demo mode) if no key or recipient is set. */
 export async function sendLeadEmail(
   env: Env,
