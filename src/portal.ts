@@ -135,6 +135,8 @@ export function renderPortal(d: {
   docs: { id: number; kind: string; status: string; label: string }[]; signed: Record<string, string>; pendingSign: string[]; proofUrl: string | null; token: string; logoUrl?: string; color?: string;
   /** An upcoming site visit the painter booked, already worded for the customer. */
   visit?: { when: string; address: string } | null;
+  /** File ids of the photos the customer sent (shown back to them). */
+  photos?: number[];
   /** Sign-off on the finished work, only when the painter asked for it. */
   signoff?: { state: "asked" | "accepted"; on?: string; name?: string; concern?: boolean } | null;
 }): string {
@@ -159,6 +161,7 @@ ${d.visit ? `<div class="card"><h2>${L("Your visit", "Su visita")}</h2><p style=
 ${d.signoff ? signoffCard(d.signoff, d.company, es) : ""}
 <div class="card"><h2>${L("Your documents", "Sus documentos")}</h2>${rows || `<p class="muted">${L("Nothing has been shared yet. Check back soon.", "Todavía no se ha compartido nada. Vuelva pronto.")}</p>`}</div>
 ${d.proofUrl ? `<div class="card"><h2>${L("Proof of insurance", "Comprobante de seguro")}</h2><p class="muted" style="margin:0 0 8px">${L("See that the work is insured and what to do if something happens.", "Vea que el trabajo está asegurado y qué hacer si algo sucede.")}</p><a class="b" href="${esc(d.proofUrl)}" target="_blank" rel="noopener">${L("View proof of insurance", "Ver comprobante de seguro")}</a></div>` : ""}
+${d.photos?.length ? `<div class="card"><h2>${L("Your photos", "Sus fotos")}</h2><div style="display:flex;gap:8px;flex-wrap:wrap">${d.photos.map((id) => `<a href="/portal/${esc(d.token)}/photo/${id}" target="_blank" rel="noopener"><img src="/portal/${esc(d.token)}/photo/${id}" alt="${L("Your photo", "Su foto")}" loading="lazy" style="width:84px;height:84px;object-fit:cover;border-radius:8px;border:1px solid #e3e6ea"></a>`).join("")}</div></div>` : ""}
 <div class="card"><h2>${L("Add photos", "Agregar fotos")}</h2><p class="muted" style="margin:0 0 8px">${L("Share photos of what you want us to see, like a stain, crack or peeling spot. Your painter will see them.", "Comparta fotos de lo que quiere que veamos, como una mancha, grieta o pintura levantada. Su pintor las verá.")}</p><input type="file" id="ph" accept="image/*" multiple><p id="phm" class="muted" style="margin:6px 0 0"></p></div>
 <div class="card"><h2>${L("Questions?", "¿Preguntas?")}</h2><p class="muted" style="margin:0">${contact || L("Reply to the email you received.", "Responda al correo que recibió.")}</p></div>
 <p class="muted" style="font-size:12px">${L("This page is private to you. Please do not share the link.", "Esta página es privada. Por favor no comparta el enlace.")}</p>
@@ -258,6 +261,15 @@ export async function handlePortalPage(request: Request, env: Env): Promise<Resp
   if (!found) return htmlResp("<p>This link is not valid. Ask your painter for a new one.</p>", 404);
   const { companyId, jobId } = found;
 
+  // The customer's own photos (sent with the online estimate or added here), shown back to them. Painter photos stay private.
+  if (parts[2] === "photo") {
+    const id = Number(parts[3]);
+    const f = Number.isInteger(id) && parts.length === 4 ? await env.DB.prepare("SELECT r2_key, mime FROM job_files WHERE id = ? AND job_id = ? AND company_id = ? AND uploaded_by = 'customer' AND kind = 'photo'").bind(id, jobId, companyId).first<{ r2_key: string; mime: string }>() : null;
+    const obj = f && env.FILES ? await env.FILES.get(f.r2_key) : null;
+    if (!obj) return new Response("Not found.", { status: 404 });
+    return new Response(obj.body, { headers: { "content-type": f!.mime, "cache-control": "private, max-age=3600", "x-robots-tag": "noindex", "referrer-policy": "no-referrer", "x-content-type-options": "nosniff" } });
+  }
+
   if (parts[2] === "doc") {
     const id = Number(parts[3]);
     if (!Number.isInteger(id) || parts.length !== 4) return htmlResp("<p>Not found.</p>", 404);
@@ -295,12 +307,13 @@ export async function handlePortalPage(request: Request, env: Env): Promise<Resp
     if (i >= 0) pendingSign.splice(i, 1);
   }
   const proofUrl = (await showsCustomers(env, companyId)) ? await coiLink(env, companyId, PUBLIC_BASE) : null;
+  const myPhotos = ((await env.DB.prepare("SELECT id FROM job_files WHERE job_id = ? AND company_id = ? AND uploaded_by = 'customer' AND kind = 'photo' ORDER BY id LIMIT 24").bind(jobId, companyId).all<{ id: number }>().catch(() => ({ results: [] as { id: number }[] }))).results ?? []).map((r) => r.id);
   const first = [...latest.values()][0];
   const es = (profile.language?.customer ?? first?.language) === "es";
   const c = profile.company ?? {};
   const brand = readSettings(job.cosettings);
   return htmlResp(
-    renderPortal({ logoUrl: brand.logoUrl, color: brand.brandColor, es, company: job.company, phone: String(c.phone ?? ""), email: String(c.email ?? ""), customer: job.customer, title: job.title, stage: job.stage, docs: [...latest.values()].map((d) => ({ id: d.id, kind: d.kind, status: d.status, label: d.kind })), signed, pendingSign, proofUrl, token: parts[1], signoff: portalSignoff(job.jdata), visit: portalVisit(job.jdata, es, [job.paddr, job.pcity, job.pzip].filter(Boolean).join(", ")) }),
+    renderPortal({ logoUrl: brand.logoUrl, color: brand.brandColor, es, company: job.company, phone: String(c.phone ?? ""), email: String(c.email ?? ""), customer: job.customer, title: job.title, stage: job.stage, docs: [...latest.values()].map((d) => ({ id: d.id, kind: d.kind, status: d.status, label: d.kind })), signed, pendingSign, proofUrl, token: parts[1], photos: myPhotos, signoff: portalSignoff(job.jdata), visit: portalVisit(job.jdata, es, [job.paddr, job.pcity, job.pzip].filter(Boolean).join(", ")) }),
   );
 }
 

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><link rel="icon" type="image/svg+xml" href="/favicon.svg"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Estimate forms - Admin</title><script src="/i18n.js" data-app></script><script src="/i18n-site.js"></script>
+<style>
+*{box-sizing:border-box}body{font-family:Inter,system-ui,sans-serif;background:#F7F5F1;color:#0F1B2D;margin:0}
+header{background:#0F1B2D;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}header b{font-family:Newsreader,Georgia,serif;font-size:19px;font-weight:500}header a{color:#E8A33D;font-size:14px;text-decoration:none;margin-left:10px}
+main{max-width:1200px;margin:0 auto;padding:16px 16px 60px}h2{font-family:Newsreader,Georgia,serif;font-weight:500;margin:0 0 6px}h3{margin:0 0 8px}
+.card{background:#fff;border:1px solid rgba(15,27,45,.1);border-radius:10px;padding:16px;margin:0 0 14px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid #eceae4;padding:7px 6px;text-align:left;vertical-align:top}th{font-size:12px;text-transform:uppercase;color:#4A5568}
+input,select,textarea{padding:8px;border:1px solid #cfd5dc;border-radius:8px;font:inherit;background:#fff}textarea{width:100%;min-height:110px}
+.btn{padding:7px 11px;border-radius:8px;border:0;font:inherit;font-weight:700;cursor:pointer;background:#E8A33D;color:#0F1B2D;text-decoration:none;display:inline-block;font-size:13px}.btn.sec{background:#eceae4}
+.pill{display:inline-block;font-size:12px;padding:1px 8px;border-radius:12px;background:#fde2e1;color:#b42318;margin:1px}.pill.ok{background:#d9f3e3;color:#0a7a3d}
+.tabs{display:flex;gap:6px;margin:0 0 12px}.tabs button{font:inherit;font-weight:600;padding:8px 14px;border-radius:20px;border:1px solid #cfd5dc;background:#fff;cursor:pointer}.tabs button[aria-selected=true]{background:#0F1B2D;color:#fff}
+#msg{min-height:18px;font-size:14px;margin:6px 0}.ok{color:#0a7a3d}.bad{color:#b42318}.muted{color:#4A5568}.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+</style></head><body>
+<header><div><b>PaintersMax</b> Estimate forms</div><div><a href="/sites-admin">Client websites</a><a href="/admin">Admin</a></div></header>
+<main>
+<p class="muted">What every painter's estimate form is doing, without customer names, emails or photos. Leads go only to the painter. Pause a company's form here if you see abuse.</p>
+<div id="msg" role="status"></div>
+<div id="body">Loading...</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const T=s=>(window.pmT?pmT(s):s);
+function msg(t,ok){$('msg').textContent=t?T(t):'';$('msg').className=ok?'ok':'bad';}
+async function api(path,body){const r=await fetch(path,body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:undefined);if(r.status===401){location.href='/login';throw 0;}const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Something went wrong.');return j;}
+const when=s=>{const d=new Date(s);return (window.pmDate?pmDate(s.slice(0,10)):s.slice(0,10))+' '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});};
+const RES={sent:'Sent',paused:'Form paused',visitor:'Visitor limit',duplicate:'Repeat (same email and job)',company:'Company cap',bot:'Bot check failed'};
+async function load(){
+  let d;try{d=await api('/api/admin/quote-forms');}catch(e){if(e)msg(e.message);return;}
+  const co=d.companies.map(c=>`<tr><td><b>${esc(c.name)}</b><br><small class="muted">${esc(c.slug)}</small></td><td>${c.counts.day} / ${c.form.caps.day}</td><td>${c.counts.week} / ${c.form.caps.week}</td><td>${c.counts.month} / ${c.form.caps.month}</td><td>${c.form.paused?'<span class="pill">'+T('Paused')+'</span>':'<span class="pill ok">'+T('On')+'</span>'}</td>
+<td class="row"><input type="number" min="1" style="width:70px" value="${c.form.caps.day}" data-cap="day" data-id="${c.id}" aria-label="${T('Per day')}"><input type="number" min="1" style="width:70px" value="${c.form.caps.week}" data-cap="week" data-id="${c.id}" aria-label="${T('Per week')}"><input type="number" min="1" style="width:80px" value="${c.form.caps.month}" data-cap="month" data-id="${c.id}" aria-label="${T('Per month')}"><button class="btn sec" type="button" data-save="${c.id}">${T('Save caps')}</button><button class="btn${c.form.paused?'':' sec'}" type="button" data-pause="${c.id}" data-on="${c.form.paused?0:1}">${T(c.form.paused?'Turn form on':'Pause form')}</button></td></tr>`).join('');
+  const log=d.log.slice(0,200).map(a=>`<tr><td>${esc(when(a.at))}</td><td>${esc(a.company)}</td><td>${esc(a.jobType)}</td><td>${a.photos}</td><td>${a.ai?T('Yes'):T('No')}</td><td>${a.result==='sent'?'<span class="pill ok">'+T('Sent')+'</span>':'<span class="pill">'+esc(T(RES[a.result]||a.result))+'</span>'}</td></tr>`).join('');
+  $('body').innerHTML=`<div class="card"><h3>${T('Limits for every company')}</h3><p class="muted">${T('Per visitor per day')}: ${d.limits.visitorPerDay} &middot; ${T('Same email and job type')}: 1 ${T('per')} ${d.limits.emailJobHours} h &middot; ${T('Photos')}: ${d.limits.photos} &middot; ${T('Default company caps (day / week / month)')}: ${d.defaultCaps.day} / ${d.defaultCaps.week} / ${d.defaultCaps.month}</p></div>
+<div class="card"><h3>${T('Companies')}</h3>${co?`<table><tr><th>${T('Company')}</th><th>${T('Today')}</th><th>${T('7 days')}</th><th>${T('30 days')}</th><th>${T('Form')}</th><th>${T('Caps (day, week, month)')}</th></tr>${co}</table>`:`<p class="muted">${T('No estimate activity yet.')}</p>`}</div>
+<div class="card"><h3>${T('Activity (newest first)')}</h3>${log?`<table><tr><th>${T('When')}</th><th>${T('Company')}</th><th>${T('Job')}</th><th>${T('Photos')}</th><th>${T('AI photo check')}</th><th>${T('Result')}</th></tr>${log}</table>`:`<p class="muted">${T('No estimate activity yet.')}</p>`}</div>`;
+  document.querySelectorAll('[data-pause]').forEach(b=>b.onclick=async()=>{try{await api('/api/admin/quote-forms',{companyId:+b.dataset.pause,paused:b.dataset.on==='1'});msg('Saved.',true);load();}catch(e){if(e)msg(e.message);}});
+  document.querySelectorAll('[data-save]').forEach(b=>b.onclick=async()=>{const id=b.dataset.save,caps={};document.querySelectorAll('[data-id="'+id+'"]').forEach(i=>caps[i.dataset.cap]=+i.value);try{await api('/api/admin/quote-forms',{companyId:+id,caps});msg('Saved.',true);load();}catch(e){if(e)msg(e.message);}});
+}
+load();
+</script>
+</body></html>

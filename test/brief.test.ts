@@ -31,12 +31,12 @@ test("owner brief text includes totals and questions", () => {
   assert.match(t, /ASK ON SITE/);
 });
 
-test("photos are validated: only small jpeg/png/webp data URLs, max 4", () => {
+test("photos are validated: only small jpeg/png/webp data URLs, max 6 (approved 2026-12-13)", () => {
   const ok = "data:image/jpeg;base64,AAAA";
   const base = { name: "A", email: "a@b.co", jobType: "interior", sqft: 500 };
-  const r = parseQuoteRequest({ ...base, photos: [ok, "data:text/html;base64,AAAA", "http://x", ok, ok, ok, ok] });
+  const r = parseQuoteRequest({ ...base, photos: [ok, "data:text/html;base64,AAAA", "http://x", ok, ok, ok, ok, ok, ok, ok] });
   assert.ok(r.ok);
-  if (r.ok) assert.equal(r.value.photos?.length, 4);
+  if (r.ok) assert.equal(r.value.photos?.length, 6);
 });
 
 test("brief without a price shows scope only and no dollar amounts", () => {
