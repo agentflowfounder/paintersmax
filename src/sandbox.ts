@@ -433,6 +433,7 @@ export interface Item {
   folder: string; // demo media library folder (FOLDERS), "" = not sorted yet
   name: string; // file name people see and download, without the extension
   source?: string; // fal file it was imported from (skips double imports)
+  tags: string[]; // search words (service, surface, use, shape); set by hand or suggested from the name and prompt
 }
 
 /* ---------------------------------------------------------------- demo media library folders */
@@ -457,6 +458,42 @@ export const cleanName = (v: unknown): string =>
     .replace(/^-+|-+$/g, "")
     .slice(0, 60)
     .replace(/-+$/, "");
+/** Up to 12 short search tags: lower case letters, numbers, spaces, dashes and "&", 30 characters each. */
+export const cleanTags = (v: unknown): string[] => {
+  const raw = Array.isArray(v) ? v : typeof v === "string" ? v.split(",") : [];
+  const out: string[] = [];
+  for (const t of raw) {
+    const s = String(t ?? "").toLowerCase().replace(/[^a-z0-9& -]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 30).trim();
+    if (s && !out.includes(s)) out.push(s);
+    if (out.length >= 12) break;
+  }
+  return out;
+};
+const TAG_WORDS: [string, RegExp][] = [
+  ["exterior", /exterior|house|stucco|siding|brick|front door|curb|dusk/],
+  ["interior", /interior|living|bedroom|nursery|bathroom|staircase|ceiling|drywall|kitchen|room/],
+  ["cabinets", /cabinet/],
+  ["deck and fence", /deck|fence/],
+  ["commercial", /commercial|storefront|office/],
+  ["pressure wash", /pressure/],
+  ["epoxy floor", /epoxy|garage/],
+  ["drywall", /drywall/],
+  ["doors", /door/],
+  ["color choice", /color|swatch|paint can|paint-can|pour/],
+  ["before and after", /before|after|reveal|tape/],
+  ["tools", /brush|roller|sprayer|tape|tool/],
+  ["weather", /sky|weather|cloud|storm/],
+  ["website hero", /website-hero|\bhero\b/],
+  ["social reel", /social-reels|\breel\b|9:16/],
+  ["square post", /square-posts|\bsq\b|1:1/],
+  ["brand", /\/brand|logo|icon|favicon/],
+];
+/** Search tags guessed from a name, folder and prompt, for media that has none yet. */
+export function suggestTags(text: string): string[] {
+  const plain = text.toLowerCase().replace(/no (real )?faces?[^.]*\.?/g, " ").replace(/no [^.]*(logos?|brand)[^.]*\.?/g, " ");
+  const t = `${plain.replace(/-/g, " ")} ${plain}`;
+  return TAG_WORDS.filter(([, r]) => r.test(t)).map(([k]) => k).slice(0, 12);
+}
 /** Only files fal itself serves can be imported (never any other address). */
 export const isFalFile = (v: unknown): v is string => {
   if (typeof v !== "string" || v.length > 500) return false;
@@ -529,6 +566,7 @@ export function cleanItem(raw: any): Item | null {
     folder: cleanFolder(raw.folder),
     name: cleanName(raw.name),
     source: typeof raw.source === "string" ? raw.source.slice(0, 500) : undefined,
+    tags: cleanTags(raw.tags),
   };
 }
 export const readItem = (env: Env, id: string) => (/^[a-z0-9]{6,40}$/.test(id) ? readBlob(env, ITEM(id), cleanItem) : Promise.resolve(null));
@@ -544,7 +582,7 @@ const newId = () => `${Date.now().toString(36)}${crypto.randomUUID().replace(/-/
 const secret = () => crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "").slice(0, 8);
 
 /** Copies one fal media file into R2 and writes its library row. */
-async function saveMedia(env: Env, job: Job, m: { url: string; mime: string }, usd: number, f: typeof fetch, extra: { name?: string; source?: string } = {}): Promise<string> {
+async function saveMedia(env: Env, job: Job, m: { url: string; mime: string }, usd: number, f: typeof fetch, extra: { name?: string; source?: string; tags?: string[] } = {}): Promise<string> {
   const r = await f(m.url);
   if (!r.ok || !r.body) throw new Error(`media fetch ${r.status}`);
   if (extra.source && r.url && !isFalFile(r.url)) throw new Error("not a fal file");
@@ -566,7 +604,8 @@ async function saveMedia(env: Env, job: Job, m: { url: string; mime: string }, u
     await env.FILES!.put(r2, buf, { httpMetadata: { contentType: mime } });
     bytes = buf.byteLength;
   }
-  const item: Item = { id, type: kind, mime, r2, bytes, model: job.model, kind: job.kind, prompt: job.prompt, usd, rough: job.rough, by: job.by, at: new Date().toISOString(), fav: false, public: false, key: secret(), jobId: job.id, folder: cleanFolder(job.folder), name: cleanName(extra.name), source: extra.source };
+  const item: Item = { id, type: kind, mime, r2, bytes, model: job.model, kind: job.kind, prompt: job.prompt, usd, rough: job.rough, by: job.by, at: new Date().toISOString(), fav: false, public: false, key: secret(), jobId: job.id, folder: cleanFolder(job.folder), name: cleanName(extra.name), source: extra.source, tags: [] };
+  item.tags = extra.tags?.length ? cleanTags(extra.tags) : suggestTags(`${item.name} ${item.folder} ${item.prompt}`);
   const note = { id, model: item.model, kind: item.kind, prompt: item.prompt, costUsd: usd, estimated: true, rough: item.rough, by: item.by, at: item.at, source: "fal.ai", aiMade: true };
   await env.FILES!.put(`sandbox/${job.month}/${id}.json`, JSON.stringify(note, null, 2), { httpMetadata: { contentType: "application/json" } });
   await writeBlob(env, ITEM(id), item);
@@ -754,13 +793,15 @@ export async function handleSandboxJob(request: Request, env: Env, f: typeof fet
   return job ? json({ job: publicJob(job) }) : notFound();
 }
 
-const itemView = (i: Item) => ({ ...i, key: undefined, r2: undefined, src: `/api/admin/sandbox/file?id=${i.id}`, privateLink: `/media/ai/${i.id}?k=${i.key}`, publicLink: i.public ? `/media/ai/${i.id}` : "" });
+const itemView = (i: Item) => ({ ...i, tags: i.tags.length ? i.tags : suggestTags(`${i.name} ${i.folder} ${i.prompt}`), key: undefined, r2: undefined, src: `/api/admin/sandbox/file?id=${i.id}`, privateLink: `/media/ai/${i.id}?k=${i.key}`, publicLink: i.public ? `/media/ai/${i.id}` : "" });
 
 /** GET: the library. */
 export async function handleSandboxLibrary(request: Request, env: Env): Promise<Response> {
   const a = await gate(env, request, "see");
   if (a instanceof Response) return a;
-  return json({ items: (await listItems(env)).map(itemView), isOwner: a.role === "owner", canChange: can(a.role, "content", "change"), folders: FOLDERS });
+  const items = (await listItems(env)).map(itemView);
+  const tags = [...new Set(items.flatMap((i) => i.tags))].sort();
+  return json({ items, tags, isOwner: a.role === "owner", canChange: can(a.role, "content", "change"), folders: FOLDERS });
 }
 
 /** POST {id, fav} | {id, public} | {id, useIn: slug} | {id, remove: true} (owner). */
@@ -791,10 +832,11 @@ export async function handleSandboxItem(request: Request, env: Env): Promise<Res
     if (typeof b.useIn === "string") next.public = true; // the person chose to show it on a page
     if (typeof b.folder === "string") next.folder = cleanFolder(b.folder);
     if (typeof b.name === "string") next.name = cleanName(b.name);
+    if (b.tags !== undefined) next.tags = cleanTags(b.tags);
     return { value: next };
   });
   if (!r.ok) return json({ error: r.error }, 400);
-  if (typeof b.folder === "string" || typeof b.name === "string") await logAudit(env, a, "sandbox.file", { detail: { id, folder: r.value!.folder, name: r.value!.name } });
+  if (typeof b.folder === "string" || typeof b.name === "string" || b.tags !== undefined) await logAudit(env, a, "sandbox.file", { detail: { id, folder: r.value!.folder, name: r.value!.name, tags: r.value!.tags } });
   if (typeof b.useIn === "string") await logAudit(env, a, "sandbox.use_in_landing", { detail: { id, slug: b.useIn } });
   else if (typeof b.public === "boolean") await logAudit(env, a, b.public ? "sandbox.publish" : "sandbox.unpublish", { detail: { id } });
   return json({ ok: true, item: itemView(r.value!) });
@@ -869,7 +911,7 @@ export async function importFalFiles(env: Env, list: any[], by: string, f: typeo
     const model = isModelId(raw?.model) ? raw.model : "fal";
     const job: Job = { id: `import-${newId()}`, model, kind, prompt: String(raw?.prompt ?? "").slice(0, 2000), statusUrl: "", responseUrl: "", mills: 0, rough: false, day: "", month, by, at: new Date().toISOString(), state: "done", items: [], tries: 0, folder: cleanFolder(raw?.folder) || undefined };
     try {
-      added.push(await saveMedia(env, job, { url, mime }, 0, f, { name, source: url }));
+      added.push(await saveMedia(env, job, { url, mime }, 0, f, { name, source: url, tags: cleanTags(raw?.tags) }));
       have.add(url);
     } catch (err) {
       failed.push({ name, error: String((err as Error)?.message ?? err).slice(0, 120) });
@@ -902,18 +944,19 @@ const csvCell = (v: unknown) => {
   return /[",]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
 };
 
-/** GET ?folder= : the library list as a CSV (folder, file name, type, label, model, made, prompt, full download link). */
+/** GET ?folder= : the library list as a CSV, the record of what we keep (id, folder, file name, type, tags, label, model, made, where kept, prompt, full download link). */
 export async function handleSandboxCatalog(request: Request, env: Env): Promise<Response> {
   const a = await gate(env, request, "see");
   if (a instanceof Response) return a;
   const u = new URL(request.url);
   const folder = u.searchParams.get("folder") ?? "";
   const items = (await listItems(env)).filter((i) => !folder || i.folder === folder).sort((x, y) => (x.folder + x.name).localeCompare(y.folder + y.name));
-  const rows = [["folder", "file", "type", "label", "model", "made", "prompt", "download"]];
+  const rows = [["id", "folder", "file", "type", "tags", "label", "model", "made", "kept in", "prompt", "download"]];
   for (const i of items) {
     const made = i.at.slice(0, 10);
     const shown = /^\d{4}-\d{2}-\d{2}$/.test(made) ? `${made.slice(5, 7)}/${made.slice(8, 10)}/${made.slice(0, 4)}` : "";
-    rows.push([i.folder || "not sorted", downloadName(i), i.type, i.type === "audio" ? "Made with AI" : "Sample photo", i.model, shown, i.prompt, `${u.origin}/api/admin/sandbox/file?id=${i.id}&dl=1`]);
+    const tags = i.tags.length ? i.tags : suggestTags(`${i.name} ${i.folder} ${i.prompt}`);
+    rows.push([i.id, i.folder || "not sorted", downloadName(i), i.type, tags.join("; "), i.type === "audio" ? "Made with AI" : "Sample photo", i.model, shown, "PaintersMax file storage", i.prompt, `${u.origin}/api/admin/sandbox/file?id=${i.id}&dl=1`]);
   }
   const body = rows.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
   return new Response(body, { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="paintersmax-media-library-${todayLocal()}.csv"`, "cache-control": "no-store" } });

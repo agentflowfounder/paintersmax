@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import {
   DEFAULT_SB, TEMPLATES, buildInput, checkPrompt, cleanSettings, estimate, expired, fieldsFrom, finalPrompt, isFalMedia, isModelId, isQueueUrl, mediaIn, missingRequired,
-  pollJob, refund, reserve, spent, cleanItem, SAFETY_TAIL, FOLDERS, cleanFolder, cleanName, isFalFile, downloadName, importFalFiles, listItems,
+  pollJob, refund, reserve, spent, cleanItem, SAFETY_TAIL, FOLDERS, cleanFolder, cleanName, isFalFile, downloadName, importFalFiles, listItems, cleanTags, suggestTags,
 } from "../src/sandbox.ts";
 import { cleanLanding, renderLanding } from "../src/landing.ts";
 
@@ -265,7 +265,7 @@ test("media library: fal files are copied in, filed, named, and never imported t
   }) as typeof fetch;
   const list = [
     { folder: "1-get-found/website-hero", name: "Hero Front Door", url: "https://v3b.fal.media/files/b/1/door_video.mp4", prompt: "red door", model: "bytedance/seedance-2.5/us/text-to-video" },
-    { folder: "nowhere", name: "odd", url: "https://v3b.fal.media/files/b/1/odd.mp4" },
+    { folder: "nowhere", name: "odd", url: "https://v3b.fal.media/files/b/1/odd.mp4", tags: ["Deck & Fence", "square post"] },
     { folder: "1-get-found/website-hero", name: "evil", url: "https://example.com/x.mp4" },
   ];
   const r = await importFalFiles(env, list, "owner@x.com", f);
@@ -284,4 +284,23 @@ test("media library: fal files are copied in, filed, named, and never imported t
   const again = await importFalFiles(env, list.slice(0, 1), "owner@x.com", f);
   assert.deepEqual([again.added.length, again.skipped], [0, ["hero-front-door"]]);
   assert.equal(asked.length, 2);
+});
+
+test("media library: tags are clean, guessed from names, and ignore the safety words", async () => {
+  assert.deepEqual(cleanTags(["Deck & Fence", "deck & fence", "  X!!y ", ""]), ["deck & fence", "x y"]);
+  assert.deepEqual(cleanTags("a, b ,"), ["a", "b"]);
+  assert.equal(cleanTags(Array.from({ length: 30 }, (_, i) => `t${i}`)).length, 12);
+  assert.equal(cleanTags(["x".repeat(80)])[0].length, 30);
+  assert.deepEqual(suggestTags(`hero-kitchen-cabinets 1-get-found/website-hero Slow pan over white cabinets. ${SAFETY_TAIL}`), ["interior", "cabinets", "website hero"]);
+  assert.ok(!suggestTags(`a plain wall. ${SAFETY_TAIL}`).includes("brand"));
+  assert.deepEqual(cleanItem({ id: "abc123", r2: "x.png" })!.tags, []);
+  const { env } = realEnv();
+  const f = (async () => new Response(new Uint8Array(10), { headers: { "content-type": "video/mp4", "content-length": "10" } })) as typeof fetch;
+  await importFalFiles(env, [
+    { folder: "2-get-the-lead/social-reels", name: "reel-tape-reveal", url: "https://v3b.fal.media/files/b/1/tape.mp4" },
+    { folder: "2-get-the-lead/square-posts", name: "sq-deck", url: "https://v3b.fal.media/files/b/1/deck.mp4", tags: ["Deck & Fence", "square post"] },
+  ], "owner@x.com", f);
+  const items = await listItems(env);
+  assert.deepEqual(items.find((i) => i.name === "reel-tape-reveal")!.tags, ["before and after", "tools", "social reel"]);
+  assert.deepEqual(items.find((i) => i.name === "sq-deck")!.tags, ["deck & fence", "square post"]);
 });
