@@ -12,6 +12,7 @@
     var exHex = $('[data-exact-hex]'), exName = $('[data-exact-name]');
     var cur = { hex: '', name: '' }, surface = 'walls', extra = [], favs = [];
     var lang = s.dataset.lang === 'es' ? 'es' : 'en';
+    function vidKey() { try { var v = localStorage.getItem('pmv'); if (!v) { v = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('pmv', v); } return v; } catch (e) { return ''; } }
     function radios(list, on) { list.forEach(function (x) { x.setAttribute('aria-checked', x === on); }); }
     function setColor(hex, name, keepSet) {
       cur = { hex: hex.toUpperCase(), name: name };
@@ -35,9 +36,9 @@
     if (exName) exName.addEventListener('input', function () { if (cur.hex === exHex.value.toUpperCase()) { cur.name = exName.value.trim() || cur.hex; if (nm) nm.textContent = cur.name; } });
     // What to paint: the popular row follows the choice, and inside or outside color sets show.
     var pop = $('[data-popular] .pm-sw-grid');
-    $$('.pm-chip').forEach(function (c) {
+    $$('.pm-chip[data-surface]').forEach(function (c) {
       c.addEventListener('click', function () {
-        surface = c.dataset.surface; radios($$('.pm-chip'), c); extra = []; if (setNote) setNote.textContent = '';
+        surface = c.dataset.surface; radios($$('.pm-chip[data-surface]'), c); extra = []; if (setNote) setNote.textContent = '';
         var out = c.dataset.outside === '1';
         $$('.pm-set').forEach(function (b) { b.hidden = (b.dataset.outside === '1') !== out; b.classList.remove('on'); });
         if (pop) {
@@ -68,13 +69,71 @@
       return list.length ? base + (base.indexOf('?') < 0 ? '?' : '&') + 'colors=' + encodeURIComponent(list.join('; ').slice(0, 500)) : base;
     }
     $$('[data-cs-send]').forEach(function (a) { a.addEventListener('click', function () { a.href = sendHref(); }); });
+    // Color mentor: quick questions, 3 picks from our library, a chat box, and the device's best voice to read aloud.
+    var mt = $('[data-mentor]');
+    if (mt) {
+      var log = mt.querySelector('[data-mentor-log]'), ask = mt.querySelector('[data-mentor-ask]'), read = mt.querySelector('[data-mentor-read]');
+      var answers = {}, history = [], lastReply = '';
+      [].slice.call(mt.querySelectorAll('.pm-mq')).forEach(function (g) {
+        var bs = [].slice.call(g.querySelectorAll('.pm-chip'));
+        bs.forEach(function (b) {
+          b.addEventListener('click', function () {
+            answers[g.dataset.q] = b.dataset.v; radios(bs, b);
+            // "Outside of the house" moves the painting choice outside too.
+            if (g.dataset.q === 'room') {
+              var out = b.dataset.v === 'outside', cur = s.querySelector('.pm-chip[data-surface="' + surface + '"]');
+              if (cur && (cur.dataset.outside === '1') !== out) { var t = s.querySelector('.pm-chip[data-surface="' + (out ? 'siding' : 'walls') + '"]'); if (t) t.click(); }
+            }
+          });
+        });
+      });
+      function bubble(who, text) { var p = D.createElement('p'); p.className = 'pm-bub ' + who; p.textContent = text; log.appendChild(p); return p; }
+      function picks(list) {
+        if (!list || !list.length) return;
+        var box = D.createElement('div'); box.className = 'pm-picks';
+        list.forEach(function (pk) {
+          var c = D.createElement('div'), sw = D.createElement('i'), b = D.createElement('b'), w = D.createElement('span'), tr = D.createElement('button');
+          c.className = 'pm-pick'; sw.style.setProperty('--sw', pk.hex); b.textContent = pk.name; w.textContent = pk.why || '';
+          tr.type = 'button'; tr.className = 'btn'; tr.textContent = mt.dataset.try;
+          tr.addEventListener('click', function () {
+            var src = s.querySelector('.pm-fam .pm-sw2[data-id="' + pk.id + '"]');
+            if (src) src.click(); else setColor(pk.hex, pk.name);
+            var target = s.querySelector('[data-cs-go]') || room; if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          });
+          c.appendChild(sw); c.appendChild(b); c.appendChild(w); c.appendChild(tr); box.appendChild(c);
+        });
+        log.appendChild(box);
+      }
+      function send(text) {
+        if (text) { history.push({ role: 'user', text: text }); bubble('you', text); }
+        var wait = bubble('mentor wait', mt.dataset.thinking);
+        var go = mt.querySelector('[data-mentor-go]'); go.disabled = true;
+        fetch('/api/studio/mentor', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ companySlug: s.dataset.slug, lang: lang, surface: surface, answers: answers, messages: text ? history : [], visitor: vidKey() }) })
+          .then(function (r) { return r.json().catch(function () { return {}; }); })
+          .then(function (j) {
+            wait.remove();
+            if (!j.reply) { bubble('mentor', j.error || (lang === 'es' ? 'Algo salió mal. Intente de nuevo.' : 'Something went wrong. Please try again.')); if (text) history.pop(); return; }
+            history.push({ role: 'assistant', text: j.reply }); history = history.slice(-8);
+            bubble('mentor', j.reply); picks(j.picks); lastReply = j.reply + (j.picks && j.picks.length ? ' ' + j.picks.map(function (p) { return p.name + '. ' + (p.why || ''); }).join(' ') : '');
+            read.hidden = !('speechSynthesis' in window);
+          })
+          .catch(function () { wait.remove(); bubble('mentor', lang === 'es' ? 'Problema de conexión. Intente de nuevo.' : 'Connection problem. Please try again.'); })
+          .then(function () { go.disabled = false; });
+      }
+      mt.querySelector('[data-mentor-go]').addEventListener('click', function () { var q = mt.querySelector('.pm-mentor-qs'); send(''); if (q) q.open = false; });
+      ask.addEventListener('submit', function (e) { e.preventDefault(); var i = ask.querySelector('input'), v = i.value.trim(); if (!v) return; i.value = ''; send(v); });
+      read.addEventListener('click', function () {
+        function go() { if (window.pmSpeak) window.pmSpeak.say(lastReply, { lang: lang }); }
+        if (window.pmSpeak) return go();
+        var sc = D.createElement('script'); sc.src = '/speak.js'; sc.onload = go; D.head.appendChild(sc);
+      });
+    }
     if (!s.dataset.hd) return;
     // HD picture on the visitor's own photo.
     var file = $('[data-cs-file]'), stage = $('[data-cs-stage]'), ph = $('[data-cs-photo]'), res = $('[data-cs-result]'), tag = $('[data-cs-tag]');
     var hold = $('[data-cs-hold]'), go = $('[data-cs-go]'), msg = $('[data-cs-msg]'), after = $('[data-cs-after]');
     var favBox = $('[data-cs-favs]'), favList = $('[data-cs-favlist]'), photo = '';
     function say(t) { msg.textContent = t; }
-    function vid() { try { var v = localStorage.getItem('pmv'); if (!v) { v = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('pmv', v); } return v; } catch (e) { return ''; } }
     file.addEventListener('change', function () {
       var f = file.files && file.files[0]; if (!f) return;
       var img = new Image(), url = URL.createObjectURL(f);
@@ -106,7 +165,7 @@
       go.disabled = true; say(msg.dataset.working);
       var ch = s.querySelector('.pm-chip[data-surface="' + surface + '"]');
       var label = cur.name + ' (' + cur.hex + ') ' + (ch ? ch.textContent.toLowerCase() : surface) + (setNote && setNote.textContent ? setNote.textContent : '');
-      fetch('/api/studio/hd', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ companySlug: s.dataset.slug, image: photo, hex: cur.hex, surface: surface, extra: extra, visitor: vid(), lang: lang }) })
+      fetch('/api/studio/hd', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ companySlug: s.dataset.slug, image: photo, hex: cur.hex, surface: surface, extra: extra, visitor: vidKey(), lang: lang }) })
         .then(function (r) { return r.json().catch(function () { return {}; }); })
         .then(function (j) {
           if (!j.image) { say(j.error || (lang === 'es' ? 'Algo salió mal. Intente de nuevo.' : 'Something went wrong. Please try again.')); return; }

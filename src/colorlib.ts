@@ -96,3 +96,11 @@ export const PALETTES: Palette[] = [
   { id: "modern-dark", en: "Modern dark", es: "Moderno oscuro", outside: true, parts: [{ surface: "siding", color: "charcoal" }, { surface: "ext_trim", color: "soft-white" }, { surface: "front_door", color: "teal" }] },
   { id: "cottage", en: "Cottage blue", es: "Cabaña azul", outside: true, parts: [{ surface: "siding", color: "slate-blue" }, { surface: "ext_trim", color: "bright-white" }, { surface: "front_door", color: "mustard" }] },
 ];
+
+/** The quick questions. Keys are sent; labels are shown. Code only, so the AI never sees free text it did not need. */
+export const QUESTIONS = {
+  room: { en: "Which space?", es: "¿Qué espacio?", options: { living: ["Living room", "Sala"], kitchen: ["Kitchen", "Cocina"], bedroom: ["Bedroom", "Recámara"], bath: ["Bathroom", "Baño"], office: ["Office", "Oficina"], outside: ["Outside of the house", "Afuera de la casa"] } },
+  floor: { en: "What is staying?", es: "¿Qué se queda igual?", options: { light_wood: ["Light wood floors", "Piso de madera clara"], mid_wood: ["Medium wood", "Madera media"], dark_wood: ["Dark wood", "Madera oscura"], gray_tile: ["Gray tile or stone", "Piso gris o piedra"], beige_tile: ["Beige tile or carpet", "Piso o alfombra beige"], brick: ["Red brick or stone (outside)", "Ladrillo rojo o piedra (afuera)"] } },
+  light: { en: "How much light?", es: "¿Cuánta luz?", options: { sunny: ["Lots of sun", "Mucho sol"], medium: ["Some light", "Algo de luz"], dim: ["Not much light", "Poca luz"] } },
+  feel: { en: "How should it feel?", es: "¿Cómo quiere que se sienta?", options: { calm: ["Calm", "Tranquilo"], cozy: ["Cozy", "Acogedor"], bright: ["Bright and fresh", "Luminoso y fresco"], bold: ["Bold", "Atrevido"] } },
+} as const;

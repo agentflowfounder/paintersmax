@@ -27,6 +27,10 @@ export interface Env {
   MODEL_ANTHROPIC_FAST?: string; // the small Claude model for everyday text tools (default claude-haiku-5-5)
   ANTHROPIC_API_BASE?: string; // tests and local runs can point this at a mock
   MODEL_OPENAI?: string;
+  /** Color mentor model (src/colormentor.ts); default gpt-6-luna. */
+  MODEL_OPENAI_MENTOR?: string;
+  /** Test override for the OpenAI address. */
+  OPENAI_API_BASE?: string;
   MODEL_GEMINI?: string;
   MODEL_GEMINI_IMAGE?: string; // optional: the Gemini image model for color previews (tried first)
   SITE_TOKEN?: string; // shared secret that client websites send to /api/usage/consume
