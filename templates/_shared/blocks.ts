@@ -65,12 +65,15 @@ export function sectionHead(eyebrow: string, title: string, sub = "", cls = "") 
 
 // ------------------------------------------------------------------ instant quote
 
+/** On a service page the form opens with that page's own look and service (/q?page=<id>, Leo 12-13). */
+export const quoteFor = (x: ThemeRenderCtx) => (x.page.kind === "service" ? `${x.quoteHref}${x.quoteHref.includes("?") ? "&" : "?"}page=${encodeURIComponent(x.page.id)}` : x.quoteHref);
+
 export function instantQuote(x: ThemeRenderCtx): string {
   const g = gate(x, "instant_quote");
   if (!g.show) return g.card;
   return `<section class="band pm-iq" id="quote"><div class="wrap"><div class="split top"><div>${sectionHead(t(x, "iqEyebrow"), t(x, "iqTitle"), t(x, "iqText"))}</div>
 <div><details class="pm-iq-box"><summary class="btn btn-dark">${e(t(x, "iqOpen"))} ${ic("arrow-up-right")}</summary>
-<iframe title="${e(t(x, "iqTitle"))}" loading="lazy" data-src="${e(x.quoteHref)}" width="100%" height="760"></iframe></details>
+<iframe title="${e(t(x, "iqTitle"))}" loading="lazy" data-src="${e(quoteFor(x))}" width="100%" height="760"></iframe></details>
 ${x.site.business.phone ? `<p class="pm-iq-call"><a href="tel:${e(tel(x.site.business.phone))}">${ic("phone")} ${e(x.site.business.phone)}</a></p>` : ""}</div></div></div></section>`;
 }
 

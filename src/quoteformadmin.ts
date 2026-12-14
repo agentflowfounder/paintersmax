@@ -30,16 +30,13 @@ export async function handleQuoteFormAdmin(request: Request, env: Env): Promise<
     return json({ ok: true, form: next });
   }
   const log = await readActivity(env);
-  const slugs = Array.from(new Set(log.map((a) => a.company)));
+  const slugs = new Set(log.map((a) => a.company));
   const recs = await blobsWithPrefix(env, "quoteform:", 2000).catch(() => []);
-  const ids = recs.map((r) => Number(r.key.slice("quoteform:".length))).filter((n) => Number.isInteger(n));
-  const rows = (
-    await env.DB.prepare(
-      `SELECT id, slug, name FROM companies WHERE slug IN (${slugs.map(() => "?").join(",") || "''"}) OR id IN (${ids.map(() => "?").join(",") || "0"}) LIMIT 300`,
-    )
-      .bind(...slugs, ...ids)
-      .all<{ id: number; slug: string; name: string }>()
-  ).results ?? [];
+  const ids = new Set(recs.map((r) => Number(r.key.slice("quoteform:".length))).filter((n) => Number.isInteger(n)));
+  // One read of every company (a D1 query takes at most 100 bound values, so no IN list), then keep those with activity or settings.
+  const all = (await env.DB.prepare("SELECT id, slug, name, plan FROM companies ORDER BY name LIMIT 5000").all<{ id: number; slug: string; name: string; plan: string }>()).results ?? [];
+  const rows = all.filter((c) => slugs.has(c.slug) || ids.has(c.id)).slice(0, 300);
   const companies = await Promise.all(rows.map(async (c) => ({ ...c, form: await readFormRec(env, c.id), counts: await companyCounts(env, c.id) })));
-  return json({ limits: QUOTE_LIMITS, defaultCaps: DEFAULT_CAPS, log: log.slice().reverse(), companies, key: formKey(0).replace("0", "<id>") });
+  // Every company name for the search box, so the admin can find and pause a form before it has any activity.
+  return json({ limits: QUOTE_LIMITS, defaultCaps: DEFAULT_CAPS, log: log.slice().reverse(), companies, all: all.map((c) => ({ id: c.id, slug: c.slug, name: c.name })), key: formKey(0).replace("0", "<id>") });
 }

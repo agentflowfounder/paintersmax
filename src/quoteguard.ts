@@ -111,7 +111,7 @@ export const sizeFlag = (jobType: string, sqft: number) => (sqft > (SIZE_FLAG[jo
 
 export interface Activity { at: string; company: string; jobType: string; photos: number; ai: boolean; result: "sent" | Block["code"] }
 export const LOG_KEY = "quoteform:log";
-export const LOG_MAX = 300;
+export const LOG_MAX = 1000;
 const cleanLog = (raw: unknown): Activity[] => (Array.isArray(raw) ? (raw as Activity[]).filter((a) => a && typeof a.at === "string").slice(-LOG_MAX) : []);
 export const readActivity = (env: Env) => readBlob(env, LOG_KEY, cleanLog);
 export async function logActivity(env: Env, a: Omit<Activity, "at">, now = new Date()): Promise<void> {

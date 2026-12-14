@@ -57,8 +57,13 @@ export const escapeHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
 /** Fills the public quote page template for one company. */
-export function renderQuotePage(template: string, c: { slug: string; name: string }, s: CompanySettings, proofUrl?: string | null, turnstileKey = ""): string {
+/** A service page's own form look (sitebuilder pageFormLook): a muted looping YouTube background, the service picked first, and a "Sample photo" note for an AI background. */
+export interface FormLook { bgVideo?: string; job?: string; sample?: boolean }
+const LOOK_JOBS = ["interior", "exterior", "both", "commercial", "multifamily"];
+
+export function renderQuotePage(template: string, c: { slug: string; name: string }, s: CompanySettings, proofUrl?: string | null, turnstileKey = "", look: FormLook = {}): string {
   const e = escapeHtml;
+  const bgv = look.bgVideo && /^[A-Za-z0-9_-]{11}$/.test(look.bgVideo) ? look.bgVideo : "";
   const logo = s.logoUrl ? `<img class="logo" src="${e(s.logoUrl)}" alt="${e(c.name)}">` : "";
   return template
     .replaceAll("{{NAME}}", e(c.name))
@@ -69,6 +74,9 @@ export function renderQuotePage(template: string, c: { slug: string; name: strin
     .replaceAll("{{BG}}", s.formBg ? `background-image:linear-gradient(rgba(15,27,45,.55),rgba(15,27,45,.55)),url('${e(s.formBg)}')` : "")
     .replaceAll("{{VIDEO}}", s.formVideo ? e(s.formVideo) : "")
     .replaceAll("{{WELCOME}}", e(s.formWelcome ?? `Hi, thanks for stopping by ${c.name}. A few quick questions and you will see a price range right away.`))
+    .replaceAll("{{BGVIDEO}}", bgv ? `<div class="bgv" aria-hidden="true"><iframe tabindex="-1" title="" src="https://www.youtube-nocookie.com/embed/${bgv}?autoplay=1&amp;mute=1&amp;loop=1&amp;playlist=${bgv}&amp;controls=0&amp;playsinline=1&amp;rel=0&amp;disablekb=1" allow="autoplay; encrypted-media"></iframe></div>` : "")
+    .replaceAll("{{JOB}}", look.job && LOOK_JOBS.includes(look.job) ? look.job : "")
+    .replaceAll("{{SAMPLE}}", look.sample && s.formBg ? `<p class="sample">Sample photo</p>` : "")
     .replaceAll("{{TURNSTILE}}", /^[\w-]{10,100}$/.test(turnstileKey) ? turnstileKey : "")
     .replaceAll("{{TAGLINE}}", e(s.tagline ?? "Tell us about the job and see a price range in seconds. Add photos for a more accurate estimate."));
 }
