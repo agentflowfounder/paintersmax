@@ -2430,7 +2430,7 @@
     "Show the menu": "Mostrar el menú",
     "This month": "Este mes", "Job results": "Resultados de trabajos", "My policy": "Mi póliza", "Insurance guide": "Guía de seguros", "Contractor": "Contractor",
     "See it on iPhone, Android, iPad or desktop": "Véalo en iPhone, Android, iPad o computadora",
-    "Menu": "Menú", "Work": "Trabajo", "Estimates and prices": "Presupuestos y precios", "Money": "Dinero", "Marketing": "Mercadeo", "Studio": "Estudio", "My business": "Mi negocio", "Help corner": "Rincón de ayuda",
+    "Menu": "Menú", "Work": "Trabajo", "Estimates and prices": "Presupuestos y precios", "Money": "Dinero", "Marketing": "Mercadeo", "Studio": "Estudio", "My business": "Mi negocio", "Help corner": "Rincón de ayuda", "Explain every screen": "Explicación de cada pantalla",
     "Leads, signatures and what needs you today": "Clientes potenciales, firmas y lo que requiere su atención hoy", "Jobs, crew and trucks": "Trabajos, equipo y camionetas",
     "Your prices, rate sheets and paint costs": "Sus precios, hojas de tarifas y costos de pintura", "Expenses, mileage and how the business is doing": "Gastos, millaje y cómo va el negocio",
     "Get found and win more work": "Que lo encuentren y gane más trabajo", "AI tools for colors, logos and pictures": "Herramientas de IA para colores, logotipos e imágenes", "Your profile, insurance and plan": "Su perfil, seguro y plan",
