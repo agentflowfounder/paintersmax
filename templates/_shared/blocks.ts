@@ -1,6 +1,6 @@
 import { escapeHtml as e } from "../../src/settings.ts";
 import { blockCardText, blockState, visibleToVisitors, type BlockKey } from "../../src/siteblocks.ts";
-import { colorById, FAMILIES, PALETTES, POPULAR, SURFACE_LABELS, type LibColor } from "../../src/colorlib.ts";
+import { colorById, FAMILIES, PALETTES, POPULAR, QUESTIONS, SURFACE_LABELS, type LibColor } from "../../src/colorlib.ts";
 import type { Surface } from "../../src/colors.ts";
 import type { ImageSlotDef, Lang } from "../../src/sitetheme.ts";
 import type { ThemeRenderCtx } from "./ctx.ts";
@@ -126,6 +126,22 @@ function sketch(x: ThemeRenderCtx, open: boolean): string {
   return open ? body : `<details class="pm-cs-sketch"><summary>${e(t(x, "csSketch"))}</summary>${body}</details>`;
 }
 
+/** The color mentor (Rogelio 2026-12-14): 4 quick questions, 3 picks from our library, and a chat box. Behavior in blocks.js. */
+function mentor(x: ThemeRenderCtx): string {
+  const L: Lang = x.uiLang;
+  const qs = (Object.keys(QUESTIONS) as (keyof typeof QUESTIONS)[]).map((k) => {
+    const q = QUESTIONS[k];
+    return `<div class="pm-mq" role="radiogroup" aria-label="${e(q[L])}" data-q="${k}"><span class="pm-cs-lbl">${e(q[L])}</span>${Object.entries(q.options).map(([v, lab]) => `<button type="button" class="pm-chip" role="radio" aria-checked="false" data-v="${v}">${e((lab as readonly string[])[L === "es" ? 1 : 0])}</button>`).join("")}</div>`;
+  }).join("");
+  return `<div class="pm-mentor" data-mentor data-thinking="${e(t(x, "mtThinking"))}" data-try="${e(t(x, "mtTry"))}" data-you="${e(t(x, "mtYou"))}" data-name="${e(t(x, "mtTitle"))}">
+<div class="pm-mentor-head"><span class="pm-mentor-face" aria-hidden="true">${ic("palette")}</span><div><h3>${e(t(x, "mtTitle"))}</h3><p>${e(t(x, "mtIntro"))}</p></div></div>
+<details class="pm-mentor-qs" open><summary>${e(t(x, "mtQuick"))}</summary>${qs}<button type="button" class="btn btn-dark" data-mentor-go>${ic("sparkle")} ${e(t(x, "mtGo"))}</button></details>
+<div class="pm-mentor-log" data-mentor-log aria-live="polite"></div>
+<form class="pm-mentor-ask" data-mentor-ask><input type="text" maxlength="500" placeholder="${e(t(x, "mtAskPh"))}" aria-label="${e(t(x, "mtAskPh"))}"><button type="submit" class="btn">${e(t(x, "mtAsk"))}</button></form>
+<button type="button" class="pm-mentor-read" data-mentor-read hidden>${e(t(x, "mtRead"))}</button>
+<p class="pm-cs-note">${e(t(x, "mtNote"))}</p></div>`;
+}
+
 /** Whether visitors on this site get HD pictures (the painter's door has them and the block is on). */
 const hdOn = (x: ThemeRenderCtx) => visibleToVisitors(blockState("color_studio_ai", x.door, x.balance));
 
@@ -137,10 +153,12 @@ export function colorStudio(x: ThemeRenderCtx): string {
   const attrs = `class="pm-cs pm-cs2" id="color-studio" data-slug="${e(x.company.slug)}" data-lang="${x.uiLang}" data-quote="${e(quoteFor(x))}"${hd ? ' data-hd="1"' : ""}`;
   if (!hd) {
     return `<section ${attrs}><div class="wrap">${sectionHead(t(x, "csEyebrow"), t(x, "csTitle"), t(x, "csSketchText"))}
+${mentor(x)}
 <div class="split top"><div>${colorPicker(x, false)}</div><div>${sketch(x, true)}<p class="pm-cs-note">${e(t(x, "csNote"))}</p><a class="btn btn-dark" data-cs-send href="${e(quoteFor(x))}" target="_top">${send}</a></div></div></div></section>`;
   }
   return `<section ${attrs}><div class="wrap">${sectionHead(t(x, "csEyebrow"), t(x, "csTitle"), t(x, "csText"))}
 <p class="pm-cs-calm">${e(t(x, "csCalm"))}</p>
+${mentor(x)}
 <ol class="pm-cs-steps">
 <li><h3>${e(t(x, "csStep1"))}</h3>
 <label class="pm-cs-drop"><input type="file" accept="image/jpeg,image/png,image/webp" data-cs-file>${ic("camera")}<span data-cs-upload>${e(t(x, "csUpload"))}</span><span data-cs-change hidden>${e(t(x, "csChange"))}</span></label>

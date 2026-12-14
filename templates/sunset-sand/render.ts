@@ -260,7 +260,7 @@ export function render(x: X): string {
   const fonts = resolveFonts(cfg, x.theme);
   const fh = fontsHref([fonts.display, fonts.body]);
   const ogPhoto = x.theme.slots[cfg.seo.ogImageSlot ?? ""] ?? pagePhoto(x, p.id) ?? site.photos[0]?.id;
-  const usedIcons = new Set<string>(["plus", "check", "arrow-up-right", "arrow-left", "arrow-right", "phone", "mail", "menu", "close", "house", "clock", "pin", "shield", "quote", "sparkle", "roller"]);
+  const usedIcons = new Set<string>(["plus", "check", "arrow-up-right", "arrow-left", "arrow-right", "phone", "mail", "menu", "close", "house", "clock", "pin", "shield", "quote", "sparkle", "roller", "palette", "camera"]);
   const cfgJs = JSON.stringify({ mapsKey: x.mapsKey, mapQuery: [site.business.city, site.business.state].filter(Boolean).join(", "), lang: x.uiLang }).replace(/</g, "\\u003c");
   const brand = x.theme.tokens["c-brand"] ?? cfg.tokens.find((k) => k.key === "c-brand")?.default ?? "#1c1a17";
   return `<!doctype html><html lang="${x.uiLang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

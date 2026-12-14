@@ -20,6 +20,7 @@ export const approxTokens = (s: string) => Math.ceil(String(s ?? "").length / 4)
 export const AI_PRICES: Record<string, [number, number]> = {
   "gemini-3.8-flash": [0.75, 3.75],
   "claude-haiku-5-5": [0.1, 0.5],
+  "gpt-6-luna": [0.1, 0.5], // OpenAI pricing page, checked 2026-12-14 (color mentor)
 };
 export const REASONS = ["wrong", "unclear", "too_long", "too_short", "other"] as const;
 
