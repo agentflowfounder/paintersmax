@@ -58,8 +58,16 @@ export const escapeHtml = (s: string) =>
 
 /** Fills the public quote page template for one company. */
 /** A service page's own form look (sitebuilder pageFormLook): a muted looping YouTube background, the service picked first, and a "Sample photo" note for an AI background. */
-export interface FormLook { bgVideo?: string; job?: string; sample?: boolean }
+export interface FormLook { bgVideo?: string; job?: string; sample?: boolean; phone?: string; email?: string }
 const LOOK_JOBS = ["interior", "exterior", "both", "commercial", "multifamily"];
+
+/** The painter's public phone and email, for the "call or email us" screens (limits reached, request already sent). */
+function contactHtml(look: FormLook): string {
+  const tel = (look.phone ?? "").replace(/[^\d+]/g, "");
+  const mail = /^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(look.email ?? "") ? look.email! : "";
+  const parts = [tel.length >= 10 ? `<a class="btn" href="tel:${escapeHtml(tel)}">Call ${escapeHtml(look.phone!.slice(0, 30))}</a>` : "", mail ? `<a class="btn sec" href="mailto:${escapeHtml(mail)}">Email ${escapeHtml(mail)}</a>` : ""].filter(Boolean);
+  return parts.join("");
+}
 
 export function renderQuotePage(template: string, c: { slug: string; name: string }, s: CompanySettings, proofUrl?: string | null, turnstileKey = "", look: FormLook = {}): string {
   const e = escapeHtml;
@@ -75,6 +83,7 @@ export function renderQuotePage(template: string, c: { slug: string; name: strin
     .replaceAll("{{VIDEO}}", s.formVideo ? e(s.formVideo) : "")
     .replaceAll("{{WELCOME}}", e(s.formWelcome ?? `Hi, thanks for stopping by ${c.name}. A few quick questions and you will see a price range right away.`))
     .replaceAll("{{BGVIDEO}}", bgv ? `<div class="bgv" aria-hidden="true"><iframe tabindex="-1" title="" src="https://www.youtube-nocookie.com/embed/${bgv}?autoplay=1&amp;mute=1&amp;loop=1&amp;playlist=${bgv}&amp;controls=0&amp;playsinline=1&amp;rel=0&amp;disablekb=1" allow="autoplay; encrypted-media"></iframe></div>` : "")
+    .replaceAll("{{CONTACT}}", contactHtml(look))
     .replaceAll("{{JOB}}", look.job && LOOK_JOBS.includes(look.job) ? look.job : "")
     .replaceAll("{{SAMPLE}}", look.sample && s.formBg ? `<p class="sample">Sample photo</p>` : "")
     .replaceAll("{{TURNSTILE}}", /^[\w-]{10,100}$/.test(turnstileKey) ? turnstileKey : "")
