@@ -237,7 +237,7 @@ export function render(x: X): string {
       case "process": parts.push(process(x)); break;
       case "instant_quote": parts.push(instantQuote(x)); break;
       case "color_studio": parts.push(colorStudio(x)); break;
-      case "color_studio_ai": parts.push(colorStudioAi(x)); break;
+      case "color_studio_ai": parts.push(colorStudioAi(x, sections.some((q) => q.key === "color_studio"))); break;
       case "review_request": if (!hasReviewsBlock) parts.push(reviewsBlock(x, (h) => reviewsHtml(x.reviews ?? [], c.name, site.lang, h))); break;
       case "business_info": parts.push(businessInfo(x)); break;
       case "maps": parts.push(map(x, t(x, "mapTitle"))); break;

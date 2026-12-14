@@ -5,22 +5,116 @@
   D.querySelectorAll('.pm-iq-box').forEach(function (d) {
     d.addEventListener('toggle', function () { var f = d.querySelector('iframe[data-src]'); if (d.open && f && !f.src) f.src = f.dataset.src; });
   });
-  // Color Studio: tap a swatch, the sample room's walls change.
-  D.querySelectorAll('.pm-cs').forEach(function (s) {
-    var room = s.querySelector('.pm-room'), nm = s.querySelector('[data-cs-name]'), hx = s.querySelector('[data-cs-hex]');
-    var bs = [].slice.call(s.querySelectorAll('.pm-sw button'));
-    function pick(b, focus) {
-      bs.forEach(function (x) { x.setAttribute('aria-checked', x === b); x.tabIndex = x === b ? 0 : -1; });
-      room.style.setProperty('--wall', b.dataset.hex); nm.textContent = b.textContent.trim(); hx.textContent = b.dataset.hex;
-      if (focus) b.focus();
+  // Color Studio (Rogelio 2026-12-14): HD picture on the visitor's photo first, quick sketch last.
+  D.querySelectorAll('.pm-cs2').forEach(function (s) {
+    var $ = function (q) { return s.querySelector(q); }, $$ = function (q) { return [].slice.call(s.querySelectorAll(q)); };
+    var room = $('.pm-room'), nm = $('[data-cs-name]'), chip = $('[data-cs-chip]'), setNote = $('[data-cs-set]');
+    var exHex = $('[data-exact-hex]'), exName = $('[data-exact-name]');
+    var cur = { hex: '', name: '' }, surface = 'walls', extra = [], favs = [];
+    var lang = s.dataset.lang === 'es' ? 'es' : 'en';
+    function radios(list, on) { list.forEach(function (x) { x.setAttribute('aria-checked', x === on); }); }
+    function setColor(hex, name, keepSet) {
+      cur = { hex: hex.toUpperCase(), name: name };
+      radios($$('.pm-sw2'), null);
+      $$('.pm-sw2[data-hex="' + cur.hex + '"]').forEach(function (b) { b.setAttribute('aria-checked', 'true'); });
+      if (nm) nm.textContent = name; if (chip) chip.style.setProperty('--sw', cur.hex);
+      if (room) room.style.setProperty('--wall', cur.hex);
+      if (!keepSet) { extra = []; if (setNote) setNote.textContent = ''; $$('.pm-set').forEach(function (b) { b.classList.remove('on'); }); }
     }
-    bs.forEach(function (b, i) {
-      b.tabIndex = i ? -1 : 0;
-      b.addEventListener('click', function () { pick(b); });
+    // Roving focus: one swatch in the tab order, arrow keys move inside the grid.
+    var sws = $$('.pm-sw2');
+    sws.forEach(function (b, i) {
+      if (b.getAttribute('aria-checked') === 'true' && !cur.hex) { cur = { hex: b.dataset.hex.toUpperCase(), name: b.dataset.name }; b.tabIndex = 0; }
+      b.addEventListener('click', function () { setColor(b.dataset.hex, b.dataset.name); sws.forEach(function (x) { x.tabIndex = -1; }); b.tabIndex = 0; });
       b.addEventListener('keydown', function (e) {
         var n = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? i - 1 : null;
-        if (n !== null) { e.preventDefault(); pick(bs[(n + bs.length) % bs.length], true); }
+        if (n === null) return; e.preventDefault(); var t = sws[(n + sws.length) % sws.length]; t.click(); t.focus();
       });
+    });
+    if (exHex) exHex.addEventListener('input', function () { setColor(exHex.value, (exName && exName.value.trim()) || exHex.value.toUpperCase()); });
+    if (exName) exName.addEventListener('input', function () { if (cur.hex === exHex.value.toUpperCase()) { cur.name = exName.value.trim() || cur.hex; if (nm) nm.textContent = cur.name; } });
+    // What to paint: the popular row follows the choice, and inside or outside color sets show.
+    var pop = $('[data-popular] .pm-sw-grid');
+    $$('.pm-chip').forEach(function (c) {
+      c.addEventListener('click', function () {
+        surface = c.dataset.surface; radios($$('.pm-chip'), c); extra = []; if (setNote) setNote.textContent = '';
+        var out = c.dataset.outside === '1';
+        $$('.pm-set').forEach(function (b) { b.hidden = (b.dataset.outside === '1') !== out; b.classList.remove('on'); });
+        if (pop) {
+          pop.innerHTML = '';
+          c.dataset.popular.split('|').forEach(function (p) {
+            var q = p.split(':'), src = s.querySelector('.pm-fam .pm-sw2[data-id="' + q[0] + '"]');
+            if (!src) return; var b = src.cloneNode(true); b.setAttribute('aria-checked', b.dataset.hex.toUpperCase() === cur.hex);
+            b.addEventListener('click', function () { setColor(b.dataset.hex, b.dataset.name); }); pop.appendChild(b);
+          });
+        }
+      });
+    });
+    // A ready-made set: the first part is what we paint, the other two ride along in the same HD picture.
+    $$('.pm-set').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var parts = b.dataset.parts.split('|').map(function (p) { var q = p.split(':'); return { surface: q[0], hex: q[1], name: q[2] }; });
+        var first = parts[0], c = s.querySelector('.pm-chip[data-surface="' + first.surface + '"]');
+        if (c && surface !== first.surface) c.click();
+        setColor(first.hex, first.name, true);
+        extra = parts.slice(1).map(function (p) { return { surface: p.surface, hex: p.hex }; });
+        $$('.pm-set').forEach(function (x) { x.classList.toggle('on', x === b); });
+        if (setNote) setNote.textContent = ' + ' + parts.slice(1).map(function (p) { var ch = s.querySelector('.pm-chip[data-surface="' + p.surface + '"]'); return (ch ? ch.textContent : p.surface) + ': ' + p.name; }).join(', ');
+      });
+    });
+    // Send favorites (or the chosen color) to the painter's estimate form.
+    function sendHref() {
+      var base = s.dataset.quote || '/q', list = favs.length ? favs.map(function (f) { return f.label; }) : (cur.name ? [cur.name + ' (' + cur.hex + ')'] : []);
+      return list.length ? base + (base.indexOf('?') < 0 ? '?' : '&') + 'colors=' + encodeURIComponent(list.join('; ').slice(0, 500)) : base;
+    }
+    $$('[data-cs-send]').forEach(function (a) { a.addEventListener('click', function () { a.href = sendHref(); }); });
+    if (!s.dataset.hd) return;
+    // HD picture on the visitor's own photo.
+    var file = $('[data-cs-file]'), stage = $('[data-cs-stage]'), ph = $('[data-cs-photo]'), res = $('[data-cs-result]'), tag = $('[data-cs-tag]');
+    var hold = $('[data-cs-hold]'), go = $('[data-cs-go]'), msg = $('[data-cs-msg]'), after = $('[data-cs-after]');
+    var favBox = $('[data-cs-favs]'), favList = $('[data-cs-favlist]'), photo = '';
+    function say(t) { msg.textContent = t; }
+    function vid() { try { var v = localStorage.getItem('pmv'); if (!v) { v = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('pmv', v); } return v; } catch (e) { return ''; } }
+    file.addEventListener('change', function () {
+      var f = file.files && file.files[0]; if (!f) return;
+      var img = new Image(), url = URL.createObjectURL(f);
+      img.onload = function () {
+        var k = Math.min(1, 1600 / Math.max(img.width, img.height)), cv = D.createElement('canvas');
+        cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+        photo = cv.toDataURL('image/jpeg', 0.85); ph.src = photo; res.hidden = true; tag.hidden = true; hold.hidden = true; stage.hidden = false;
+        $('[data-cs-upload]').hidden = true; $('[data-cs-change]').hidden = false; say('');
+      };
+      img.src = url;
+    });
+    function showOrig(on) { if (!res.src) return; res.hidden = on; tag.hidden = on; }
+    ['pointerdown', 'keydown'].forEach(function (ev) { hold.addEventListener(ev, function (e) { if (ev === 'keydown' && e.key !== ' ' && e.key !== 'Enter') return; showOrig(true); }); });
+    ['pointerup', 'pointerleave', 'pointercancel', 'keyup', 'blur'].forEach(function (ev) { hold.addEventListener(ev, function () { showOrig(false); }); });
+    function drawFavs() {
+      favBox.hidden = !favs.length; favList.innerHTML = '';
+      favs.forEach(function (f, i) {
+        var fig = D.createElement('figure'), im = D.createElement('img'), cap = D.createElement('figcaption'), x = D.createElement('button');
+        im.src = f.img; im.alt = f.label; cap.textContent = f.label; x.type = 'button'; x.textContent = favList.dataset.remove;
+        im.addEventListener('click', function () { res.src = f.img; res.hidden = false; tag.hidden = false; stage.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+        x.addEventListener('click', function () { favs.splice(i, 1); drawFavs(); });
+        fig.appendChild(im); fig.appendChild(cap); fig.appendChild(x); favList.appendChild(fig);
+      });
+    }
+    go.addEventListener('click', function () {
+      if (!photo) { say(msg.dataset.need); file.focus(); return; }
+      if (!cur.hex) return;
+      go.disabled = true; say(msg.dataset.working);
+      var ch = s.querySelector('.pm-chip[data-surface="' + surface + '"]');
+      var label = cur.name + ' (' + cur.hex + ') ' + (ch ? ch.textContent.toLowerCase() : surface) + (setNote && setNote.textContent ? setNote.textContent : '');
+      fetch('/api/studio/hd', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ companySlug: s.dataset.slug, image: photo, hex: cur.hex, surface: surface, extra: extra, visitor: vid(), lang: lang }) })
+        .then(function (r) { return r.json().catch(function () { return {}; }); })
+        .then(function (j) {
+          if (!j.image) { say(j.error || (lang === 'es' ? 'Algo salió mal. Intente de nuevo.' : 'Something went wrong. Please try again.')); return; }
+          res.src = j.image; res.hidden = false; tag.hidden = false; hold.hidden = false; after.hidden = false; say('');
+          favs.unshift({ img: j.image, label: label }); if (favs.length > 3) favs.pop(); drawFavs();
+        })
+        .catch(function () { say(lang === 'es' ? 'Problema de conexión. Intente de nuevo.' : 'Connection problem. Please try again.'); })
+        .then(function () { go.disabled = false; });
     });
   });
   // Before and after slider (the range input keeps it usable by keyboard and screen readers).

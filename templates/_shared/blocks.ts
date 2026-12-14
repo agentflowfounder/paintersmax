@@ -1,5 +1,7 @@
 import { escapeHtml as e } from "../../src/settings.ts";
 import { blockCardText, blockState, visibleToVisitors, type BlockKey } from "../../src/siteblocks.ts";
+import { colorById, FAMILIES, PALETTES, POPULAR, SURFACE_LABELS, type LibColor } from "../../src/colorlib.ts";
+import type { Surface } from "../../src/colors.ts";
 import type { ImageSlotDef, Lang } from "../../src/sitetheme.ts";
 import type { ThemeRenderCtx } from "./ctx.ts";
 
@@ -77,40 +79,90 @@ export function instantQuote(x: ThemeRenderCtx): string {
 ${x.site.business.phone ? `<p class="pm-iq-call"><a href="tel:${e(tel(x.site.business.phone))}">${ic("phone")} ${e(x.site.business.phone)}</a></p>` : ""}</div></div></div></section>`;
 }
 
-// ------------------------------------------------------------------ Color Studio (sample room, no AI)
+// ------------------------------------------------------------------ Color Studio
 
-/** Generic paint-like colors (our own names, not any brand's). */
-export const STUDIO_COLORS: { hex: string; en: string; es: string }[] = [
-  { hex: "#efe6d6", en: "Warm linen", es: "Lino cálido" }, { hex: "#e4dccd", en: "Soft greige", es: "Greige suave" },
-  { hex: "#d9c7a7", en: "Wheat", es: "Trigo" }, { hex: "#c9a27e", en: "Clay", es: "Arcilla" },
-  { hex: "#b7c4b0", en: "Sage", es: "Salvia" }, { hex: "#7f8f78", en: "Olive leaf", es: "Hoja de olivo" },
-  { hex: "#9fb3c2", en: "Harbor blue", es: "Azul puerto" }, { hex: "#3f5566", en: "Deep slate", es: "Pizarra" },
-  { hex: "#c98b6b", en: "Terracotta", es: "Terracota" }, { hex: "#8a5a44", en: "Saddle", es: "Cuero" },
-  { hex: "#f4f1ea", en: "Clean white", es: "Blanco limpio" }, { hex: "#2f2a26", en: "Charcoal", es: "Carbón" },
-];
-
-export function colorStudio(x: ThemeRenderCtx): string {
-  const g = gate(x, "color_studio");
-  if (!g.show) return g.card;
-  const L: Lang = x.uiLang;
-  const first = STUDIO_COLORS[0];
-  return `<section class="pm-cs" id="color-studio"><div class="wrap"><div class="split top"><div>${sectionHead(t(x, "csEyebrow"), t(x, "csTitle"), t(x, "csText"))}
-<div class="pm-sw" role="radiogroup" aria-label="${e(t(x, "csEyebrow"))}">${STUDIO_COLORS.map((c, i) => `<button type="button" role="radio" aria-checked="${i === 0}" data-hex="${c.hex}" style="--sw:${c.hex}"><span></span>${e(c[L])}</button>`).join("")}</div>
-<p class="pm-cs-note">${e(t(x, "csNote"))}</p></div>
-<figure class="pm-room" style="--wall:${first.hex}" aria-label="${e(t(x, "csTitle"))}"><svg viewBox="0 0 640 420" role="img" aria-hidden="true">
+/**
+ * Color Studio (Rogelio 2026-12-14): the HD AI picture on the visitor's own photo comes first; the drawn sample room
+ * is a folded "quick sketch" at the bottom. Painters whose door has no HD pictures get the compact grid and the
+ * sample room. Colors come from src/colorlib.ts (our own names). Behavior lives in blocks.js.
+ */
+const ROOM_SVG = `<svg viewBox="0 0 640 420" role="img" aria-hidden="true">
 <rect class="wall" x="0" y="0" width="640" height="300"/><rect class="wall2" x="460" y="0" width="180" height="300"/>
 <rect x="0" y="300" width="640" height="120" fill="#b08a62"/><rect x="0" y="292" width="640" height="10" fill="#f4efe6"/>
 <rect x="90" y="60" width="150" height="120" rx="4" fill="#f4efe6"/><rect x="100" y="70" width="130" height="100" fill="#cfdde6"/><path d="M165 70v100M100 120h130" stroke="#f4efe6" stroke-width="5"/>
 <rect x="250" y="210" width="220" height="70" rx="18" fill="#efe9df"/><rect x="262" y="180" width="196" height="48" rx="16" fill="#e6dfd3"/><rect x="262" y="272" width="10" height="26" fill="#5b4636"/><rect x="448" y="272" width="10" height="26" fill="#5b4636"/>
 <circle cx="540" cy="150" r="34" fill="#f4efe6" opacity=".9"/><rect x="532" y="186" width="16" height="104" fill="#5b4636"/><ellipse cx="540" cy="292" rx="40" ry="8" fill="#5b4636" opacity=".5"/>
-<path d="M300 120h120v60H300z" fill="#f4efe6"/><path d="M308 128h104v44H308z" fill="#c8b59d"/></svg>
-<figcaption><span data-cs-name>${e(first[L])}</span> <code data-cs-hex>${first.hex}</code></figcaption></figure></div></div></section>`;
+<path d="M300 120h120v60H300z" fill="#f4efe6"/><path d="M308 128h104v44H308z" fill="#c8b59d"/></svg>`;
+
+const DEFAULT_COLOR = "greige";
+
+/** One small swatch. The name shows under the grid when picked (and as a tooltip), not under every chip. */
+const swatch = (col: LibColor, L: Lang) => `<button type="button" class="pm-sw2" role="radio" aria-checked="${col.id === DEFAULT_COLOR}" tabindex="-1" data-id="${col.id}" data-hex="${col.hex}" data-name="${e(col[L])}" title="${e(col[L])}" aria-label="${e(col[L])}" style="--sw:${col.hex}"></button>`;
+
+/** The color picker shared by both versions: popular row, ready-made sets (HD only), every family, exact color. */
+function colorPicker(x: ThemeRenderCtx, hd: boolean): string {
+  const L: Lang = x.uiLang;
+  const def = colorById(DEFAULT_COLOR);
+  const popular = `<div class="pm-cs-row" data-popular><span class="pm-cs-lbl">${e(t(x, "csPopular"))}</span><div class="pm-sw-grid">${POPULAR.walls.map((id) => swatch(colorById(id), L)).join("")}</div></div>`;
+  const sets = hd
+    ? `<div class="pm-cs-row"><span class="pm-cs-lbl">${e(t(x, "csSets"))}</span><div class="pm-sets">${PALETTES.map((p) => `<button type="button" class="pm-set" data-outside="${p.outside ? 1 : 0}"${p.outside ? " hidden" : ""} data-parts="${e(p.parts.map((q) => { const col = colorById(q.color); return `${q.surface}:${col.hex}:${col[L]}`; }).join("|"))}"><span class="dots">${p.parts.map((q) => `<i style="--sw:${colorById(q.color).hex}"></i>`).join("")}</span>${e(p[L])}</button>`).join("")}</div></div>`
+    : "";
+  const fams = `<div class="pm-cs-row"><span class="pm-cs-lbl">${e(t(x, "csAll"))}</span>${FAMILIES.map((f) => `<div class="pm-fam"><span>${e(f[L])}</span><div class="pm-sw-grid">${f.colors.map((col) => swatch(col, L)).join("")}</div></div>`).join("")}</div>`;
+  const exact = `<div class="pm-cs-exact"><label>${e(t(x, "csExact"))}</label><div><input type="color" value="${def.hex.toLowerCase()}" aria-label="${e(t(x, "csPicked"))}" data-exact-hex><input type="text" maxlength="60" placeholder="${e(t(x, "csExactPh"))}" aria-label="${e(t(x, "csExactPh"))}" data-exact-name></div></div>`;
+  const picked = `<p class="pm-cs-picked" aria-live="polite"><i data-cs-chip style="--sw:${def.hex}"></i><span>${e(t(x, "csPicked"))}: <b data-cs-name>${e(def[L])}</b></span><span data-cs-set></span></p>`;
+  return `<div class="pm-cs-pick" role="radiogroup" aria-label="${e(t(x, "csStep3"))}">${popular}${sets}${fams}</div>${exact}${picked}`;
 }
 
-export function colorStudioAi(x: ThemeRenderCtx): string {
+function surfaceChips(x: ThemeRenderCtx): string {
+  const L: Lang = x.uiLang;
+  const group = (outside: boolean) => (Object.keys(SURFACE_LABELS) as Surface[]).filter((k) => !!SURFACE_LABELS[k].outside === outside)
+    .map((k) => `<button type="button" class="pm-chip" role="radio" aria-checked="${k === "walls"}" data-surface="${k}" data-outside="${outside ? 1 : 0}" data-popular="${POPULAR[k].map((id) => { const col = colorById(id); return `${id}:${col.hex}:${col[L]}`; }).join("|")}">${e(SURFACE_LABELS[k][L])}</button>`).join("");
+  return `<div class="pm-chips" role="radiogroup" aria-label="${e(t(x, "csStep2"))}"><span class="pm-cs-lbl">${e(t(x, "csInside"))}</span>${group(false)}<span class="pm-cs-lbl">${e(t(x, "csOutside"))}</span>${group(true)}</div>`;
+}
+
+function sketch(x: ThemeRenderCtx, open: boolean): string {
+  const def = colorById(DEFAULT_COLOR);
+  const body = `<figure class="pm-room" style="--wall:${def.hex}" aria-label="${e(t(x, "csSketch"))}">${ROOM_SVG}<figcaption><span>${e(t(x, "csSketchNote"))}</span></figcaption></figure>`;
+  return open ? body : `<details class="pm-cs-sketch"><summary>${e(t(x, "csSketch"))}</summary>${body}</details>`;
+}
+
+/** Whether visitors on this site get HD pictures (the painter's door has them and the block is on). */
+const hdOn = (x: ThemeRenderCtx) => visibleToVisitors(blockState("color_studio_ai", x.door, x.balance));
+
+export function colorStudio(x: ThemeRenderCtx): string {
+  const g = gate(x, "color_studio");
+  if (!g.show) return g.card;
+  const hd = hdOn(x);
+  const send = e(t(x, "csSend").replace("{company}", x.company.name));
+  const attrs = `class="pm-cs pm-cs2" id="color-studio" data-slug="${e(x.company.slug)}" data-lang="${x.uiLang}" data-quote="${e(quoteFor(x))}"${hd ? ' data-hd="1"' : ""}`;
+  if (!hd) {
+    return `<section ${attrs}><div class="wrap">${sectionHead(t(x, "csEyebrow"), t(x, "csTitle"), t(x, "csSketchText"))}
+<div class="split top"><div>${colorPicker(x, false)}</div><div>${sketch(x, true)}<p class="pm-cs-note">${e(t(x, "csNote"))}</p><a class="btn btn-dark" data-cs-send href="${e(quoteFor(x))}" target="_top">${send}</a></div></div></div></section>`;
+  }
+  return `<section ${attrs}><div class="wrap">${sectionHead(t(x, "csEyebrow"), t(x, "csTitle"), t(x, "csText"))}
+<p class="pm-cs-calm">${e(t(x, "csCalm"))}</p>
+<ol class="pm-cs-steps">
+<li><h3>${e(t(x, "csStep1"))}</h3>
+<label class="pm-cs-drop"><input type="file" accept="image/jpeg,image/png,image/webp" data-cs-file>${ic("camera")}<span data-cs-upload>${e(t(x, "csUpload"))}</span><span data-cs-change hidden>${e(t(x, "csChange"))}</span></label>
+<figure class="pm-cs-stage" data-cs-stage hidden><img data-cs-photo alt=""><img data-cs-result alt="${e(t(x, "csAiTag"))}" hidden><span class="pm-cs-tag" data-cs-tag hidden>${e(t(x, "csAiTag"))}</span></figure>
+<button type="button" class="btn pm-cs-hold" data-cs-hold hidden>${e(t(x, "csHold"))}</button>
+<p class="pm-cs-hint">${e(t(x, "csPhotoHint"))}</p></li>
+<li><h3>${e(t(x, "csStep2"))}</h3>${surfaceChips(x)}</li>
+<li><h3>${e(t(x, "csStep3"))}</h3>${colorPicker(x, true)}</li>
+<li><h3>${e(t(x, "csStep4"))}</h3><button type="button" class="btn btn-dark pm-cs-go" data-cs-go>${ic("sparkle")} ${e(t(x, "csGo"))}</button>
+<p class="pm-cs-msg" role="status" aria-live="polite" data-cs-msg data-need="${e(t(x, "csNeedPhoto"))}" data-working="${e(t(x, "csWorking"))}"></p>
+<p class="pm-cs-note" data-cs-after hidden>${e(t(x, "csResultNote"))}</p></li>
+</ol>
+<div class="pm-cs-favs" data-cs-favs hidden><h3>${e(t(x, "csFavs"))}</h3><div class="pm-fav-grid" data-cs-favlist data-remove="${e(t(x, "csRemove"))}"></div><p>${e(t(x, "csFavsNote"))}</p><a class="btn btn-dark" data-cs-send href="${e(quoteFor(x))}" target="_top">${send}</a></div>
+${sketch(x, false)}
+<p class="pm-cs-note">${e(t(x, "csNote"))}</p></div></section>`;
+}
+
+/** The HD studio is drawn by colorStudio(); this block only shows on its own when the template has no Color Studio spot on the page. */
+export function colorStudioAi(x: ThemeRenderCtx, studioOnPage = false): string {
   const g = gate(x, "color_studio_ai");
-  // Not built yet, so only the painter sees a "coming soon" or upgrade card.
-  return g.show ? "" : g.card;
+  if (!g.show) return g.card;
+  return studioOnPage ? "" : colorStudio(x);
 }
 
 // ------------------------------------------------------------------ before and after
