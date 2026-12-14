@@ -1,3 +1,6 @@
+import { handleQuoteFormAdmin } from "./quoteformadmin.ts";
+import { BLOCK_TEXT, checkQuote, cleanAnswers, logActivity, sizeFlag, turnstileOk } from "./quoteguard.ts";
+import { driveFrom, driveText, homeBase } from "./drive.ts";
 import { showcaseAllows, SHOWCASE_BUSY } from "./showcase.ts";
 import { closedRobots, isMarketingHost, NOINDEX, isOpenSite, isPreviewHost, marketingRobots, publishedRobots, robotsResponse, tenantFacts, withNoindex } from "./crawl.ts";
 import { coverageLine } from "./insurance.ts";
@@ -27,7 +30,7 @@ import { handleSamples } from "./samples.ts";
 import { syncTierDemos } from "./tierdemos.ts";
 import { adminActor } from "./adminroles.ts";
 import { endSession, getSessionUser, hasSessionCookie, pickLang, requestLoginLink, signInLinkPage, verifyLoginLink } from "./auth.ts";
-import { crossSiteWrite, visitorKey } from "./guard.ts";
+import { clientIp, crossSiteWrite, visitorKey } from "./guard.ts";
 import { companyInbox, sendCustomerEmail, sendLeadEmail } from "./email.ts";
 import { priceRange } from "./pricing.ts";
 import { readSettings, renderQuotePage, sanitize, tenantFromHost } from "./settings.ts";
@@ -48,7 +51,7 @@ import { handleCertPublic, handleWarranty } from "./warranty.ts";
 import { handlePhotoAnalysis } from "./photoanalysis.ts";
 import { handleHelp } from "./helplib.ts";
 import { handleHelpVideos, handleHelpVideosAdmin, handleYoutubeSearch } from "./youtube.ts";
-import { handleWeather } from "./weather.ts";
+import { forecastFor, handleWeather } from "./weather.ts";
 import { handleLogoActive, handleLogoFile, handleLogoPublic, handleLogos } from "./logos.ts";
 import { handleLogoSettings, handleLandingAdmin, handleLandingPage, handleLpEvent } from "./landing.ts";
 import { handlePublicMedia, handleSandbox, handleSandboxFile, handleSandboxItem, handleSandboxJob, handleSandboxLibrary, handleSandboxModel, handleSandboxModels, handleSandboxRun, sandboxCleanup } from "./sandbox.ts";
@@ -64,7 +67,7 @@ import { checkAiSpend } from "./aialert.ts";
 import { handleStarterPublic, releaseHeldWelcome } from "./starter.ts";
 import { handleBrand } from "./brand.ts";
 import { visionAsk } from "./vision.ts";
-import { handleFiles, companyPlan } from "./files.ts";
+import { handleFiles, companyPlan, saveFile } from "./files.ts";
 import { handleProfileImage } from "./profileimage.ts";
 import { handleJobLost } from "./joblost.ts";
 import { handleJobChat } from "./jobchat.ts";
@@ -73,7 +76,7 @@ import { handleCityPage, handleCityPagesApi, citySitemap } from "./citypages.ts"
 import { handleMaterials, loadMaterials, renderPublicMaterials } from "./materials.ts";
 import { handleRateCardDoc } from "./ratecardpdf.ts";
 import { handleRateSheetPage, handleRateSheets } from "./ratesheets.ts";
-import { handlePortalManage, handlePortalPage, portalNote, renderLookupPage, handleProjectLookup } from "./portal.ts";
+import { handlePortalManage, handlePortalPage, portalLink, portalNote, renderLookupPage, handleProjectLookup } from "./portal.ts";
 import { sendInvoiceReminders } from "./reminders.ts";
 import { bookedVisits, handleVisit, sendVisitReminders } from "./visit.ts";
 import { sendStartNotices } from "./startnotice.ts";
@@ -109,13 +112,23 @@ async function handleQuote(request: Request, env: Env, ctx: ExecutionContext): P
   const parsed = parseQuoteRequest(body);
   if (!parsed.ok) return json({ error: parsed.error }, 400);
   const q = parsed.value;
+  // The guided questions (rooms, stories, surfaces...) travel as short answers and are kept with the request.
+  const answers = cleanAnswers(body?.answers);
+  if (answers.length) q.details = [answers.map(([k, v]) => `${k}: ${v}`).join(". "), q.details].filter(Boolean).join(". ").slice(0, 2000);
 
   const company = await env.DB.prepare("SELECT id, name, notify_email, plan, settings, created_at AS createdAt FROM companies WHERE slug = ?")
     .bind(q.companySlug)
     .first<{ id: number; name: string; notify_email: string | null; plan: string; settings: string; createdAt?: string }>();
   if (!company) return json({ error: "Unknown company." }, 404);
   const visitor = await visitorKey(request, body?.visitor);
-  if (!(await dailyCap(env, company.id, `quote:v:${visitor}`, 10))) return json({ error: "That is a lot of quotes for one day. Please call or email us and we will help you directly." }, 429);
+  const blocked = async (b: { status: number; error: string; code: string }) => {
+    await logActivity(env, { company: q.companySlug, jobType: q.jobType, photos: q.photos?.length ?? 0, ai: false, result: b.code as any });
+    return json({ error: b.error, code: b.code }, b.status);
+  };
+  // Safeguards (src/quoteguard.ts): bot check, paused form, same email + job in 24 hours, company caps, 2 per visitor a day.
+  if (!(await turnstileOk(env, body?.turnstile, clientIp(request)))) return blocked({ status: 403, error: BLOCK_TEXT.bot, code: "bot" });
+  const guard = await checkQuote(env, company, { email: q.email, jobType: q.jobType, visitor });
+  if (guard) return blocked(guard);
   if (!(await showcaseAllows(env, { id: company.id, slug: q.companySlug }, "quote", visitor))) return json({ error: SHOWCASE_BUSY }, 429);
 
   const { lowCents, highCents } = priceRange(q.jobType, q.sqft, readSettings(company.settings).rates);
@@ -155,6 +168,23 @@ async function handleQuote(request: Request, env: Env, ctx: ExecutionContext): P
     request: cleanRequest({ description: q.details ?? "", preferredDate: body?.preferredDate, preferredTime: body?.preferredTime }, "instant quote"),
   });
   if (fileIds && brief) await addJobEvent(env, company.id, fileIds.jobId, "photo_brief", ownerBriefText(brief.brief, lowCents, highCents));
+  // The customer's photos are kept with the job (private storage), so the painter sees them in Jobs and the customer on their project page.
+  let photosSaved = 0;
+  if (fileIds && q.photos?.length) {
+    for (const [i, p] of q.photos.entries()) {
+      const bytes = Uint8Array.from(atob(p.data), (ch) => ch.charCodeAt(0));
+      const r = await saveFile(env, { companyId: company.id, jobId: fileIds.jobId, kind: "photo", file: new File([bytes], `estimate-photo-${i + 1}.${p.mime === "image/png" ? "png" : p.mime === "image/webp" ? "webp" : "jpg"}`, { type: p.mime }), by: "customer", note: "Sent with the online estimate" }).catch(() => null);
+      if (r?.ok) photosSaved++;
+    }
+  }
+  // Painting weather for outside work, and the drive from the painter's home base (painter only).
+  const outside = q.jobType === "exterior" || q.jobType === "both";
+  const [wx, drive] = await Promise.all([
+    outside && q.zip ? forecastFor(env, q.zip).then((r) => (r.ok ? r.f.days.slice(0, 5) : null)).catch(() => null) : Promise.resolve(null),
+    q.zip ? homeBase(env, company.id).then((b) => (b ? driveFrom(env, b, q.zip!) : null)).catch(() => null) : Promise.resolve(null),
+  ]);
+  const flag = sizeFlag(q.jobType, q.sqft);
+  await logActivity(env, { company: q.companySlug, jobType: q.jobType, photos: q.photos?.length ?? 0, ai: !!brief, result: "sent" });
 
   const covQuote = await coverageLine(env, company.id, tradeFor(q.jobType));
   const inbox = await companyInbox(env, company.id, company.notify_email);
@@ -171,7 +201,10 @@ async function handleQuote(request: Request, env: Env, ctx: ExecutionContext): P
         `Job: ${q.jobType}, ${q.sqft} sq ft`,
         `Range shown: $${Math.round(lowCents / 100)} to $${Math.round(highCents / 100)}`,
         `Notes: ${q.details ?? "none"}`,
-        `Photos: ${q.photos?.length ?? 0}`,
+        `Photos: ${q.photos?.length ?? 0}${photosSaved ? ` (saved to the job in PaintersMax: https://paintersmax.app/jobs)` : ""}`,
+        ...(drive ? [`Drive from your base: ${driveText(drive)}`] : []),
+        ...(flag ? [flag] : []),
+        ...(wx?.length ? [`Painting weather (${q.zip}): ${wx.map((d) => `${d.date.slice(5).replace("-", "/")} ${d.good ? "good" : "poor"}`).join(", ")}`] : []),
         ...(covQuote ? [covQuote] : []),
         ...(brief ? ["", ownerBriefText(brief.brief, lowCents, highCents)] : q.photos?.length ? ["", "(Photos attached. The AI brief was not generated, so review them by hand.)"] : []),
       ].join("\n"),
@@ -208,7 +241,13 @@ async function handleQuote(request: Request, env: Env, ctx: ExecutionContext): P
     ),
   );
 
-  return json({ ok: true, lowCents, highCents, summary });
+  const portal = fileIds ? await portalLink(env, company.id, fileIds.jobId).catch(() => null) : null;
+  return json({
+    ok: true, lowCents, highCents, summary, photosSaved, portal,
+    sizeCheck: !!flag,
+    weather: wx?.map((d) => ({ date: d.date, hiF: d.hiF, loF: d.loF, rain: d.rain, good: d.good, why: d.why, whyEs: d.whyEs })) ?? null,
+    photoNotes: brief ? brief.brief.projectSummary : null,
+  });
 }
 
 /** Adds a note (for example from the website chat) to the newest lead with this email, and alerts the owner. */
@@ -438,7 +477,7 @@ async function handleQuotePage(request: Request, env: Env, slug: string): Promis
   const tpl = await env.ASSETS.fetch(new URL("/q-template.html", request.url));
   // Optional "Insured" badge, only when the painter chose to show their coverage and has a valid proof page.
   const proof = (await showsCustomers(env, c.id)) ? await coiLink(env, c.id, new URL(request.url).origin) : null;
-  const html = renderQuotePage(await tpl.text(), c, readSettings(c.settings), proof);
+  const html = renderQuotePage(await tpl.text(), c, readSettings(c.settings), proof, env.TURNSTILE_SITE_KEY ?? "");
   // The quote page is a private link a painter texts to customers (D33), never a search result (D36).
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60", "x-robots-tag": NOINDEX } });
 }
@@ -1231,6 +1270,14 @@ async function mainAnswer(request: Request, env: Env, ctx: ExecutionContext, pat
         return await handleFeedback(request, env);
       } catch (err) {
         console.error("handleFeedback failed", String(err));
+        return json({ error: "Something went wrong." }, 500);
+      }
+    }
+    if (pathname === "/api/admin/quote-forms") {
+      try {
+        return await handleQuoteFormAdmin(request, env);
+      } catch (err) {
+        console.error("quote form admin failed", String(err));
         return json({ error: "Something went wrong." }, 500);
       }
     }

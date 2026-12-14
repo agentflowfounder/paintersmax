@@ -59,7 +59,7 @@ details.acc .in{padding:0 12px 12px}
 <select id="s_lang" onchange="pmSetLang(this.value)"><option value="en">English</option><option value="es">Español</option></select>
 <label>Company name</label><div class="hint">Shown on your quote page and on every document you send.</div>
 <input id="s_name" maxlength="80" required placeholder="Example: Rivera Painting &amp; Remodeling">
-<label>Send lead emails to</label><div class="hint">New quote requests and chat leads are emailed here.</div>
+<label>Send lead emails to</label><div class="hint">New quote requests and chat leads are emailed here. Leave it empty to use the email you sign in with.</div>
 <input id="s_email" type="email" placeholder="Example: you@yourcompany.com">
 <label>Brand color</label><div class="hint">Used for buttons and highlights on your quote page. Pick a ready-made scheme, or choose your own color.</div>
 <div class="sw" id="schemes"></div>
@@ -69,6 +69,13 @@ details.acc .in{padding:0 12px 12px}
 <input id="s_logo" maxlength="300" placeholder="Example: https://yourcompany.com/logo.png">
 <label>Short message above the form</label><div class="hint">One sentence customers see before they ask for a quote. Say only things that are true for your business.</div>
 <input id="s_tag" maxlength="140" placeholder="Example: Get a free painting estimate in about a minute. We will follow up within one business day.">
+<h3 style="margin:18px 0 4px">Your estimate form's look</h3><div class="hint">Make the form feel like your company. Everything here is optional.</div>
+<label for="s_welcome">Welcome line</label><div class="hint">The first thing the form assistant says (and reads out loud if the customer turns on the voice).</div>
+<input id="s_welcome" maxlength="200" placeholder="Example: Hi, I'm Mike from Tyler Painters. Tell me about your project and you'll see a price range right away.">
+<label for="s_bg">Background photo</label><div class="hint">Pick one of your own job photos from your website. Upload photos on the Website page first. We darken it a little so the form stays easy to read.</div>
+<div style="display:flex;gap:10px;align-items:center"><select id="s_bg" style="flex:1"><option value="">No photo (plain background)</option></select><img id="s_bg_prev" alt="" style="height:48px;border-radius:6px;display:none"></div>
+<label for="s_video">Welcome video (YouTube link)</label><div class="hint">Film a 30-second hello on your phone, upload it to YouTube as "Unlisted", and paste the link. Customers can tap to play it on your form.</div>
+<input id="s_video" maxlength="200" placeholder="Example: https://youtu.be/abc123XYZ00">
 <label style="margin-top:18px">Instant quote prices (per square foot)</label>
 <div class="hint">These ranges power the instant quotes your customers see on your quote page. Open a type of work and enter your lowest and highest price per square foot. Leave it blank and PaintersMax uses local standard rates. Your detailed prices for written estimates and contracts are set separately in <a href="/app">Estimating Setup</a>.</div>
 <div id="rates"></div>
@@ -112,11 +119,16 @@ const usd=c=>c==null?'':'$'+Math.round(c/100).toLocaleString('en-US');
   document.getElementById('bill_btn').onclick=async()=>{try{const r=await fetch('/api/billing',{method:'POST'});const j=await r.json();if(!r.ok)throw new Error(j.error||'Billing is not available yet.');location.href=j.url;}catch(e){alert(e.message);}};
   if(location.hash==='#billing')setTimeout(()=>document.getElementById('billing').scrollIntoView(),300);
   setColor(S.brandColor||''); document.getElementById('s_logo').value=S.logoUrl||''; document.getElementById('s_tag').value=S.tagline||'';
+  document.getElementById('s_welcome').value=S.formWelcome||''; document.getElementById('s_video').value=S.formVideo?('https://youtu.be/'+S.formVideo):'';
+  (async()=>{const sel=document.getElementById('s_bg'),pv=document.getElementById('s_bg_prev');let ph=[],cid=null;try{const j=await (await fetch('/api/site')).json();ph=(j.site&&j.site.photos||[]).filter(p=>!p.ai);cid=j.company&&j.company.id;}catch{}
+    ph.forEach((p,i)=>{const o=document.createElement('option');o.value='/site-photo/'+cid+'/'+p.id;o.textContent=(p.alt||('Photo '+(i+1))).slice(0,60);sel.appendChild(o);});
+    if(S.formBg&&![...sel.options].some(o=>o.value===S.formBg)){const o=document.createElement('option');o.value=S.formBg;o.textContent='Current photo';sel.appendChild(o);}
+    const show=()=>{pv.style.display=sel.value?'block':'none';if(sel.value)pv.src=sel.value;};sel.value=S.formBg||'';show();sel.onchange=show;})();
   JT.forEach(([k])=>{const r=(S.rates||{})[k]; if(r){document.getElementById('r_'+k+'_lo').value=r[0];document.getElementById('r_'+k+'_hi').value=r[1];}}); rsum();
   document.getElementById('sf').onsubmit=async e=>{e.preventDefault();
     const rates={}; JT.forEach(([k])=>{const lo=document.getElementById('r_'+k+'_lo').value,hi=document.getElementById('r_'+k+'_hi').value; if(lo!==''&&hi!=='') rates[k]=[Number(lo),Number(hi)];});
     const v=id=>document.getElementById(id).value.trim();
-    const r=await fetch('/api/settings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:v('s_name'),notifyEmail:v('s_email'),settings:{brandColor:v('s_color'),logoUrl:v('s_logo'),tagline:v('s_tag'),rates}})});
+    const r=await fetch('/api/settings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:v('s_name'),notifyEmail:v('s_email'),settings:{brandColor:v('s_color'),logoUrl:v('s_logo'),tagline:v('s_tag'),formWelcome:v('s_welcome'),formBg:v('s_bg'),formVideo:v('s_video'),rates}})});
     const j=await r.json(); const m=document.getElementById('msg'); m.textContent=r.ok?'Saved.':(j.error||'Could not save.'); m.style.color=r.ok?'#0a7a3d':'#b42318'; if(r.ok){const a=document.getElementById('after');a.style.display='block';a.scrollIntoView({behavior:'smooth',block:'nearest'});}};
   (async()=>{const el=document.getElementById('hm');try{
     const h=await (await fetch('/api/home')).json();const S=h.stats;

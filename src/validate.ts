@@ -2,6 +2,8 @@ import type { JobType, QuoteRequest } from "./types.ts";
 
 const JOB_TYPES: JobType[] = ["interior", "exterior", "both", "commercial", "multifamily"];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** Photos a customer may send with one estimate (approved 2026-12-13). */
+export const MAX_PHOTOS = 6;
 
 /** Returns a clean request, or an error message. Trims and caps every field. */
 export function parseQuoteRequest(body: any): { ok: true; value: QuoteRequest } | { ok: false; error: string } {
@@ -38,17 +40,17 @@ export function parseQuoteRequest(body: any): { ok: true; value: QuoteRequest } 
   };
 }
 
-/** Up to 4 photos as data URLs (jpeg/png/webp), ~700KB each, 2.5MB total. Anything else is dropped. */
+/** Up to 6 photos as data URLs (jpeg/png/webp), ~700KB each, 4.2MB total. Anything else is dropped. The form shrinks each photo to 1280px on the phone first. */
 export function parsePhotos(input: unknown): { mime: string; data: string }[] {
   const photos: { mime: string; data: string }[] = [];
   let total = 0;
   if (Array.isArray(input)) {
     for (const p of input.slice(0, 12)) {
-      if (photos.length >= 4) break;
+      if (photos.length >= MAX_PHOTOS) break;
       const m = typeof p === "string" ? /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(p) : null;
       if (!m || m[2].length > 700_000) continue;
       total += m[2].length;
-      if (total > 2_500_000) break;
+      if (total > 4_200_000) break;
       photos.push({ mime: m[1], data: m[2] });
     }
   }

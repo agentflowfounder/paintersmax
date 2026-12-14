@@ -1,3 +1,4 @@
+import { parseYouTube } from "./ytcore.ts";
 import type { JobType } from "./types.ts";
 
 /** Per-company options stored as JSON in companies.settings. Everything is optional. */
@@ -5,6 +6,12 @@ export interface CompanySettings {
   brandColor?: string; // "#RRGGBB"
   logoUrl?: string; // https URL
   tagline?: string;
+  /** The estimate form's look (2026-12-13): a background photo (one of the painter's own site photos, or an https link), */
+  formBg?: string;
+  /** a welcome video (YouTube id; the painter films it on their phone and uploads it unlisted), */
+  formVideo?: string;
+  /** and a short welcome line the assistant says first. */
+  formWelcome?: string;
   /** Price per sq ft: [low, high] for each job type. Missing types use the platform defaults. */
   rates?: Partial<Record<JobType, [number, number]>>;
 }
@@ -27,6 +34,10 @@ export function sanitize(input: any): CompanySettings {
   if (typeof input?.brandColor === "string" && /^#[0-9a-fA-F]{6}$/.test(input.brandColor)) out.brandColor = input.brandColor;
   if (typeof input?.logoUrl === "string" && /^https:\/\/[^\s"'<>]{3,300}$/.test(input.logoUrl)) out.logoUrl = input.logoUrl;
   if (typeof input?.tagline === "string" && input.tagline.trim()) out.tagline = input.tagline.trim().slice(0, 140);
+  if (typeof input?.formBg === "string" && (/^\/site-photo\/\d{1,9}\/[a-f0-9]{12,32}$/.test(input.formBg) || /^https:\/\/[^\s"'<>()]{3,300}$/.test(input.formBg))) out.formBg = input.formBg;
+  const yt = parseYouTube(input?.formVideo);
+  if (yt) out.formVideo = yt.id;
+  if (typeof input?.formWelcome === "string" && input.formWelcome.trim()) out.formWelcome = input.formWelcome.replace(/\s+/g, " ").trim().slice(0, 200);
   if (input?.rates && typeof input.rates === "object") {
     const rates: NonNullable<CompanySettings["rates"]> = {};
     for (const t of JOB_TYPES) {
@@ -46,7 +57,7 @@ export const escapeHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
 /** Fills the public quote page template for one company. */
-export function renderQuotePage(template: string, c: { slug: string; name: string }, s: CompanySettings, proofUrl?: string | null): string {
+export function renderQuotePage(template: string, c: { slug: string; name: string }, s: CompanySettings, proofUrl?: string | null, turnstileKey = ""): string {
   const e = escapeHtml;
   const logo = s.logoUrl ? `<img class="logo" src="${e(s.logoUrl)}" alt="${e(c.name)}">` : "";
   return template
@@ -55,6 +66,10 @@ export function renderQuotePage(template: string, c: { slug: string; name: strin
     .replaceAll("{{COLOR}}", s.brandColor ?? "#E8A33D")
     .replaceAll("{{LOGO}}", logo)
     .replaceAll("{{INSURED}}", proofUrl ? `<p class="insured">&#10003; Insured &middot; <a href="${e(proofUrl)}" target="_blank" rel="noopener">View proof of insurance</a></p>` : "")
+    .replaceAll("{{BG}}", s.formBg ? `background-image:linear-gradient(rgba(15,27,45,.55),rgba(15,27,45,.55)),url('${e(s.formBg)}')` : "")
+    .replaceAll("{{VIDEO}}", s.formVideo ? e(s.formVideo) : "")
+    .replaceAll("{{WELCOME}}", e(s.formWelcome ?? `Hi, thanks for stopping by ${c.name}. A few quick questions and you will see a price range right away.`))
+    .replaceAll("{{TURNSTILE}}", /^[\w-]{10,100}$/.test(turnstileKey) ? turnstileKey : "")
     .replaceAll("{{TAGLINE}}", e(s.tagline ?? "Tell us about the job and see a price range in seconds. Add photos for a more accurate estimate."));
 }
 
