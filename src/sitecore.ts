@@ -133,7 +133,19 @@ export interface Page {
   headline: string;
   intro: string;
   trade?: string; // service pages: which trade it sells
+  /** Service pages: the estimate form on this page (2026-12-13). Background photo or GIF, a muted looping YouTube background, and the service picked first. */
+  form?: PageForm;
   blocks: Block[];
+}
+
+export const FORM_JOBS = ["interior", "exterior", "both", "commercial", "multifamily"] as const;
+export interface PageForm { bg: string; yt: string; job: (typeof FORM_JOBS)[number] | "" }
+/** Keeps a service page's form look valid: the photo must be one of the site's own photos. Empty means "use the company's form look". */
+export function cleanPageForm(raw: any, photoIds: Set<string>): PageForm | undefined {
+  const bg = typeof raw?.bg === "string" && photoIds.has(raw.bg) ? raw.bg : "";
+  const yt = parseYouTube(raw?.yt)?.id ?? "";
+  const job = FORM_JOBS.includes(raw?.job) ? raw.job : "";
+  return bg || yt || job ? { bg, yt, job } : undefined;
 }
 
 export interface PhotoMeta { id: string; alt: string; w: number; h: number; bytes: number; at: string; /** Made by the AI image tool (never shown as the painter's own work). */ ai?: boolean }
@@ -245,6 +257,7 @@ export function cleanSite(rawInput: any, limits: Limits, door: Door, now = new D
       headline: s(raw?.headline, 120),
       intro: s(raw?.intro, 1500),
       ...(kind === "service" ? { trade: s(raw?.trade, 30) } : {}),
+      ...(kind === "service" && cleanPageForm(raw?.form, photoIds) ? { form: cleanPageForm(raw?.form, photoIds) } : {}),
       blocks,
     });
   }

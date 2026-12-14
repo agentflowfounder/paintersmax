@@ -121,11 +121,16 @@ export function renderSitePage(x: RenderCtx): string {
       ? `<section class="blk"><div class="contact">${b.phone ? `<p><b>${e(T.call)}:</b> <a href="tel:${e(tel(b.phone))}">${e(b.phone)}</a></p>` : ""}${b.email ? `<p><b>Email:</b> <a href="mailto:${e(b.email)}">${e(b.email)}</a></p>` : ""}${b.address || b.city ? `<p>${e([b.address, [b.city, b.state].filter(Boolean).join(", "), b.zip].filter(Boolean).join(" "))}</p>` : ""}${b.hours ? `<p><b>${e(T.hours)}:</b> ${e(b.hours)}</p>` : ""}${b.serviceArea ? `<p><b>${e(T.area)}:</b> ${e(b.serviceArea)}</p>` : ""}</div>
 <h2>${e(T.estimate)}</h2><p class="muted">${e(T.estimateSub)}</p><iframe title="${e(T.estimate)}" loading="lazy" src="https://paintersmax.app/q/${e(encodeURIComponent(c.slug))}" width="100%" height="760" style="border:1px solid rgba(15,27,45,.1);border-radius:10px;background:#fff"></iframe></section>`
       : "";
+    // Every service page is its own lead page: the estimate form opens with this page's look and service (Leo 12-13).
+    const svcForm = q.kind === "service"
+      ? `<section class="blk"><h2>${e(T.estimate)}</h2><p class="muted">${e(T.estimateSub)}</p><iframe title="${e(T.estimate)}" loading="lazy" src="https://paintersmax.app/q/${e(encodeURIComponent(c.slug))}?page=${e(encodeURIComponent(q.id))}" width="100%" height="760" style="border:1px solid rgba(15,27,45,.1);border-radius:10px;background:#fff"></iframe></section>`
+      : "";
     return `<div class="hero"><div class="wrap"><h1>${e(q.headline || q.nav)}</h1>${q.intro ? richText(q.intro) : ""}${q.kind === "home" ? `<a class="btn" href="${e(x.quoteHref)}">${e(T.quote)}</a>` : ""}</div></div>
 <main><div class="wrap">
 ${servicesList}
 ${q.blocks.map((bl) => blockHtml(bl, x, T)).join("\n")}
 ${contact}
+${svcForm}
 </div></main>`;
   };
   const onePage = !!x.onePage;

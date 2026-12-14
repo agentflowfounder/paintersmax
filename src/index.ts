@@ -89,7 +89,7 @@ import { handleVehicles } from "./vehicles.ts";
 import { handleSignoff } from "./signoff.ts";
 import { rateAiAnswer } from "./ailog.ts";
 import { consume, dailyCap, isFeature, refund, usageSummary } from "./usage.ts";
-import { handleSiteAdmin, handleSiteApi, handleSitePhoto, handleSitePhotoUpload, handleSitePreview, handleSiteReviews, serveTenantSite } from "./sitebuilder.ts";
+import { handleSiteAdmin, handleSiteApi, handleSitePhoto, handleSitePhotoUpload, handleSitePreview, handleSiteReviews, pageFormLook, serveTenantSite } from "./sitebuilder.ts";
 import { handleDirAdmin, handleDirClaim, handleDirectory, handleDirLead, handleDirMe } from "./directory.ts";
 import { DIR_HOST, isDirHost } from "./dircore.ts";
 import { handleReviewPage, handleReviewSubmit } from "./reviews.ts";
@@ -477,7 +477,11 @@ async function handleQuotePage(request: Request, env: Env, slug: string): Promis
   const tpl = await env.ASSETS.fetch(new URL("/q-template.html", request.url));
   // Optional "Insured" badge, only when the painter chose to show their coverage and has a valid proof page.
   const proof = (await showsCustomers(env, c.id)) ? await coiLink(env, c.id, new URL(request.url).origin) : null;
-  const html = renderQuotePage(await tpl.text(), c, readSettings(c.settings), proof, env.TURNSTILE_SITE_KEY ?? "");
+  // A service page sends ?page=<its id>: that page's own background, video and service (paid plans; demos set by Agent Flow).
+  const settings = readSettings(c.settings);
+  const look = await pageFormLook(env, c.id, new URL(request.url).searchParams.get("page") ?? "").catch(() => null);
+  if (look?.bg) settings.formBg = look.bg;
+  const html = renderQuotePage(await tpl.text(), c, settings, proof, env.TURNSTILE_SITE_KEY ?? "", look ? { bgVideo: look.yt, job: look.job, sample: !!look.bg && look.sample } : {});
   // The quote page is a private link a painter texts to customers (D33), never a search result (D36).
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60", "x-robots-tag": NOINDEX } });
 }

@@ -173,6 +173,7 @@ function rPages(){
 <label for="f_seoTitle">${T('Page title')} <span class="cnt" id="c_seoTitle"></span> <button class="btn sec sm" type="button" data-ai="seoTitle">${T('AI help')}</button></label><input id="f_seoTitle" maxlength="70" value="${esc(p.seoTitle)}">
 <label for="f_seoDesc">${T('Description')} <span class="cnt" id="c_seoDesc"></span> <button class="btn sec sm" type="button" data-ai="seoDesc">${T('AI help')}</button></label><textarea id="f_seoDesc" maxlength="170" style="min-height:60px">${esc(p.seoDesc)}</textarea>
 </details></div>
+${p.kind==='service'?formLookCard(p):''}
 <div class="card"><h3>${T('Sections')}</h3><p class="muted" style="margin:0">${T('Sections show in this order. Use the arrows to move them.')}</p><div id="blocks"></div>
 <div class="btns"><select id="newBlock" style="width:auto">${Object.keys(BT).map(k=>`<option value="${k}">${T(BT[k])}</option>`).join('')}</select><button class="btn sec sm" type="button" id="addBlock">+ ${T('Add section')}</button></div></div>
 <div class="card"><h3>${T('Checks for this page')}</h3><ul class="checks">${checks.map(c=>`<li class="${c.ok?'y':'n'}">${c.ok?'&#10003;':'&#10007;'} ${esc(T(c.text))}${c.level==='must'&&!c.ok?' <b>('+T('needed to publish')+')</b>':''}</li>`).join('')}</ul></div>
@@ -184,6 +185,7 @@ function rPages(){
   [].forEach.call(document.querySelectorAll('[data-mv]'),b=>b.onclick=()=>{const i=ps.indexOf(p),j=i+Number(b.dataset.mv);if(j<1||j>=ps.length)return;ps.splice(i,1);ps.splice(j,0,p);touch();render();});
   if($('delPage'))$('delPage').onclick=()=>{if(!confirm('Remove this page? Its words are deleted when you save.'))return;S.site.pages=ps.filter(x=>x.id!==p.id);cur=S.site.pages[0].id;touch();render();};
   $('addPage').onclick=()=>addPage('custom');$('addSvc').onclick=()=>addPage('service');
+  if(p.kind==='service')wireFormLook(p);
   $('addBlock').onclick=()=>{if(p.blocks.length>=12)return msg('A page can have 12 sections.');const t=$('newBlock').value;const b={id:nid(),type:t,heading:''};if(t==='text')b.body='';if(t==='photos')b.photos=[];if(t==='tabs')b.tabs=[{id:nid(),label:T('Tab 1'),body:''}];if(t==='cta'){b.body='';b.action='quote';}if(t==='video'){b.yt='';b.orient='wide';b.kind='intro';b.caption='';}if(t==='stores')b.stores=[];if(t==='weather'){if(!['grow','signature'].includes(S.door))return msg(T('Painting weather comes with the Contractor door and up.'));if(S.site.pages.reduce((n,q)=>n+q.blocks.filter(x=>x.type==='weather').length,0)>=2)return msg(T('A site can show weather for 2 places.'));b.place=[S.site.business.city,S.site.business.state].filter(Boolean).join(', ');}p.blocks.push(b);touch();rBlocks(p);};
   rBlocks(p);
 }
@@ -594,6 +596,38 @@ function rPreview(){
   [].forEach.call(document.querySelectorAll('[data-w]'),b=>b.onclick=()=>{$('pv').className='frame'+(b.dataset.w==='phone'?' phone':'');[].forEach.call(document.querySelectorAll('[data-w]'),o=>o.className='btn sm'+(o===b?'':' sec'));});
 }
 // ---------- Save and publish
+// ---------- Each service page's estimate form look (Leo 12-13): background photo or GIF, a muted YouTube background, the service picked first.
+// Paid plans set their own. On Free, only Agent Flow staff (admin view) set it for a demo.
+const FJ={'':'Let the visitor choose',interior:'Inside my home',exterior:'Outside of my home',both:'Inside and outside',commercial:'A business building',multifamily:'Apartments'};
+const formLookOpen=()=>S.door!=='free'||S.viewAs;
+function formLookCard(p){
+  const f=p.form||{bg:'',yt:'',job:''};
+  if(!formLookOpen())return `<div class="card"><h3>${T('Estimate form on this page')}</h3><p class="muted" style="margin:0">${T('This page shows your estimate form. Your own background photo, GIF or video for it comes with Local Pro and up.')}</p></div>`;
+  const pics=S.site.photos.filter(x=>!x.ai||S.viewAs);
+  return `<div class="card"><h3>${T('Estimate form on this page')}</h3><p class="muted" style="margin:0 0 6px">${T('This page shows your estimate form. Give it its own look so it feels made for this service.')}</p>
+<label for="fl_bg">${T('Background photo or GIF')}</label><div class="btns" style="margin:0"><select id="fl_bg" style="width:auto;max-width:100%"><option value="">${T('Use my usual form look')}</option>${pics.map(x=>`<option value="${x.id}"${x.id===f.bg?' selected':''}>${esc(x.alt||x.id)}${x.ai?' ('+T('Sample photo')+')':''}</option>`).join('')}</select>
+<label class="btn sec sm" style="margin:0;cursor:pointer">+ ${T('Upload a photo or GIF')}<input type="file" id="fl_up" accept="image/jpeg,image/png,image/webp,image/gif" hidden></label></div>
+${f.bg?`<img alt="" src="${photoUrl(f.bg)}" style="margin-top:8px;max-width:220px;max-height:120px;border-radius:8px;object-fit:cover">`:''}
+<label for="fl_yt">${T('Background video (YouTube link, plays with no sound)')}</label><input id="fl_yt" placeholder="https://www.youtube.com/watch?v=..." value="${f.yt?'https://www.youtube.com/watch?v='+esc(f.yt):''}">
+<small class="muted">${T('Upload the video to YouTube as Unlisted, then paste the link. If a phone does not play it, the photo shows instead.')}</small>
+<label for="fl_job">${T('Service picked first')}</label><select id="fl_job">${Object.keys(FJ).map(k=>`<option value="${k}"${k===f.job?' selected':''}>${T(FJ[k])}</option>`).join('')}</select>
+<p class="muted" style="font-size:13px">${T('Save, then open this page in the preview to see it.')}</p></div>`;
+}
+function ytId(v){v=String(v||'').trim();if(/^[\w-]{11}$/.test(v))return v;const m=v.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/);return m?m[1]:'';}
+function wireFormLook(p){
+  if(!formLookOpen())return;
+  const set=k=>v=>{p.form=Object.assign({bg:'',yt:'',job:''},p.form||{},{[k]:v});touch();};
+  $('fl_bg').onchange=e=>{set('bg')(e.target.value);render();};
+  $('fl_job').onchange=e=>set('job')(e.target.value);
+  $('fl_yt').onchange=e=>{const id=ytId(e.target.value);if(e.target.value.trim()&&!id)return msg('That does not look like a YouTube link.');set('yt')(id);};
+  $('fl_up').onchange=async e=>{const file=e.target.files[0];if(!file)return;
+    if(file.size>3*1024*1024)return msg('That file is too large. Use one under 3 MB.');
+    const dim=await new Promise(r=>{const i=new Image();i.onload=()=>r([i.naturalWidth,i.naturalHeight]);i.onerror=()=>r([0,0]);i.src=URL.createObjectURL(file);});
+    const fd=new FormData();fd.append('file',file);fd.append('w',dim[0]);fd.append('h',dim[1]);fd.append('alt',(p.nav||'Service')+' background');fd.append('page',p.id);fd.append('formBg','1');if(AS)fd.append('as',AS);
+    try{if(dirty)await save(true);const r=await fetch('/api/site/photo',{method:'POST',body:fd});const j=await r.json();if(!r.ok){if(j.over)return openUp('photos');throw new Error(j.error||'Upload failed.');}
+      S.site.photos.push(j.photo);const pg=S.site.pages.find(x=>x.id===p.id);if(pg&&j.form)pg.form=j.form;render();msg('Background added.',true);}catch(x){msg(x.message);}};
+}
+
 async function save(quiet){
   try{const j=await api('/api/site',{action:'save',site:S.site});S.site=j.site;S.checks=j.checks;S.blockers=j.blockers;if(j.themeInfo!==undefined){S.themeInfo=j.themeInfo;S.canPublishTemplate=j.canPublishTemplate;S.templates=S.templates.map(t=>({...t,current:t.id===j.site.template}));}dirty=false;S.changed=true;if(!quiet){msg('Draft saved.',true);render();}return true;}
   catch(e){if(e&&e.j&&e.j.over)openUp(e.j.over);else if(e)msg(e.message);if(quiet)throw e;return false;}

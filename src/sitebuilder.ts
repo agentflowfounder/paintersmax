@@ -59,9 +59,15 @@ export const liveKey = (c: number) => `sitelive:${c}`;
 export const auditKey = (c: number) => `siteaudit:${c}`;
 
 export const MAX_PHOTO_BYTES = 3 * 1024 * 1024;
-const PHOTO_TYPES = ["image/jpeg", "image/webp", "image/png"];
+const PHOTO_TYPES = ["image/jpeg", "image/webp", "image/png", "image/gif"];
 
 interface CompanyRow { id: number; slug: string; name: string; plan: string; settings: string; notify_email: string | null; created_at: string }
+
+/** Puts back each page's stored form look, so a save cannot change it. */
+export function keepPageForms(merged: any, cur: Site): void {
+  const was = new Map(cur.pages.map((p) => [p.id, p.form]));
+  if (Array.isArray(merged?.pages)) merged.pages = merged.pages.map((p: any) => ({ ...p, form: was.get(String(p?.id)) }));
+}
 
 async function stripeCustomerOf(env: Env, id: number): Promise<string | null> {
   const r = await env.DB.prepare("SELECT stripe_customer_id AS c FROM companies WHERE id = ?").bind(id).first<{ c: string | null }>();
@@ -86,6 +92,21 @@ export async function extraCitiesFor(env: Env, companyId: number, plan: string):
 
 export async function saveDoor(env: Env, companyId: number, rec: DoorRecord) {
   await setKv(env, doorKey(companyId), JSON.stringify(rec));
+}
+
+/**
+ * The estimate form's look for one service page (/q/<slug>?page=<id>): the live site first, else the draft
+ * (so a demo's private preview shows it too). Only ids from the stored site are used; nothing from the visitor reaches the page.
+ */
+export async function pageFormLook(env: Env, companyId: number, pageId: string): Promise<{ bg: string; yt: string; job: string; sample: boolean } | null> {
+  if (!/^[a-z0-9_-]{1,40}$/i.test(pageId)) return null;
+  const live = await loadLive(env, companyId).catch(() => null);
+  const site: Site | null = live?.site ?? parse(await getKv(env, draftKey(companyId)).catch(() => null));
+  const pg = site?.pages?.find((p) => p.id === pageId && p.kind === "service");
+  const f = pg?.form;
+  if (!site || !f) return null;
+  const photo = f.bg ? site.photos.find((p) => p.id === f.bg) : undefined;
+  return { bg: photo ? `/site-photo/${companyId}/${photo.id}` : "", yt: f.yt, job: f.job, sample: !!photo?.ai };
 }
 
 export async function loadLive(env: Env, companyId: number): Promise<{ site: Site; publishedAt: string } | null> {
@@ -260,6 +281,8 @@ export async function handleSiteApi(request: Request, env: Env, ctx?: ExecutionC
     const merged = { ...(b?.site ?? cur), photos: cur.photos.map((p) => ({ ...p, alt: alts.has(p.id) ? alts.get(p.id) : p.alt })) };
     // A template the painter may not choose (turned off, or a higher door) keeps the one they had.
     if (!mayChoose(reg, String(merged.template ?? ""), door, cur.template)) merged.template = cur.template;
+    // Service-page form backgrounds: paid plans set their own; on Free only Agent Flow staff set them (the demo look, Leo 12-13).
+    if (door === "free" && !a.viewAs) keepPageForms(merged, cur);
     const r = cleanSite(merged, limits, door);
     if (!r.ok) return json({ error: r.error, over: r.over, upgrade: doorInfo(door, rec).next }, 402);
     await setKv(env, draftKey(co.id), JSON.stringify(r.site));
@@ -523,9 +546,13 @@ export async function handleSitePhotoUpload(request: Request, env: Env): Promise
   if (!co) return json({ error: "Client not found." }, 404);
   const file = form.get("file");
   if (!(file instanceof File)) return json({ error: "Choose a photo." }, 400);
-  if (!PHOTO_TYPES.includes(file.type)) return json({ error: "Use a JPG, PNG or WebP photo." }, 400);
+  if (!PHOTO_TYPES.includes(file.type)) return json({ error: "Use a JPG, PNG, WebP or GIF picture." }, 400);
   if (file.size > MAX_PHOTO_BYTES) return json({ error: "That photo is too large. The page shrinks photos before upload; try again or use a smaller one." }, 400);
+  if (file.type === "image/gif" && (await file.slice(0, 4).text()) !== "GIF8") return json({ error: "That GIF could not be read. Try another file." }, 400);
   const { door, rec, limits } = await loadDoor(env, co.id, co.plan);
+  // A service page's form background (photo or GIF): paid plans, or Agent Flow staff setting up a demo.
+  const forForm = form.get("formBg") === "1";
+  if (forForm && door === "free" && !a.viewAs) return json({ error: "Your own form backgrounds come with Local Pro and up." }, 402);
   const lang = await langOf(env, a.user.companyId);
   const cur = (await loadDraft(env, co, lang)).site;
   if (cur.photos.length >= limits.photos) return json({ error: `Your ${DOOR_NAMES[door]} site can have ${limits.photos} photos.`, over: "photos", upgrade: doorInfo(door, rec).next }, 402);
@@ -538,9 +565,11 @@ export async function handleSitePhotoUpload(request: Request, env: Env): Promise
   const pageId = String(form.get("page") ?? "");
   const bl = cur.pages.find((p) => p.id === pageId)?.blocks.find((x) => x.id === blockId);
   if (bl?.type === "photos") bl.photos.push(id);
+  const sp = forForm ? cur.pages.find((p) => p.id === pageId && p.kind === "service") : undefined;
+  if (sp) sp.form = { bg: id, yt: sp.form?.yt ?? "", job: sp.form?.job ?? "" };
   await setKv(env, draftKey(co.id), JSON.stringify(cur));
   if (a.viewAs) await audit(env, co.id, a.viewAs ? `admin ${a.user.email}` : a.user.email, "add photo", id);
-  return json({ ok: true, photo: meta, usage: usageOf(cur) });
+  return json({ ok: true, photo: meta, usage: usageOf(cur), ...(sp ? { form: sp.form } : {}) });
 }
 
 /** GET /site-photo/<companyId>/<photoId>: a site photo, cached for a year. */

@@ -14,11 +14,24 @@ input,select,textarea{padding:8px;border:1px solid #cfd5dc;border-radius:8px;fon
 .pill{display:inline-block;font-size:12px;padding:1px 8px;border-radius:12px;background:#fde2e1;color:#b42318;margin:1px}.pill.ok{background:#d9f3e3;color:#0a7a3d}
 .tabs{display:flex;gap:6px;margin:0 0 12px}.tabs button{font:inherit;font-weight:600;padding:8px 14px;border-radius:20px;border:1px solid #cfd5dc;background:#fff;cursor:pointer}.tabs button[aria-selected=true]{background:#0F1B2D;color:#fff}
 #msg{min-height:18px;font-size:14px;margin:6px 0}.ok{color:#0a7a3d}.bad{color:#b42318}.muted{color:#4A5568}.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;align-items:end}.filters label{font-size:12px;font-weight:700;color:#4A5568;display:block;margin:0 0 3px}.filters input,.filters select{width:100%}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:0 0 14px}.stat{background:#fff;border:1px solid rgba(15,27,45,.1);border-radius:10px;padding:10px 12px}.stat b{display:block;font-size:24px;font-family:Newsreader,Georgia,serif;font-weight:500}.stat span{font-size:12px;color:#4A5568}
+button.link{background:none;border:0;padding:0;font:inherit;font-weight:700;color:#0F1B2D;text-decoration:underline;cursor:pointer;text-align:left}tr.sel td{background:#fffaf0}
+.bars{display:flex;align-items:flex-end;gap:2px;height:60px;margin-top:8px}.bars i{flex:1;background:#E8A33D;border-radius:2px 2px 0 0;min-height:1px}.bars i.z{background:#eceae4}
 </style></head><body>
 <header><div><b>PaintersMax</b> Estimate forms</div><div><a href="/sites-admin">Client websites</a><a href="/admin">Admin</a></div></header>
 <main>
 <p class="muted">What every painter's estimate form is doing, without customer names, emails or photos. Leads go only to the painter. Pause a company's form here if you see abuse.</p>
 <div id="msg" role="status"></div>
+<div class="card"><div class="filters">
+<div><label for="q">Company</label><input id="q" type="search" placeholder="Name or web address"></div>
+<div><label for="fr">Result</label><select id="fr"><option value="">All results</option><option value="sent">Sent</option><option value="blocked">Any block</option><option value="visitor">Visitor limit</option><option value="duplicate">Repeat (same email and job)</option><option value="company">Company cap</option><option value="paused">Form paused</option><option value="bot">Bot check failed</option></select></div>
+<div><label for="fj">Service</label><select id="fj"><option value="">All services</option><option value="interior">Inside</option><option value="exterior">Outside</option><option value="both">Inside and outside</option><option value="commercial">Business</option><option value="multifamily">Apartments</option></select></div>
+<div><label for="fd">When</label><select id="fd"><option value="1">Today</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option><option value="0">Everything kept</option></select></div>
+<div><label for="fp">Photos</label><select id="fp"><option value="">Any</option><option value="y">With photos</option><option value="n">No photos</option></select></div>
+<div class="row"><button class="btn sec" type="button" id="clear">Clear filters</button><button class="btn sec" type="button" id="refresh">Refresh</button><button class="btn sec" type="button" id="csv">Download CSV</button></div>
+</div></div>
+<div id="stats" class="stats"></div>
 <div id="body">Loading...</div>
 </main>
 <script>
@@ -27,19 +40,59 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const T=s=>(window.pmT?pmT(s):s);
 function msg(t,ok){$('msg').textContent=t?T(t):'';$('msg').className=ok?'ok':'bad';}
 async function api(path,body){const r=await fetch(path,body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:undefined);if(r.status===401){location.href='/login';throw 0;}const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Something went wrong.');return j;}
-const when=s=>{const d=new Date(s);return (window.pmDate?pmDate(s.slice(0,10)):s.slice(0,10))+' '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});};
+const day=s=>s.slice(0,10);
+const when=s=>{const d=new Date(s);return (window.pmDate?pmDate(day(s)):day(s))+' '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});};
 const RES={sent:'Sent',paused:'Form paused',visitor:'Visitor limit',duplicate:'Repeat (same email and job)',company:'Company cap',bot:'Bot check failed'};
-async function load(){
-  let d;try{d=await api('/api/admin/quote-forms');}catch(e){if(e)msg(e.message);return;}
-  const co=d.companies.map(c=>`<tr><td><b>${esc(c.name)}</b><br><small class="muted">${esc(c.slug)}</small></td><td>${c.counts.day} / ${c.form.caps.day}</td><td>${c.counts.week} / ${c.form.caps.week}</td><td>${c.counts.month} / ${c.form.caps.month}</td><td>${c.form.paused?'<span class="pill">'+T('Paused')+'</span>':'<span class="pill ok">'+T('On')+'</span>'}</td>
+const JOB={interior:'Inside',exterior:'Outside',both:'Inside and outside',commercial:'Business',multifamily:'Apartments'};
+const PLAN={free:'Free',launch:'Local Pro',grow:'Contractor',signature:'Commercial'};
+let D=null;
+// Filters live in the address, so a filtered view can be bookmarked or sent to a team member.
+const F=['q','fr','fj','fd','fp'];
+(function(){const u=new URLSearchParams(location.search);F.forEach(k=>{if(u.has(k))$(k).value=u.get(k);});})();
+function keep(){const u=new URLSearchParams();F.forEach(k=>{const v=$(k).value;if(v&&!(k==='fd'&&v==='7'))u.set(k,v);});history.replaceState(null,'',location.pathname+(u.toString()?'?'+u:''));}
+function names(){const m={};(D.all||[]).forEach(c=>m[c.slug]=c.name);D.companies.forEach(c=>m[c.slug]=c.name);return m;}
+function filtered(){
+  const q=$('q').value.trim().toLowerCase(),fr=$('fr').value,fj=$('fj').value,fd=+$('fd').value,fp=$('fp').value,nm=names();
+  const since=fd?Date.now()-fd*86400000:0, today=new Date().toISOString().slice(0,10);
+  return D.log.filter(a=>{
+    if(q&&!(a.company.toLowerCase().includes(q)||String(nm[a.company]||'').toLowerCase().includes(q)))return false;
+    if(fr==='blocked'?a.result==='sent':fr&&a.result!==fr)return false;
+    if(fj&&a.jobType!==fj)return false;
+    if(fd===1?day(a.at)!==today:fd&&Date.parse(a.at)<since)return false;
+    if(fp==='y'&&!a.photos)return false;if(fp==='n'&&a.photos)return false;
+    return true;});
+}
+function draw(){
+  keep();
+  const L=filtered(),nm=names(),q=$('q').value.trim().toLowerCase();
+  const sent=L.filter(a=>a.result==='sent').length,blk=L.length-sent,ph=L.filter(a=>a.photos).length,ai=L.filter(a=>a.ai).length,cos=new Set(L.map(a=>a.company)).size;
+  $('stats').innerHTML=[[L.length,'Estimates tried'],[sent,'Sent to painters'],[blk,'Blocked'],[ph,'With photos'],[ai,'AI photo checks'],[cos,'Companies']].map(([n,l])=>`<div class="stat"><b>${n}</b><span>${T(l)}</span></div>`).join('');
+  // Estimates sent per day for the chosen range (last 30 days when "everything" is picked).
+  const days=+$('fd').value||30,cnt={};L.forEach(a=>{if(a.result==='sent')cnt[day(a.at)]=(cnt[day(a.at)]||0)+1;});
+  const keys=[...Array(Math.max(1,days))].map((_,i)=>new Date(Date.now()-(days-1-i)*86400000).toISOString().slice(0,10)),mx=Math.max(1,...keys.map(k=>cnt[k]||0));
+  const chart=days>1?`<p class="muted" style="margin:10px 0 0;font-size:13px">${T('Estimates sent per day')} (${T('busiest day')}: ${mx>1||Object.keys(cnt).length?mx:0})</p><div class="bars" role="img" aria-label="${T('Estimates sent per day')}">${keys.map(k=>`<i class="${cnt[k]?'':'z'}" style="height:${Math.max(2,Math.round((cnt[k]||0)/mx*100))}%" title="${esc(k)}: ${cnt[k]||0}"></i>`).join('')}</div>`:'';
+  const cos2=D.companies.filter(c=>!q||c.name.toLowerCase().includes(q)||c.slug.includes(q));
+  const co=cos2.map(c=>`<tr class="${q&&c.slug===q?'sel':''}"><td><button class="link" type="button" data-co="${esc(c.slug)}">${esc(c.name)}</button><br><small class="muted">${esc(c.slug)} &middot; ${esc(T(PLAN[c.plan]||c.plan||''))}</small></td><td>${c.counts.day} / ${c.form.caps.day}</td><td>${c.counts.week} / ${c.form.caps.week}</td><td>${c.counts.month} / ${c.form.caps.month}</td><td>${c.form.paused?'<span class="pill">'+T('Paused')+'</span>':'<span class="pill ok">'+T('On')+'</span>'}</td>
 <td class="row"><input type="number" min="1" style="width:70px" value="${c.form.caps.day}" data-cap="day" data-id="${c.id}" aria-label="${T('Per day')}"><input type="number" min="1" style="width:70px" value="${c.form.caps.week}" data-cap="week" data-id="${c.id}" aria-label="${T('Per week')}"><input type="number" min="1" style="width:80px" value="${c.form.caps.month}" data-cap="month" data-id="${c.id}" aria-label="${T('Per month')}"><button class="btn sec" type="button" data-save="${c.id}">${T('Save caps')}</button><button class="btn${c.form.paused?'':' sec'}" type="button" data-pause="${c.id}" data-on="${c.form.paused?0:1}">${T(c.form.paused?'Turn form on':'Pause form')}</button></td></tr>`).join('');
-  const log=d.log.slice(0,200).map(a=>`<tr><td>${esc(when(a.at))}</td><td>${esc(a.company)}</td><td>${esc(a.jobType)}</td><td>${a.photos}</td><td>${a.ai?T('Yes'):T('No')}</td><td>${a.result==='sent'?'<span class="pill ok">'+T('Sent')+'</span>':'<span class="pill">'+esc(T(RES[a.result]||a.result))+'</span>'}</td></tr>`).join('');
-  $('body').innerHTML=`<div class="card"><h3>${T('Limits for every company')}</h3><p class="muted">${T('Per visitor per day')}: ${d.limits.visitorPerDay} &middot; ${T('Same email and job type')}: 1 ${T('per')} ${d.limits.emailJobHours} h &middot; ${T('Photos')}: ${d.limits.photos} &middot; ${T('Default company caps (day / week / month)')}: ${d.defaultCaps.day} / ${d.defaultCaps.week} / ${d.defaultCaps.month}</p></div>
-<div class="card"><h3>${T('Companies')}</h3>${co?`<table><tr><th>${T('Company')}</th><th>${T('Today')}</th><th>${T('7 days')}</th><th>${T('30 days')}</th><th>${T('Form')}</th><th>${T('Caps (day, week, month)')}</th></tr>${co}</table>`:`<p class="muted">${T('No estimate activity yet.')}</p>`}</div>
-<div class="card"><h3>${T('Activity (newest first)')}</h3>${log?`<table><tr><th>${T('When')}</th><th>${T('Company')}</th><th>${T('Job')}</th><th>${T('Photos')}</th><th>${T('AI photo check')}</th><th>${T('Result')}</th></tr>${log}</table>`:`<p class="muted">${T('No estimate activity yet.')}</p>`}</div>`;
+  const inTable=new Set(D.companies.map(c=>c.slug));
+  const others=q.length>=2?(D.all||[]).filter(c=>!inTable.has(c.slug)&&(c.name.toLowerCase().includes(q)||c.slug.includes(q))).slice(0,10):[];
+  const otherRows=others.map(c=>`<tr><td>${esc(c.name)}<br><small class="muted">${esc(c.slug)}</small></td><td colspan="4" class="muted">${T('No estimates yet')}</td><td><button class="btn sec" type="button" data-pause="${c.id}" data-on="1">${T('Pause form')}</button></td></tr>`).join('');
+  const log=L.slice(0,300).map(a=>`<tr><td>${esc(when(a.at))}</td><td><button class="link" type="button" data-co="${esc(a.company)}">${esc(nm[a.company]||a.company)}</button></td><td>${esc(T(JOB[a.jobType]||a.jobType))}</td><td>${a.photos}</td><td>${a.ai?T('Yes'):T('No')}</td><td>${a.result==='sent'?'<span class="pill ok">'+T('Sent')+'</span>':'<span class="pill">'+esc(T(RES[a.result]||a.result))+'</span>'}</td></tr>`).join('');
+  $('body').innerHTML=`<div class="card"><h3>${T('Limits for every company')}</h3><p class="muted">${T('Per visitor per day')}: ${D.limits.visitorPerDay} &middot; ${T('Same email and job type')}: 1 ${T('per')} ${D.limits.emailJobHours} h &middot; ${T('Photos')}: ${D.limits.photos} &middot; ${T('Default company caps (day / week / month)')}: ${D.defaultCaps.day} / ${D.defaultCaps.week} / ${D.defaultCaps.month}</p>${chart}</div>
+<div class="card"><h3>${T('Companies')}</h3>${co||otherRows?`<table><tr><th>${T('Company')}</th><th>${T('Today')}</th><th>${T('7 days')}</th><th>${T('30 days')}</th><th>${T('Form')}</th><th>${T('Caps (day, week, month)')}</th></tr>${co}${otherRows}</table>`:`<p class="muted">${T(q?'No company matches.':'No estimate activity yet.')}</p>`}</div>
+<div class="card"><h3>${T('Activity (newest first)')}</h3>${log?`<table><tr><th>${T('When')}</th><th>${T('Company')}</th><th>${T('Service')}</th><th>${T('Photos')}</th><th>${T('AI photo check')}</th><th>${T('Result')}</th></tr>${log}</table>${L.length>300?`<p class="muted">${T('Showing the newest 300. Download CSV for all of them.')}</p>`:''}`:`<p class="muted">${T(D.log.length?'Nothing matches these filters.':'No estimate activity yet.')}</p>`}</div>`;
+  document.querySelectorAll('[data-co]').forEach(b=>b.onclick=()=>{$('q').value=b.dataset.co;draw();window.scrollTo({top:0,behavior:'smooth'});});
   document.querySelectorAll('[data-pause]').forEach(b=>b.onclick=async()=>{try{await api('/api/admin/quote-forms',{companyId:+b.dataset.pause,paused:b.dataset.on==='1'});msg('Saved.',true);load();}catch(e){if(e)msg(e.message);}});
   document.querySelectorAll('[data-save]').forEach(b=>b.onclick=async()=>{const id=b.dataset.save,caps={};document.querySelectorAll('[data-id="'+id+'"]').forEach(i=>caps[i.dataset.cap]=+i.value);try{await api('/api/admin/quote-forms',{companyId:+id,caps});msg('Saved.',true);load();}catch(e){if(e)msg(e.message);}});
 }
+function csv(){const nm=names(),q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const rows=[['date','time','company','web address','service','photos','ai photo check','result'],...filtered().map(a=>[(window.pmDate?pmDate(day(a.at)):day(a.at)),new Date(a.at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}),nm[a.company]||a.company,a.company,JOB[a.jobType]||a.jobType,a.photos,a.ai?'yes':'no',RES[a.result]||a.result])];
+  const url=URL.createObjectURL(new Blob([rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'}));const l=document.createElement('a');l.href=url;l.download='estimate-forms-'+new Date().toISOString().slice(0,10)+'.csv';l.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+async function load(){try{D=await api('/api/admin/quote-forms');draw();}catch(e){if(e)msg(e.message);}}
+let tm;$('q').oninput=()=>{clearTimeout(tm);tm=setTimeout(()=>D&&draw(),200);};
+['fr','fj','fd','fp'].forEach(k=>$(k).onchange=()=>D&&draw());
+$('clear').onclick=()=>{$('q').value='';$('fr').value='';$('fj').value='';$('fd').value='7';$('fp').value='';D&&draw();};
+$('refresh').onclick=()=>{msg('');load();};$('csv').onclick=()=>D&&csv();
 load();
 </script>
 </body></html>
