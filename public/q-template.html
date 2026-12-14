@@ -247,6 +247,8 @@ let shown=false;
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Date.now()-s.at<86400000&&s.j){show(s,false);shown=true;}}catch{}
 // A service page opens its form with that service already picked (the visitor can go back and change it).
 if(!shown&&START){const b=document.querySelector('[data-s="'+START+'"]');if(b)b.click();}
+// Colors picked in the Color Studio arrive as ?colors=... and wait in the notes box for the painter.
+try{const cs=new URLSearchParams(location.search).get('colors');if(cs&&!$('details').value)$('details').value=('Colors I like: '+cs).slice(0,600);}catch{}
 </script>
 </body>
 </html>

@@ -85,6 +85,7 @@ import { handleCredits } from "./creditsapi.ts";
 import { handleFeedback } from "./feedback.ts";
 import { handleNotices, sendOwnerDigests } from "./notices.ts";
 import { handleColors } from "./colors.ts";
+import { handleStudioHd } from "./colorstudio.ts";
 import { handleVehicles } from "./vehicles.ts";
 import { handleSignoff } from "./signoff.ts";
 import { rateAiAnswer } from "./ailog.ts";
@@ -860,6 +861,14 @@ async function mainAnswer(request: Request, env: Env, ctx: ExecutionContext, pat
         return await siteRoutes[pathname](request, env, ctx);
       } catch (err) {
         console.error(`${pathname} failed`, String(err));
+        return json({ error: "Something went wrong." }, 500);
+      }
+    }
+    if (pathname === "/api/studio/hd") {
+      try {
+        return await handleStudioHd(request, env);
+      } catch (err) {
+        console.error("studio hd failed", String(err));
         return json({ error: "Something went wrong." }, 500);
       }
     }

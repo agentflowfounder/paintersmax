@@ -42,6 +42,8 @@ export interface ColorIn {
   surface: Surface;
   mime: "image/jpeg" | "image/png" | "image/webp";
   data: string; // base64, no data: prefix
+  /** Up to 2 more parts in their own colors, painted in the same picture (a ready-made color set). */
+  extra?: { hex: string; surface: Surface }[];
 }
 export const MAX_IMAGE_BASE64 = 4_000_000; // about 3 MB of photo
 
@@ -52,17 +54,35 @@ export function cleanColorRequest(i: any): ColorIn | { error: string } {
   const m = typeof i?.image === "string" ? /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(i.image) : null;
   if (!m) return { error: "Choose a photo first." };
   if (m[2].length > MAX_IMAGE_BASE64) return { error: "That photo is too large. Try a smaller one." };
-  return { hex, surface: i.surface as Surface, mime: m[1] as ColorIn["mime"], data: m[2] };
+  const out: ColorIn = { hex, surface: i.surface as Surface, mime: m[1] as ColorIn["mime"], data: m[2] };
+  if (Array.isArray(i?.extra)) {
+    const seen = new Set<string>([out.surface]);
+    const extra: { hex: string; surface: Surface }[] = [];
+    for (const x of i.extra.slice(0, 2)) {
+      const h = typeof x?.hex === "string" && /^#[0-9a-fA-F]{6}$/.test(x.hex.trim()) ? x.hex.trim().toUpperCase() : "";
+      const sf = String(x?.surface);
+      if (!h || !Object.hasOwn(SURFACES, sf) || seen.has(sf)) continue;
+      seen.add(sf);
+      extra.push({ hex: h, surface: sf as Surface });
+    }
+    if (extra.length) out.extra = extra;
+  }
+  return out;
 }
 
 const rgb = (hex: string) => [1, 3, 5].map((n) => parseInt(hex.slice(n, n + 2), 16));
 
 /** The instruction for the image model. Only the chosen surface changes; everything else must stay as it is. */
-export function repaintPrompt(hex: string, surface: Surface): string {
-  const [r, g, b] = rgb(hex);
+export function repaintPrompt(hex: string, surface: Surface, extra: { hex: string; surface: Surface }[] = []): string {
+  const paint = (h: string) => {
+    const [r, g, b] = rgb(h);
+    return `the paint color ${h} (red ${r}, green ${g}, blue ${b})`;
+  };
   return [
-    `Repaint ${SURFACES[surface]} in this photo with the paint color ${hex} (red ${r}, green ${g}, blue ${b}).`,
-    "Change only that surface. Keep everything else exactly as it is: the room or house, furniture, floors, windows, plants, people, the camera angle and the framing.",
+    `Repaint ${SURFACES[surface]} in this photo with ${paint(hex)}.`,
+    ...extra.map((x) => `Also repaint ${SURFACES[x.surface]} with ${paint(x.hex)}. If the photo does not show ${SURFACES[x.surface]}, leave that part out.`),
+    extra.length ? "Change only those surfaces." : "Change only that surface.",
+    "Keep everything else exactly as it is: the room or house, furniture, floors, windows, plants, people, the camera angle and the framing.",
     "Keep the real lighting, shadows and texture so it looks like a true photo of the same place after painting, with an even, finished coat.",
     "Do not add or remove objects. Do not add text, labels, logos or borders. Return only the edited photo.",
   ].join(" ");
@@ -84,7 +104,7 @@ export async function repaint(env: Env, i: ColorIn): Promise<Repaint> {
         method: "POST",
         headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
         body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ inline_data: { mime_type: i.mime, data: i.data } }, { text: repaintPrompt(i.hex, i.surface) }] }],
+          contents: [{ role: "user", parts: [{ inline_data: { mime_type: i.mime, data: i.data } }, { text: repaintPrompt(i.hex, i.surface, i.extra) }] }],
           generationConfig: { responseModalities: ["TEXT", "IMAGE"] },
         }),
       });
