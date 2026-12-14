@@ -302,6 +302,18 @@ export async function loadUnanswered(env: Env): Promise<Unanswered[]> {
 // ---- the chat --------------------------------------------------------------------------------------------
 
 const NOT_IN_GUIDE = "[[NOT_IN_GUIDE]]";
+
+/**
+ * Life help (Call us plan 12/14/2026): a help question about suicide, self-harm, drinking, drugs, a crisis or family trouble
+ * gets a fixed answer with the free lines, right away. No AI call, nothing used from the allowance, and the question is NOT
+ * saved to the unanswered list. We point to help; we never counsel.
+ */
+const LIFE_WORDS = /\b(suicid\w*|kill (my ?self|me)|end it all|want to die|self[- ]?harm|hurt(ing)? my ?self|overdos\w*|addict\w*|rehab|relapse|sober|sobriety|drunk|alcohol\w*|drinking( problem| too much| again)?|drugs?|meth|opioids?|fentanyl|heroin|cocaine|pills|depress\w*|hopeless|crisis|domestic|abus\w*|divorce|matarme|quitarme la vida|suicidio|morir|adicci[oó]n|adicto|drogas?|alcohol|borracho|deprimid\w*|desesperad\w*|crisis|violencia)\b/i;
+export const isLifeHelp = (q: string) => LIFE_WORDS.test(q);
+export const LIFE_ANSWER = {
+  en: "You don't have to carry this alone. These free lines answer day and night, and nobody needs to know you called.\n1. Call or text 988 (Suicide & Crisis Lifeline) for a crisis or dark thoughts, for you or someone you're worried about.\n2. Call 1-800-662-4357 (SAMHSA National Helpline) for drinking, drugs or mental health, and to find help near you.\n3. Call 911 if someone is in danger right now.\nYou can find these any time on the Call us page.",
+  es: "No tiene que cargar con esto solo. Estas líneas gratuitas contestan de día y de noche, y nadie tiene que saber que usted llamó.\n1. Llame o envíe un texto al 988 (Línea de Prevención del Suicidio y Crisis) si está en crisis o tiene pensamientos oscuros, o si le preocupa otra persona.\n2. Llame al 1-800-662-4357 (Línea Nacional de Ayuda de SAMHSA) por alcohol, drogas o salud mental, y para encontrar ayuda cerca.\n3. Llame al 911 si alguien está en peligro ahora mismo.\nEstas líneas siempre están en la página Llámenos.",
+};
 export const HELP_PROMPT = [
   "You are the PaintersMax help assistant for painting and remodeling contractors who use the PaintersMax app.",
   "Rules:",
@@ -379,6 +391,7 @@ export async function handleHelp(request: Request, env: Env): Promise<Response> 
   const question = str(b?.question, 600);
   if (question.length < 3) return json({ error: "Type your question first." }, 400);
 
+  if (isLifeHelp(question)) return json({ ok: true, answer: LIFE_ANSWER[b?.language === "es" ? "es" : "en"], covered: true, lifeHelp: true, sources: [], allowance: await left() });
   const lib = await loadLibrary(env);
   const good = searchArticles(lib, question, 4).filter(isCovered);
   const covered = good.length > 0;

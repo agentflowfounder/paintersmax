@@ -19,7 +19,7 @@
     { name: 'Studio', hint: 'AI tools for colors, logos and pictures', links: [['/ai-studio', 'AI Studio'], ['/colors', 'Color preview'], ['/logo-studio', 'Logo studio']] },
     { name: 'My business', hint: 'Your profile, insurance and plan', links: [['/profile', 'My profile'], ['/dashboard#settings', 'Business details'], ['/insurance', 'Insurance', ['/insurance-guide']], ['/grow', 'Grow your business'], ['/credits', 'Plan and AI credits']] },
   ];
-  var HELP = [['/help', 'Help'], ['/lessons', 'Lessons'], ['/feedback', 'Feedback']];
+  var HELP = [['/help', 'Help'], ['/callus', 'Call us'], ['/lessons', 'Lessons'], ['/feedback', 'Feedback']];
   var ICON = {
     home: '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/>',
     jobs: '<rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V5h6v2"/>',

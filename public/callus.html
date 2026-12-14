@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en"><head><link rel="icon" type="image/svg+xml" href="/favicon.svg"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Call us - PaintersMax</title><script src="/i18n.js" data-app></script>
+<link rel="stylesheet" href="/colorcode.css"><style>
+*{box-sizing:border-box}
+body{font-family:Inter,system-ui,sans-serif;background:#F7F5F1;color:#0F1B2D;margin:0}
+header{background:#0F1B2D;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+header b{font-family:Newsreader,Georgia,serif;font-size:19px;font-weight:500}
+main{max-width:760px;margin:0 auto;padding:16px 16px 60px}
+h1{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:28px;margin:8px 0}
+h2{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:21px;margin:22px 0 8px}
+.card{background:#fff;border:1px solid rgba(15,27,45,.1);border-radius:10px;padding:14px;margin:0 0 14px}
+.muted{color:#4A5568;font-size:14px}.ok{color:#0a7a3d;font-weight:600}.bad{color:#b42318;font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.tile{all:unset;box-sizing:border-box;cursor:pointer;background:#fff;border:2px solid rgba(15,27,45,.12);border-radius:12px;padding:14px;display:block}
+.tile b{display:block;font-size:16px}.tile small{color:#4A5568;font-size:13px}
+.tile.on{border-color:#E8A33D;box-shadow:0 0 0 2px rgba(232,163,61,.35)}
+.tile:focus-visible{outline:2px solid #E8A33D;outline-offset:2px}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
+input,select,textarea{width:100%;padding:11px;border:1px solid #cfd5dc;border-radius:8px;font:inherit;background:#fff}
+.btn{font:inherit;font-weight:700;border:0;border-radius:8px;padding:11px 16px;background:#E8A33D;color:#0F1B2D;cursor:pointer;margin-top:10px}
+.btn.quiet{background:#eee9de}
+.answer{white-space:pre-wrap;border-left:3px solid #E8A33D;background:#fff8e6;padding:10px 12px;border-radius:6px;margin-top:10px;font-size:15px}
+.pill{display:inline-block;font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px;margin-right:4px;background:#eceae4}.pill.gold{background:#fff3d6;color:#8a5a00}.pill.green{background:#e3f4e8;color:#0a7a3d}
+.lock{border:1px dashed #cfd5dc;background:#fbfaf7}
+.life{background:#f2f6f4;border-color:#cfe0d6}
+.life h2{margin-top:0}
+.line{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid #dbe7df}
+.line:first-of-type{border-top:0}
+.line b{display:block}.line small{color:#4A5568}
+.line a{font-weight:700;color:#0F1B2D;background:#fff;border:1px solid #cfe0d6;border-radius:8px;padding:9px 12px;text-decoration:none;white-space:nowrap;margin-left:4px}
+</style></head><body>
+<header><div><b>PaintersMax</b> Call us</div><div></div></header>
+<main>
+<h1>Call us</h1>
+<p class="muted" style="margin-top:0">Stuck on a job, an estimate or the app? Ask the AI helper first. If you still need a person, ask for a call and Rogelio, a 20-year painter, will call you back.</p>
+
+<div id="box"><p class="muted">Loading...</p></div>
+
+<h2 id="mine_h" hidden>Your call requests</h2>
+<div id="mine"></div>
+
+<div class="card life" id="life">
+  <h2>Life help</h2>
+  <p class="muted" style="margin-top:0">Life gets heavy. These free lines answer day and night, and nobody needs to know you called. They are for you, your crew and your family.</p>
+  <div id="lines"></div>
+  <p class="muted" style="font-size:12.5px;margin-bottom:0">PaintersMax does not give counseling. We only point to trusted free help. When you tap a line, we count the tap, never who tapped it.</p>
+</div>
+</main>
+<script>
+const T=window.pmT||(s=>s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const ES=()=>window.PM_LANG==='es';
+const HINT={painting:'Prep, products, problem walls, job questions',estimates:'Rate cards, a stuck estimate, how to price a job',app:'Sign-in, your site, forms, photos, billing'};
+const STATUS={open:'Waiting for a call',done:'Called',cancelled:'Cancelled'};
+const when=s=>window.pmDate?pmDate(String(s).slice(0,10)):String(s).slice(0,10);
+let S=null,topic='';
+async function api(url,b){const r=await fetch(url,b?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)}:{credentials:'same-origin'});if(r.status===401){location.href='/login';throw 0;}const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error||'Something went wrong.');e.data=j;throw e;}return j;}
+
+function lines(){
+  $('lines').innerHTML=S.lifeLines.map(l=>`<div class="line"><div><b>${esc(T(l.name))}</b><small>${esc(T(l.how))}</small></div><div>`+
+    `<a href="tel:${esc(l.tel)}" data-life="${esc(l.id)}">${esc(T('Call'))}</a>`+(l.sms?`<a href="sms:${esc(l.sms)}" data-life="${esc(l.id)}">${esc(T('Text'))}</a>`:'')+
+    `</div></div>`).join('');
+}
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-life]');if(!a)return;
+  try{fetch('/api/callus',{method:'POST',keepalive:true,headers:{'content-type':'application/json'},body:JSON.stringify({action:'lifehelp',line:a.dataset.life})});}catch(x){}});
+
+function when2(){return T('Rogelio calls back')+' '+T(S.days)+', '+T(S.hours)+', '+T(S.promise)+'.';}
+
+function render(){
+  if(!S.paid){
+    $('box').innerHTML=`<div class="card lock"><b>${esc(T('Calls with Rogelio come with paid plans'))}</b>
+      <p class="muted">${esc(T('Local Pro, Contractor and Commercial can ask for a call about painting, estimates or the app. You can still use the Help guide and its AI helper.'))}</p>
+      <a class="btn" style="display:inline-block;text-decoration:none" href="/credits">${esc(T('See plans'))}</a> <a class="btn quiet" style="display:inline-block;text-decoration:none" href="/help">${esc(T('Open Help'))}</a></div>`;
+    return;
+  }
+  if(!S.on){$('box').innerHTML=`<div class="card"><b>${esc(T('Call requests are paused right now.'))}</b><p class="muted">${esc(T('Please use Feedback, and we will write back.'))} <a href="/feedback">${esc(T('Open Feedback'))}</a></p></div>`;return;}
+  $('box').innerHTML=`<p class="muted"><b>${esc(T('What do you need help with?'))}</b></p>
+  <div class="tiles">${S.topics.map(t=>`<button type="button" class="tile${t.id===topic?' on':''}" data-t="${esc(t.id)}" aria-pressed="${t.id===topic}"><b>${esc(T(t.label))}</b><small>${esc(T(HINT[t.id]||''))}</small></button>`).join('')}</div>
+  <div id="flow"></div>`;
+  if(topic)flow();
+}
+
+function flow(){
+  $('flow').innerHTML=`<div class="card" style="margin-top:12px">
+    <label for="q">${esc(T('Your question'))}</label>
+    <textarea id="q" rows="3" maxlength="1000" placeholder="${esc(T('Example: The paint is peeling on a bathroom ceiling. What primer should I use?'))}"></textarea>
+    <button class="btn" id="ask">${esc(T('Ask the AI helper first'))}</button>
+    <div id="ans"></div>
+    <div id="callme" hidden>
+      <h2 style="margin-top:16px">${esc(T('Still need a person?'))}</h2>
+      <p class="muted" style="margin-top:0">${esc(when2())}</p>
+      <label for="ph">${esc(T('Phone number to call'))}</label>
+      <input id="ph" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" value="${esc(S.phone)}" placeholder="(903) 555-0123">
+      <label for="bt">${esc(T('Best time to call'))}</label>
+      <select id="bt">${S.bestTimes.map(b=>`<option value="${esc(b.id)}">${esc(T(b.label))}</option>`).join('')}</select>
+      <button class="btn" id="call">${esc(T('Call me'))}</button>
+      <div id="cmsg" class="muted"></div>
+    </div>
+    <p class="muted" style="font-size:13px;margin-bottom:0"><a href="#" id="skip">${esc(T('Skip the AI and ask for a call'))}</a></p>
+  </div>`;
+  $('ask').onclick=ask;$('skip').onclick=e=>{e.preventDefault();showCall();};
+}
+function showCall(){$('callme').hidden=false;$('call').onclick=callMe;$('skip').parentNode.hidden=true;$('ph').focus();}
+
+async function ask(){const q=$('q').value.trim();if(q.length<5){$('ans').innerHTML='<p class="bad">'+esc(T('Write a few words about what you need.'))+'</p>';return;}
+  $('ask').disabled=true;$('ans').innerHTML='<p class="muted">'+esc(T('Looking through the guide...'))+'</p>';
+  try{const r=await api('/api/help',{action:'ask',question:q,language:ES()?'es':'en'});
+    $('ans').innerHTML='<div class="answer"></div>'+(r.lifeHelp?'<p><a href="#life">'+esc(T('Open Life help'))+'</a></p>':'');$('ans').firstChild.textContent=r.answer;
+  }catch(x){if(!x)return;$('ans').innerHTML='<p class="muted">'+esc(x.message)+'</p>';}
+  $('ask').disabled=false;showCall();}
+
+async function callMe(){const m=$('cmsg');m.textContent='';m.className='muted';$('call').disabled=true;
+  try{await api('/api/callus',{action:'request',topic,question:$('q').value,phone:$('ph').value,bestTime:$('bt').value,lang:ES()?'es':'en'});
+    topic='';await load();$('box').insertAdjacentHTML('afterbegin','<div class="card"><p class="ok" style="margin:0">'+esc(T('Got it. Rogelio will call you.'))+' '+esc(T(S.promise))+'.</p></div>');window.scrollTo({top:0,behavior:'smooth'});
+  }catch(x){if(!x)return;m.textContent=x.message;m.className='bad';$('call').disabled=false;}}
+
+function mine(){const list=S.requests||[];$('mine_h').hidden=!list.length;
+  $('mine').innerHTML=list.map(r=>`<div class="card"><div><span class="pill">${esc(T((S.topics.find(t=>t.id===r.topic)||{}).label||''))}</span><span class="pill ${r.status==='open'?'gold':r.status==='done'?'green':''}">${esc(T(STATUS[r.status]))}</span><small class="muted">${esc(when(r.createdAt))} &middot; ${esc(r.phone)}</small></div>
+    <p style="white-space:pre-wrap;margin:8px 0">${esc(r.question)}</p>${r.status==='open'?`<button class="btn quiet" data-cancel="${esc(r.id)}">${esc(T('Cancel this request'))}</button>`:''}</div>`).join('');}
+document.addEventListener('click',async e=>{
+  const t=e.target.closest&&e.target.closest('[data-t]');if(t){topic=t.dataset.t;render();const q=$('q');if(q)q.focus();return;}
+  const c=e.target.closest&&e.target.closest('[data-cancel]');if(c){try{await api('/api/callus',{action:'cancel',id:c.dataset.cancel});await load();}catch(x){if(x)alert(x.message);}}
+});
+
+async function load(){try{S=await api('/api/callus');lines();render();mine();if(location.hash==='#life')$('life').scrollIntoView();}catch(x){if(x)$('box').innerHTML='<p class="bad">'+esc(x.message)+'</p>';}}
+load();
+</script>
+<script src="/nav.js"></script>
+<script src="/logo-apply.js"></script></body></html>
