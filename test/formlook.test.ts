@@ -53,3 +53,13 @@ test("a themed service page asks the form for its own look", () => {
   assert.equal(quoteFor({ ...x, quoteHref: "/q/rivera?lang=es" }), "/q/rivera?lang=es&page=s1");
   assert.equal(quoteFor({ ...x, page: { kind: "home", id: "h" } }), "/quote");
 });
+
+test("blocked estimates show a clear screen with the painter's phone and email", () => {
+  const tpl = readFileSync(new URL("../public/q-template.html", import.meta.url), "utf8");
+  const html = renderQuotePage(tpl, { slug: "rivera", name: "Rivera" }, {}, null, "", { phone: "(903) 555-0100", email: "hi@rivera.com" });
+  assert.match(html, /href="tel:9035550100">Call \(903\) 555-0100</);
+  assert.match(html, /href="mailto:hi@rivera.com"/);
+  for (const code of ["duplicate", "visitor", "company", "paused"]) assert.match(tpl, new RegExp(`\\n\\s*${code}:\\[`));
+  const bad = renderQuotePage(tpl, { slug: "rivera", name: "Rivera" }, {}, null, "", { phone: "12", email: "x\"@y" });
+  assert.doesNotMatch(bad, /tel:|mailto:x/);
+});

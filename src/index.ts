@@ -469,6 +469,15 @@ function visitorOrigin(request: Request): string {
   return new URL(request.url).origin;
 }
 
+/** The business phone and email the painter put in their profile (shown to customers who hit a limit). */
+async function publicContact(env: Env, companyId: number): Promise<{ phone?: string; email?: string }> {
+  const row = await env.DB.prepare("SELECT json_extract(data, '$.company.phone') AS phone, json_extract(data, '$.company.email') AS email FROM company_profiles WHERE company_id = ?")
+    .bind(companyId)
+    .first<{ phone: string | null; email: string | null }>()
+    .catch(() => null);
+  return { ...(row?.phone ? { phone: String(row.phone) } : {}), ...(row?.email ? { email: String(row.email) } : {}) };
+}
+
 async function handleQuotePage(request: Request, env: Env, slug: string): Promise<Response> {
   const c = await env.DB.prepare("SELECT id, slug, name, settings FROM companies WHERE slug = ?")
     .bind(slug)
@@ -481,7 +490,8 @@ async function handleQuotePage(request: Request, env: Env, slug: string): Promis
   const settings = readSettings(c.settings);
   const look = await pageFormLook(env, c.id, new URL(request.url).searchParams.get("page") ?? "").catch(() => null);
   if (look?.bg) settings.formBg = look.bg;
-  const html = renderQuotePage(await tpl.text(), c, settings, proof, env.TURNSTILE_SITE_KEY ?? "", look ? { bgVideo: look.yt, job: look.job, sample: !!look.bg && look.sample } : {});
+  const contact = await publicContact(env, c.id);
+  const html = renderQuotePage(await tpl.text(), c, settings, proof, env.TURNSTILE_SITE_KEY ?? "", { ...(look ? { bgVideo: look.yt, job: look.job, sample: !!look.bg && look.sample } : {}), ...contact });
   // The quote page is a private link a painter texts to customers (D33), never a search result (D36).
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60", "x-robots-tag": NOINDEX } });
 }
@@ -618,7 +628,8 @@ async function tenantAnswer(request: Request, env: Env, ctx: ExecutionContext, t
       }
       if (pathname === "/api/portal/lookup") return handleProjectLookup(request, env, tenant);
       if (pathname === "/sitemap.xml" || pathname === "/sitemap-areas.xml") return citySitemap(env, tenant, visitorOrigin(request));
-      if (pathname === "/" || pathname === "/quote") return handleQuotePage(request, env, tenant);
+      // /q and /estimate are the short links painters text to customers (Leo opened /q and got a 404, 12-13).
+      if (["/", "/quote", "/q", "/q/", "/estimate"].includes(pathname)) return handleQuotePage(request, env, tenant);
       if (["/login", "/dashboard", "/app", "/jobs", "/insurance", "/materials", "/admin", "/start"].includes(pathname)) {
         return Response.redirect(`https://paintersmax.app${pathname}`, 302);
       }

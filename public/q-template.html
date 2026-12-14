@@ -54,6 +54,7 @@
   #err{color:#b42318;margin-top:12px;display:none}
   /* result */
   #result{display:none}
+  .contact{flex-wrap:wrap}.contact .btn{text-align:center;text-decoration:none;flex:1 1 220px}
   .price{padding:18px;border-radius:12px;background:#0F1B2D;color:#fff;margin:0 0 12px}
   .price .range{font-size:32px;font-family:Newsreader,Georgia,serif;color:{{COLOR}}}
   .panel{border:1px solid #e3e6ea;border-radius:12px;padding:14px;margin:0 0 12px}
@@ -127,6 +128,11 @@
     <div id="err" role="alert"></div>
   </form>
 
+  <div id="stop" aria-live="polite" hidden>
+    <div class="price"><h2 id="stopT" style="color:#fff;margin:0 0 6px"></h2><p id="stopM" style="margin:0"></p></div>
+    <div class="row contact" id="stopC">{{CONTACT}}</div>
+    <button type="button" class="btn sec" id="stopAgain">Ask about a different project</button>
+  </div>
   <div id="result" aria-live="polite">
     <div class="price"><div class="range" id="range"></div><p id="summary" style="margin:8px 0 0"></p></div>
     <div class="panel" id="notesP" hidden><h3>What our AI noticed in your photos</h3><p id="notes" style="margin:0"></p></div>
@@ -206,13 +212,23 @@ $('f').addEventListener('submit',async e=>{
   try{
     const r=await fetch('/api/quote',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
     const j=await r.json().catch(()=>({}));
-    if(!r.ok||!j.ok){const m=j.error||'Something went wrong. Please try again.';say(m);throw new Error(m);}
+    if(!r.ok||!j.ok){if(STOP[j.code]){stop(j.code);$('go').disabled=false;$('go').textContent='See my estimate';return;}const m=j.error||'Something went wrong. Please try again.';say(m);throw new Error(m);}
     const saved={at:Date.now(),svc:svc.name,j,thumbs:photos.slice(0,6)};
     try{localStorage.setItem(KEY,JSON.stringify(saved));}catch{try{localStorage.setItem(KEY,JSON.stringify({...saved,thumbs:[]}));}catch{}}
     show(saved,true);
   }catch(x){fail(x.message);if(window.turnstile)try{turnstile.reset();tsToken='';}catch{}}
   $('go').disabled=false;$('go').textContent='See my estimate';
 });
+// A safeguard said no (src/quoteguard.ts): a clear screen in place of the form, so nobody presses Send over and over.
+const STOP={
+  duplicate:['Thank you, we already have your request',()=>NAME+' received your '+(svc?svc.name.toLowerCase():'project')+' request in the last 24 hours. They will contact you soon. To add details or photos, reply to your confirmation email.',true],
+  visitor:['You have reached today\'s limit',()=>'You can send 2 online estimates a day. '+NAME+' is happy to help you directly.',false],
+  company:['We are very busy right now',()=>NAME+' is getting a lot of requests today. Please call or email and they will help you directly.',false],
+  paused:['Online estimates are paused',()=>'Please call or email '+NAME+' directly.',false],
+};
+function stop(code){const s=STOP[code];$('f').style.display='none';$('stop').hidden=false;$('stopT').textContent=s[0];$('stopM').textContent=s[1]();$('stopAgain').hidden=!s[2];
+  if(!$('stopC').children.length)$('stopC').hidden=true;say(s[0]+'. '+s[1]());window.scrollTo({top:0,behavior:'smooth'});}
+$('stopAgain').onclick=()=>{$('stop').hidden=true;$('f').style.display='';svc=null;answers={};document.querySelectorAll('[data-s]').forEach(x=>x.setAttribute('aria-pressed','false'));if(window.turnstile)try{turnstile.reset();tsToken='';}catch{}go(1);};
 function show(s,fresh){
   const j=s.j;$('f').style.display='none';$('result').style.display='block';
   $('range').textContent=fmt(j.lowCents)+' - '+fmt(j.highCents);$('summary').textContent=j.summary||'';
