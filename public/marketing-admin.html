@@ -110,7 +110,8 @@ ${p.media?`<label>AI ${p.mediaType} from the sandbox</label><div class="row"><co
 
 /* ---------------- AI sandbox ---------------- */
 const KN={image:'Image',video:'Video',i2v:'Image to video',audio:'Music or voice'};
-let SB={kind:'image',model:'',info:null,quoteKey:'',filter:'all',prefill:null,polling:{}};
+let SB={kind:'image',model:'',info:null,quoteKey:'',filter:'all',prefill:null,polling:{},folder:'',folderF:''};
+const folderOpts=(sel,none)=>`<option value="">${none}</option>`+(SB.st&&SB.st.folders||[]).map(f=>`<option value="${esc(f.id)}"${sel===f.id?' selected':''}>${esc(f.label)}</option>`).join('');
 const money=n=>'$'+(Number(n)||0).toFixed(n<1?3:2);
 async function sandboxTab(){
   const j=await api('/api/admin/sandbox');SB.st=j;
@@ -123,12 +124,20 @@ ${j.isOwner?`<details style="margin-top:10px"${s.enabled?'':' open'}><summary><b
 <label>Starter prompts</label><div class="row" id="sbTpl">${j.templates.filter(t=>t.kind===SB.kind||(SB.kind==='i2v'&&t.kind==='video')).map(t=>`<button class="btn sec" data-t="${t.id}">${esc(t.title)}</button>`).join('')||'<span class="muted">None for this kind.</span>'}</div>
 <div class="cols"><div><label>Model</label><div class="row"><input id="sbQ" placeholder="search fal models (kling, veo, flux...)" maxlength="60" style="flex:1"><button class="btn sec" id="sbFind">Search</button></div><select id="sbModel" style="width:100%;margin-top:6px"><option value="">Loading models...</option></select><label>Or type an exact model id</label><div class="row"><input id="sbId" placeholder="fal-ai/flux/schnell" style="flex:1"><button class="btn sec" id="sbUse">Use</button></div><div id="sbInfo" class="muted" style="margin-top:6px"></div><div id="sbFields"></div></div>
 <div><label>Prompt</label><textarea id="sbPrompt" maxlength="2000" style="min-height:140px" placeholder="Describe the picture or clip. Keep real people's faces and other brands out."></textarea><label><input type="checkbox" id="sbHelp" checked> Add "${esc(j.safetyTail)}"</label>
+<label for="sbFolder">Save into folder (demo media library)</label><select id="sbFolder" style="width:100%">${folderOpts(SB.folder,'No folder (kept '+s.keepDays+' days)')}</select>
 <div class="row" style="margin-top:10px"><button class="btn sec" id="sbQuote">Check price</button><button class="btn" id="sbGo" disabled>Run</button></div><div id="sbPrice" style="margin-top:8px"></div></div></div></div>
 <div class="card"><h3>Running</h3><div id="sbJobs" class="muted">Nothing running.</div></div>
-<div class="card"><h3>Library</h3><div class="tabs" id="sbFil">${[['all','All'],['image','Images'],['video','Videos'],['audio','Sound'],['fav','Favorites'],['public','Public']].map(([k,v])=>`<button data-f="${k}" aria-selected="${SB.filter===k}">${v}</button>`).join('')}</div><div id="sbLib" class="lib"></div></div>`;
+<div class="card"><h3>Library</h3><p class="muted">The demo media library is filed by Business in a Box step. Filed items are kept for good. Every AI picture and video is a <b>Sample photo</b> until it is swapped for the client's real photos.</p>
+<div class="row"><label for="sbFolderF">Folder</label><select id="sbFolderF">${folderOpts(SB.folderF,'All folders')}<option value="none"${SB.folderF==='none'?' selected':''}>Not sorted yet</option></select><a class="btn sec" id="sbCsv" href="/api/admin/sandbox/catalog">Download the list (CSV)</a></div>
+${j.isOwner?`<details style="margin-top:8px"><summary><b>Import from fal</b> (owner only)</summary><p class="muted">Copy media you already made in fal (for example the free Seedance videos) into this library. Pick the import list file Claude made, or paste it. Each line: folder, file name, fal.media link. Nothing is charged.</p><input type="file" id="sbImpFile" accept=".json,.csv,.txt"><textarea id="sbImpText" style="width:100%;min-height:90px;margin-top:6px" placeholder='[{"folder":"1-get-found/website-hero","name":"hero-front-door","url":"https://v3b.fal.media/files/..."}]'></textarea><div class="row" style="margin-top:6px"><button class="btn" id="sbImpGo">Import</button><span id="sbImpMsg" class="muted"></span></div></details>`:''}
+<div class="tabs" id="sbFil">${[['all','All'],['image','Images'],['video','Videos'],['audio','Sound'],['fav','Favorites'],['public','Public']].map(([k,v])=>`<button data-f="${k}" aria-selected="${SB.filter===k}">${v}</button>`).join('')}</div><div id="sbLib" class="lib"></div></div>`;
   if($('sbSave'))$('sbSave').onclick=async()=>{try{await api('/api/admin/sandbox',{settings:{enabled:$('sbOn').checked,perRunUsd:+$('sbRun').value,dailyUsd:+$('sbDay').value,monthlyUsd:+$('sbMon').value,keepDays:+$('sbKeep').value}});msg('Limits saved.',true);sandboxTab();}catch(e){msg(e.message);}};
   pane.querySelectorAll('#sbKinds button').forEach(b=>b.onclick=()=>{SB.kind=b.dataset.k;SB.model='';SB.info=null;sandboxTab();});
-  pane.querySelectorAll('#sbTpl [data-t]').forEach(b=>b.onclick=()=>{const t=j.templates.find(x=>x.id===b.dataset.t);$('sbPrompt').value=t.prompt;SB.prefill={aspect_ratio:t.ratio,duration:t.duration};applyPrefill();stale();refreshCounters();});
+  pane.querySelectorAll('#sbTpl [data-t]').forEach(b=>b.onclick=()=>{const t=j.templates.find(x=>x.id===b.dataset.t);$('sbPrompt').value=t.prompt;SB.prefill={aspect_ratio:t.ratio,duration:t.duration};if(t.folder){SB.folder=t.folder;$('sbFolder').value=t.folder;}applyPrefill();stale();refreshCounters();});
+  $('sbFolder').onchange=()=>{SB.folder=$('sbFolder').value;stale();};
+  const csv=()=>{$('sbCsv').href='/api/admin/sandbox/catalog'+(SB.folderF&&SB.folderF!=='none'?'?folder='+encodeURIComponent(SB.folderF):'');};csv();
+  $('sbFolderF').onchange=()=>{SB.folderF=$('sbFolderF').value;csv();drawLib();};
+  if($('sbImpGo')){$('sbImpFile').onchange=async()=>{const f=$('sbImpFile').files[0];if(f)$('sbImpText').value=await f.text();};$('sbImpGo').onclick=()=>importFal();}
   $('sbFind').onclick=()=>loadModels($('sbQ').value);$('sbQ').onkeydown=e=>{if(e.key==='Enter')loadModels($('sbQ').value);};
   $('sbModel').onchange=()=>pickModel($('sbModel').value);
   $('sbUse').onclick=()=>pickModel($('sbId').value.trim());
@@ -173,7 +182,19 @@ function applyPrefill(){
   if(SB.prefill.image){const el=pane.querySelector('#sbFields [data-f$="image_url"],#sbFields [data-f="image_urls"]');if(el)el.value=SB.prefill.image;}
 }
 function values(){const v={};$('sbFields').querySelectorAll('[data-f]').forEach(x=>{if(x.dataset.b)v[x.dataset.f]=x.checked;else if(x.value!=='')v[x.dataset.f]=x.type==='number'?Number(x.value):x.value;});return v;}
-const body=()=>({model:SB.model,kind:SB.kind,prompt:$('sbPrompt').value,helper:$('sbHelp').checked,values:values()});
+const body=()=>({model:SB.model,kind:SB.kind,prompt:$('sbPrompt').value,helper:$('sbHelp').checked,values:values(),folder:SB.folder||undefined});
+/* Import list: JSON [{folder,name,url,prompt,model}] or lines "folder, name, url". Sent 8 at a time. */
+function parseImport(t){t=t.trim();if(!t)return [];if(t[0]==='['){const a=JSON.parse(t);return Array.isArray(a)?a:[];}
+  return t.split(/\r?\n/).map(l=>l.split(',').map(x=>x.trim())).filter(x=>x.length>=3&&/^https:/.test(x[2])).map(([folder,name,url])=>({folder,name,url}));}
+async function importFal(){
+  let list;try{list=parseImport($('sbImpText').value);}catch(e){return msg('That list is not readable. Use the file Claude made, or one line per file: folder, name, link.');}
+  if(!list.length)return msg('Nothing to import.');
+  const out=$('sbImpMsg'),btn=$('sbImpGo');btn.disabled=true;let added=0,skipped=0,failed=[];
+  for(let k=0;k<list.length;k+=8){out.textContent=`Copying ${Math.min(k+8,list.length)} of ${list.length}...`;
+    try{const r=await api('/api/admin/sandbox/import',{items:list.slice(k,k+8)});added+=r.added.length;skipped+=r.skipped.length;failed=failed.concat(r.failed);}catch(e){failed.push({name:'files '+(k+1)+'-'+Math.min(k+8,list.length),error:e.message});}}
+  btn.disabled=false;out.innerHTML=`Added ${added}. Already in the library ${skipped}.`+(failed.length?` <span class="bad">Not copied ${failed.length}: ${failed.slice(0,5).map(f=>esc(f.name+' ('+f.error+')')).join(', ')}</span>`:'');
+  msg(`Import done: ${added} added.`,!failed.length);library();
+}
 async function quote(){
   if(!SB.info)return msg('Pick a model first.');
   try{const r=await api('/api/admin/sandbox/run',{...body(),quote:true});const e=r.estimate;
@@ -196,11 +217,16 @@ async function library(){
   try{const r=await api('/api/admin/sandbox/library');SB.lib=r.items;SB.libOwner=r.isOwner;SB.libChange=r.canChange;if(!LP.length){try{LP=(await api('/api/admin/landing')).pages;}catch(e){}}drawLib();if(SB.info)drawFields();}catch(e){msg(e.message);}
 }
 function drawLib(){
-  const f=SB.filter,list=SB.lib.filter(i=>f==='all'||i.type===f||(f==='fav'&&i.fav)||(f==='public'&&i.public));
+  const f=SB.filter,ff=SB.folderF,list=SB.lib.filter(i=>(f==='all'||i.type===f||(f==='fav'&&i.fav)||(f==='public'&&i.public))&&(!ff||(ff==='none'?!i.folder:i.folder===ff)));
   $('sbLib').innerHTML=list.length?list.map(i=>`<div class="it" data-id="${i.id}">${i.type==='image'?`<img src="${i.src}" alt="" loading="lazy">`:i.type==='video'?`<video src="${i.src}" controls preload="metadata" playsinline></video>`:`<audio src="${i.src}" controls preload="none"></audio>`}
-<div class="muted" style="font-size:12px">${esc(i.prompt.slice(0,110))}</div><div style="font-size:12px"><code>${esc(i.model)}</code> · ${money(i.usd)}${i.rough?' (rough)':''} · ${esc(i.by.split('@')[0])} · ${i.at.slice(0,10)}${i.public?' · <span class="pill live">public</span>':''}</div>
+${i.type!=='audio'?'<span class="pill" style="font-size:11px">Sample photo</span> ':''}<b style="font-size:13px">${esc(i.name||'(no name)')}</b>
+<div class="muted" style="font-size:12px">${esc(i.prompt.slice(0,110))}</div>
+${SB.libChange?`<div class="row" style="margin-top:4px"><select data-move style="max-width:100%">${folderOpts(i.folder,'Not sorted (kept '+(SB.st?SB.st.settings.keepDays:90)+' days)')}</select><input data-name value="${esc(i.name||'')}" placeholder="file name" maxlength="60" style="width:150px"></div>`:''}<div style="font-size:12px"><code>${esc(i.model)}</code> · ${money(i.usd)}${i.rough?' (rough)':''} · ${esc(i.by.split('@')[0])} · ${i.at.slice(0,10)}${i.public?' · <span class="pill live">public</span>':''}</div>
 <div class="row" style="margin-top:6px"><button class="btn sec" data-a="fav" title="Favorites are kept forever">${i.fav?'★':'☆'}</button><a class="btn sec" href="${i.src}&dl=1">Download</a><button class="btn sec" data-a="copy">Copy link</button>${i.type!=='audio'?'<button class="btn sec" data-a="lp">Use in landing page</button>':''}${i.type==='image'?'<button class="btn sec" data-a="anim">Animate</button>':''}<button class="btn sec" data-a="pub">${i.public?'Make private':'Make public'}</button><button class="btn sec" data-a="again">Reuse prompt</button>${SB.libOwner?'<button class="btn sec" data-a="del">Delete</button>':''}</div><div class="lpPick"></div></div>`).join(''):'<p class="muted">Nothing here yet.</p>';
   $('sbLib').querySelectorAll('.it').forEach(card=>{const i=SB.lib.find(x=>x.id===card.dataset.id);
+    const mv=card.querySelector('[data-move]'),nm=card.querySelector('[data-name]');
+    if(mv)mv.onchange=async()=>{try{const r=await api('/api/admin/sandbox/item',{id:i.id,folder:mv.value});Object.assign(i,r.item);msg(mv.value?'Filed.':'Taken out of the folder.',true);drawLib();}catch(e){msg(e.message);}};
+    if(nm)nm.onchange=async()=>{try{const r=await api('/api/admin/sandbox/item',{id:i.id,name:nm.value});Object.assign(i,r.item);nm.value=i.name;msg('Renamed.',true);}catch(e){msg(e.message);}};
     card.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{const a=b.dataset.a;try{
       if(a==='fav'){await api('/api/admin/sandbox/item',{id:i.id,fav:!i.fav});i.fav=!i.fav;drawLib();}
       if(a==='copy'){const link=location.origin+(i.public?i.publicLink:i.privateLink);await navigator.clipboard.writeText(link);msg(i.public?'Public link copied.':'Private link copied. Anyone with this link can open the file.',true);}

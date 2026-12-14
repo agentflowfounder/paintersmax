@@ -54,7 +54,7 @@ import { handleHelpVideos, handleHelpVideosAdmin, handleYoutubeSearch } from "./
 import { forecastFor, handleWeather } from "./weather.ts";
 import { handleLogoActive, handleLogoFile, handleLogoPublic, handleLogos } from "./logos.ts";
 import { handleLogoSettings, handleLandingAdmin, handleLandingPage, handleLpEvent } from "./landing.ts";
-import { handlePublicMedia, handleSandbox, handleSandboxFile, handleSandboxItem, handleSandboxJob, handleSandboxLibrary, handleSandboxModel, handleSandboxModels, handleSandboxRun, sandboxCleanup } from "./sandbox.ts";
+import { handlePublicMedia, handleSandbox, handleSandboxCatalog, handleSandboxFile, handleSandboxImport, handleSandboxItem, handleSandboxJob, handleSandboxLibrary, handleSandboxModel, handleSandboxModels, handleSandboxRun, sandboxCleanup } from "./sandbox.ts";
 import { handleTemplatePacks } from "./sitepacks.ts";
 import { handleImageAi, handleImageAiSettings, handleTemplateSlotImage, handleTemplateSlotImageGet, handleTemplateThumb, handleTemplateThumbGet, handleTemplatesAdmin } from "./sitetemplatesapi.ts";
 import { handleDemo } from "./demo.ts";
@@ -851,7 +851,7 @@ async function mainAnswer(request: Request, env: Env, ctx: ExecutionContext, pat
       "/api/site/templates/admin": handleTemplatesAdmin, "/api/site/templates/packs": handleTemplatePacks, "/api/site/templates/thumb": handleTemplateThumb, "/api/site/templates/slot-image": handleTemplateSlotImage, "/api/site/image-ai": handleImageAi, "/api/site/image-ai/settings": handleImageAiSettings,
       "/api/weather": handleWeather, "/api/logos": handleLogos, "/api/logos/active": handleLogoActive, "/api/logos/public": handleLogoPublic, "/api/lp/event": handleLpEvent, "/api/admin/landing": handleLandingAdmin, "/api/admin/pm-logo": handleLogoSettings, "/api/help-videos": handleHelpVideos, "/api/admin/help-videos": handleHelpVideosAdmin, "/api/youtube/search": handleYoutubeSearch,
       "/api/admin/sandbox": handleSandbox, "/api/admin/sandbox/models": handleSandboxModels, "/api/admin/sandbox/model": handleSandboxModel, "/api/admin/sandbox/run": (r, e) => handleSandboxRun(r, e),
-      "/api/admin/sandbox/job": (r, e) => handleSandboxJob(r, e), "/api/admin/sandbox/library": handleSandboxLibrary, "/api/admin/sandbox/item": handleSandboxItem, "/api/admin/sandbox/file": handleSandboxFile,
+      "/api/admin/sandbox/job": (r, e) => handleSandboxJob(r, e), "/api/admin/sandbox/library": handleSandboxLibrary, "/api/admin/sandbox/item": handleSandboxItem, "/api/admin/sandbox/file": handleSandboxFile, "/api/admin/sandbox/import": (r, e) => handleSandboxImport(r, e), "/api/admin/sandbox/catalog": handleSandboxCatalog,
       "/api/reviews": handleSiteReviews, "/api/review/submit": handleReviewSubmit,
       "/api/dir/lead": handleDirLead, "/api/dir/claim": handleDirClaim, "/api/dir/me": handleDirMe, "/api/dir/admin": handleDirAdmin,
     };
