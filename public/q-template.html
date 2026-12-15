@@ -184,7 +184,10 @@ function buildQuestions(){
     else{answers[q.k]=v;document.querySelectorAll('[data-q="'+b.dataset.q+'"]').forEach(x=>x.setAttribute('aria-pressed',x===b));}});
   $('sqftHint').textContent=svc.sqftHint;$('photoTip').textContent=svc.photo;
 }
-function go(n){step=n;document.querySelectorAll('.step').forEach(s=>s.classList.toggle('on',+s.dataset.step===n));$('stepn').textContent='Step '+n+' of 4';$('barFill').style.width=(n*25)+'%';$('err').style.display='none';
+// ---------- live view for the PaintersMax admin: only the step reached, the service and phone or computer. No name, email or photo.
+const SID=(()=>{try{let v=sessionStorage.getItem('pmqs:'+SLUG);if(!v){v=[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join('');sessionStorage.setItem('pmqs:'+SLUG,v);}return v;}catch{return [...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join('');}})();
+function ping(st,end){try{fetch('/api/quote/progress',{method:'POST',keepalive:true,headers:{'content-type':'application/json'},body:JSON.stringify({companySlug:SLUG,sid:SID,step:st,svc:svc?svc.id:'',end:end||'',device:matchMedia('(pointer:coarse)').matches?'phone':'computer',page:new URLSearchParams(location.search).get('page')||''})}).catch(()=>{});}catch{}}
+function go(n){step=n;ping(n);document.querySelectorAll('.step').forEach(s=>s.classList.toggle('on',+s.dataset.step===n));$('stepn').textContent='Step '+n+' of 4';$('barFill').style.width=(n*25)+'%';$('err').style.display='none';
   if(n===2&&svc)say(svc.say);if(n===3)say(svc?svc.photo:'');if(n===4)say("Almost done. Where should we send your estimate?");
   if(n===4)loadTurnstile();window.scrollTo({top:0,behavior:'smooth'});}
 function fail(t){$('err').textContent=t;$('err').style.display='block';}
@@ -217,7 +220,7 @@ $('f').addEventListener('submit',async e=>{
     if(!r.ok||!j.ok){if(STOP[j.code]){stop(j.code);$('go').disabled=false;$('go').textContent='See my estimate';return;}const m=j.error||'Something went wrong. Please try again.';say(m);throw new Error(m);}
     const saved={at:Date.now(),svc:svc.name,j,thumbs:photos.slice(0,6)};
     try{localStorage.setItem(KEY,JSON.stringify(saved));}catch{try{localStorage.setItem(KEY,JSON.stringify({...saved,thumbs:[]}));}catch{}}
-    show(saved,true);
+    ping(5,'sent');show(saved,true);
   }catch(x){fail(x.message);if(window.turnstile)try{turnstile.reset();tsToken='';}catch{}}
   $('go').disabled=false;$('go').textContent='See my estimate';
 });
@@ -228,7 +231,7 @@ const STOP={
   company:['We are very busy right now',()=>NAME+' is getting a lot of requests today. Please call or email and they will help you directly.',false],
   paused:['Online estimates are paused',()=>'Please call or email '+NAME+' directly.',false],
 };
-function stop(code){const s=STOP[code];$('f').style.display='none';$('stop').hidden=false;$('stopT').textContent=s[0];$('stopM').textContent=s[1]();$('stopAgain').hidden=!s[2];
+function stop(code){ping(4,code);const s=STOP[code];$('f').style.display='none';$('stop').hidden=false;$('stopT').textContent=s[0];$('stopM').textContent=s[1]();$('stopAgain').hidden=!s[2];
   if(!$('stopC').children.length)$('stopC').hidden=true;say(s[0]+'. '+s[1]());window.scrollTo({top:0,behavior:'smooth'});}
 $('stopAgain').onclick=()=>{$('stop').hidden=true;$('f').style.display='';svc=null;answers={};document.querySelectorAll('[data-s]').forEach(x=>x.setAttribute('aria-pressed','false'));if(window.turnstile)try{turnstile.reset();tsToken='';}catch{}go(1);};
 function show(s,fresh){
@@ -247,6 +250,7 @@ let shown=false;
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Date.now()-s.at<86400000&&s.j){show(s,false);shown=true;}}catch{}
 // A service page opens its form with that service already picked (the visitor can go back and change it).
 if(!shown&&START){const b=document.querySelector('[data-s="'+START+'"]');if(b)b.click();}
+else if(!shown)ping(1);
 // Colors picked in the Color Studio arrive as ?colors=... and wait in the notes box for the painter.
 try{const cs=new URLSearchParams(location.search).get('colors');if(cs&&!$('details').value)$('details').value=('Colors I like: '+cs).slice(0,600);}catch{}
 </script>
