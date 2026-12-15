@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><link rel="icon" type="image/svg+xml" href="/favicon.svg"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en"><head><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#1f3a5f"><meta name="apple-mobile-web-app-capable" content="yes"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sign in - PaintersMax</title><script src="/i18n.js"></script>
 <style>
 body{font-family:Inter,system-ui,sans-serif;background:#F7F5F1;color:#0F1B2D;margin:0;padding:48px 16px}
@@ -25,9 +25,9 @@ const MSG={no_account:'That Google account is not linked to a PaintersMax accoun
 const q=new URLSearchParams(location.search).get('error');if(q&&MSG[q]){const e=document.getElementById('err');e.textContent=MSG[q];e.style.display='block';}
 // Remember the page the painter was trying to open, so signing in takes them back there instead of Home.
 try{var nx=new URLSearchParams(location.search).get('next');if(!nx&&document.referrer){var ru=new URL(document.referrer);if(ru.origin===location.origin)nx=ru.pathname+ru.search;}
-if(nx&&/^\/[a-z0-9\-\/_.?=&%#]*$/i.test(nx)&&nx.indexOf('//')<0&&!/^\/(login|api|start|welcome)(\/|$|\?)/.test(nx)&&nx!=='/dashboard')localStorage.setItem('pm_next',JSON.stringify({p:nx,t:Date.now()}));}catch(e){}
+if(nx&&/^\/[a-z0-9\-\/_.?=&%#]*$/i.test(nx)&&nx.indexOf('//')<0&&!/^\/(login|api|start|welcome)(\/|$|\?)/.test(nx)&&nx!=='/dashboard'&&!/^\/(\?|#|$)/.test(nx)&&!/^\/(features|pricing|how-it-works|why-paintersmax|instant-quote|color-studio|terms|privacy|early-access-agreement|security|explain|callus|help|cost|hire-a-painter|find|painters|join|es)(\.html)?(\/|$|\?|#)/.test(nx))localStorage.setItem('pm_next',JSON.stringify({p:nx,t:Date.now()}));}catch(e){}
 // This window may already be signed in. Say who, so one browser with several accounts is never a surprise.
-fetch('/api/me',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(u=>{if(!u||!u.email)return;var TT=window.pmT||function(x){return x};document.getElementById('alr').textContent=TT('This window is signed in as')+' '+u.email+(u.company?' ('+u.company+').':'.');document.getElementById('already').style.display='block';
+fetch('/api/me',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(u=>{if(!u||!u.email)return;var TT=window.pmT||function(x){return x};if(!/[?&]stay=1/.test(location.search)){var gx=null;try{gx=JSON.parse(localStorage.getItem('pm_next')||'null');}catch(e){}localStorage.removeItem('pm_next');location.replace(gx&&gx.p&&Date.now()-gx.t<3600000?gx.p:'/dashboard');return;}document.getElementById('alr').textContent=TT('This window is signed in as')+' '+u.email+(u.company?' ('+u.company+').':'.');document.getElementById('already').style.display='block';
   document.getElementById('swc').onclick=function(e){e.preventDefault();fetch('/api/auth/logout',{method:'POST'}).then(()=>{document.getElementById('already').style.display='none';});};}).catch(()=>{});
 // Keep me signed in (D66): the Google link carries the choice. The email link asks again on the device that opens it.
 (function(){var k=document.getElementById('keep'),g=document.getElementById('gl');if(k&&g)k.addEventListener('change',function(){g.href='/api/auth/google'+(k.checked?'?keep=1':'');});})();

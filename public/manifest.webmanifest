@@ -1,0 +1,15 @@
+{
+  "name": "PaintersMax",
+  "short_name": "PaintersMax",
+  "description": "Your PaintersMax app: leads, jobs and estimates.",
+  "start_url": "/dashboard?src=homescreen",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1f3a5f",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

@@ -779,6 +779,12 @@ async function mainAnswer(request: Request, env: Env, ctx: ExecutionContext, pat
         return json({ error: "Something went wrong." }, 500);
       }
     }
+    // Phone first (Rogelio 12/15): a signed-in painter who opens paintersmax.app lands in the app, not on the sales page
+    // with its "Sign in" button (that felt like a sign-in loop). /?site=1 still shows the sales page. No cookie: unchanged.
+    if (pathname === "/" && request.method === "GET" && hasSessionCookie(request) && !new URL(request.url).searchParams.has("site")) {
+      const who = await getSessionUser(env, request).catch(() => null);
+      if (who) return new Response(null, { status: 302, headers: { location: "/dashboard", "cache-control": "no-store" } });
+    }
     // The Wizard lives at app.<domain>: its home page is the wizard app.
     if (pathname === "/" && new URL(request.url).hostname.startsWith("app.")) {
       return env.ASSETS.fetch(new URL("/app", request.url));
