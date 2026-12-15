@@ -433,10 +433,10 @@ export async function handleCities(request: Request, env: Env): Promise<Response
     const q = typeof b.query === "string" ? b.query.trim().slice(0, 80) : "";
     if (!q) return json({ error: "Type a city or ZIP code." }, 400);
     const isZip = /^\d{5}$/.test(q);
-    if (isZip && plan !== "pro") return json({ error: "Choosing cities by ZIP code is on the Pro plan. You can type a city name." }, 403);
+    if (isZip && plan !== "pro") return json({ error: "Choosing cities by ZIP code is on the Commercial plan. You can type a city name." }, 403);
     if (!env.GOOGLE_MAPS_SERVER_KEY) return json({ error: "City lookup is not set up yet." }, 503);
     const base = await baseLocation(env, user.companyId, profile.company ?? {});
-    if (!base) return json({ error: "Add your company address first (Your company info)." }, 400);
+    if (!base) return json({ error: "Add your business address first: tap Your business at the top of setup." }, 400);
     const why: { msg?: string } = {};
     const g = await geocode(env, isZip ? q : /,/.test(q) ? q : `${q}, ${base.state}`, why);
     if (!g || g.lat == null || g.lng == null) return json({ error: why.msg ? `City lookup is blocked by Google (${why.msg}). Tell support.` : "I could not find that place. Try the city name and state." }, why.msg ? 502 : 404);
