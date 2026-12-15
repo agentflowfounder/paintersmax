@@ -74,7 +74,8 @@ test("blocks: the feature ladder (door, credits, coming soon)", () => {
   assert.deepEqual(blockState("weather", "launch", 10), { state: "upgrade", door: "grow" });
   assert.equal(blockState("weather", "grow", 10).state, "on");
   assert.equal(blockState("color_studio_ai", "grow", 10).state, "on");
-  assert.equal(blockState("color_studio_ai", "launch", 10).state, "upgrade");
+  assert.equal(blockState("color_studio_ai", "launch", 10).state, "on");
+  assert.equal(blockState("color_studio_ai", "free", 10).state, "on");
   assert.ok(BLOCKS.color_studio_ai.creditCost > 0);
   assert.equal(BLOCKS.color_studio.creditCost, 0);
   assert.ok(!visibleToVisitors(blockState("voice_chat", "signature", 999)));
@@ -170,7 +171,7 @@ test("render: config swap (colors, fonts, order, toggles, words, photos) still d
   const s = draft();
   s.themes["sunset-sand"] = cleanTheme({
     tokens: { "c-accent": "#0055aa", "c-bg": "#ffffff" }, fonts: { display: "Playfair Display", body: "DM Sans" },
-    sections: [{ key: "color_studio", on: false, order: 1 }, { key: "maps", on: true, order: 2 }, { key: "cities", on: false, order: 3 }],
+    sections: [{ key: "color_studio", on: false, order: 1 }, { key: "color_studio_ai", on: false, order: 1 }, { key: "maps", on: true, order: 2 }, { key: "cities", on: false, order: 3 }],
     texts: { "en:ctaTitle": "Spring openings are filling up" }, heroWord: "Rivera",
     slots: { "HOME-HERO": "aaaaaaaaaaaa" }, pairs: [{ before: "bbbbbbbbbbbb", after: "aaaaaaaaaaaa", caption: "Kitchen" }],
     menu: [{ label: "Start", path: "/" }, { label: "Call us", path: "tel:+19035550100" }],

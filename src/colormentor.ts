@@ -25,7 +25,7 @@ import type { Env } from "./types.ts";
  */
 export const MENTOR_MODELS = ["gpt-6-luna", "gpt-4.1-mini"];
 export const MENTOR_VISITOR_DAY = 20;
-export const MENTOR_SITE_DAY: Record<Door, number> = { free: 0, launch: 150, grow: 400, signature: 1500 };
+export const MENTOR_SITE_DAY: Record<Door, number> = { free: 30, launch: 150, grow: 400, signature: 1500 };
 
 export type Lang = "en" | "es";
 export interface MentorAnswers { room?: string; floor?: string; light?: string; feel?: string }
