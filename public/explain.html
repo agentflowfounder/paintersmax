@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en"><head><link rel="icon" type="image/svg+xml" href="/favicon.svg"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Explain every screen - PaintersMax</title><script src="/i18n.js" data-app></script>
+<style>
+*{box-sizing:border-box}
+body{font-family:Inter,system-ui,sans-serif;background:#F7F5F1;color:#0F1B2D;margin:0}
+header{background:#0F1B2D;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+header b{font-family:Newsreader,Georgia,serif;font-size:19px;font-weight:500}
+main{max-width:880px;margin:0 auto;padding:16px 16px 90px}
+h1{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:28px;margin:8px 0 4px}
+h2{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:22px;margin:26px 0 8px}
+.muted,small{color:#4A5568}
+a{color:#0a58ca}
+.card{background:#fff;border:1px solid rgba(15,27,45,.1);border-radius:12px;padding:14px 16px;margin:0 0 10px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.tile{display:block;background:#fff;border:1px solid rgba(15,27,45,.12);border-radius:12px;padding:12px 14px;color:#0F1B2D;text-decoration:none}
+.tile:hover,.tile:focus-visible{border-color:#E8A33D;outline:none;box-shadow:0 0 0 2px rgba(232,163,61,.35)}
+.tile b{display:block;font-size:16px}.tile small{display:block;margin-top:3px;line-height:1.4}
+.btn{display:inline-block;padding:10px 16px;border-radius:10px;border:0;font:700 14px Inter,system-ui,sans-serif;cursor:pointer;background:#E8A33D;color:#0F1B2D;text-decoration:none}
+.btn.sec{background:#eceae4}.btn.sm{padding:7px 12px;font-size:13px}
+.search{width:100%;padding:12px;border:1px solid #cfd5dc;border-radius:10px;font:inherit;margin:8px 0 12px;background:#fff}
+.it{scroll-margin-top:70px}.it.hit{border-color:#E8A33D;box-shadow:0 0 0 3px rgba(232,163,61,.45)}
+.it h3{margin:4px 0 6px;font-size:16px}.it p{margin:0;line-height:1.55}
+.k{display:inline-block;background:#eee9de;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.03em}
+.ph{display:inline-block;background:#fff4dd;color:#8a5a00;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:700;margin-left:4px}
+.n{float:right;font-size:12px;color:#4A5568}
+.ed textarea{width:100%;min-height:80px;padding:10px;border:1px solid #cfd5dc;border-radius:8px;font:inherit;margin:4px 0 8px}
+.ed label{font-size:13px;font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.err{color:#b42318;font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+.chip{border:1px solid #cfd5dc;background:#fff;border-radius:99px;padding:6px 11px;font:600 13px Inter,system-ui,sans-serif;cursor:pointer;color:#0F1B2D}.chip.on{background:#E8A33D;border-color:#E8A33D}
+</style><link rel="stylesheet" href="/colorcode.css"></head><body>
+<header><div><b>PaintersMax</b> <span id="hd"></span></div></header>
+<main id="main"><div class="card" id="load"></div></main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ES=window.PM_LANG==='es';
+const L=(en,es)=>ES?es:en;
+const T=window.pmT||(s=>s);
+$('hd').textContent=L('Explain every screen','Explicación de cada pantalla');
+$('load').textContent=L('Loading...','Cargando...');
+document.title=L('Explain every screen','Explicación de cada pantalla')+' - PaintersMax';
+async function api(q,b){const r=await fetch('/api/explain'+q,b?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)}:undefined);if(r.status===401){location.href='/login';throw 0;}const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||L('Something went wrong.','Algo salió mal.'));return j;}
+const id=(location.pathname.match(/^\/explain\/([a-z0-9-]+)/)||[])[1];
+const KINDS=[['button',L('Buttons','Botones')],['link',L('Links','Enlaces')],['field',L('Fields','Campos')],['box',L('Boxes to fill in','Casillas para escribir')],['choice',L('Choices','Opciones')],['column',L('Table columns','Columnas de tablas')],['picture',L('Pictures','Imágenes')]];
+
+async function index(){
+  const d=await api('');
+  $('main').innerHTML=`<h1>${L('Explain every screen','Explicación de cada pantalla')}</h1>
+  <p class="muted" style="margin:0 0 6px">${L('Pick a screen to see what every button, box, choice and section on it does. On any screen you can also tap the','Escoja una pantalla para ver qué hace cada botón, casilla, opción y sección. En cualquier pantalla también puede tocar el botón')} <b>?</b> ${L('button at the bottom left, then tap the thing you want explained.','abajo a la izquierda y luego tocar lo que quiere que se le explique.')}</p>
+  <p class="muted" style="margin:0"><small>${L('Most explanations are placeholders for now. The PaintersMax team will write them in full.','La mayoría de las explicaciones son provisionales por ahora. El equipo de PaintersMax las escribirá completas.')}</small></p>
+  <input class="search" id="find" placeholder="${esc(L('Find a screen','Buscar una pantalla'))}" aria-label="${esc(L('Find a screen','Buscar una pantalla'))}">
+  <div id="groups"></div>`;
+  const draw=(q)=>{q=(q||'').toLowerCase();$('groups').innerHTML=d.groups.map(g=>{const s=d.screens.filter(x=>x.group===g.id&&(!q||(x.title+' '+x.summary).toLowerCase().includes(q)));if(!s.length)return'';
+    return `<h2>${esc(g.name)}</h2><div class="tiles">${s.map(x=>`<a class="tile" href="/explain/${esc(x.id)}"><b>${esc(x.title)}</b><small>${esc(x.summary)}</small><small>${x.count} ${L('things explained','cosas explicadas')}</small></a>`).join('')}</div>`;}).join('')||`<p class="muted">${L('No screen matched.','Ninguna pantalla coincide.')}</p>`;};
+  draw('');$('find').oninput=e=>draw(e.target.value);
+}
+
+let D=null,FILTER='all',SORT='page';
+function itemHtml(it){
+  return `<div class="card it" id="${esc(it.key)}"><span class="k">${esc(D.kinds[it.kind]||it.kind)}</span>${it.written?'':`<span class="ph">${L('Placeholder','Provisional')}</span>`}${D.canEdit?`<span class="n">${L('Opened','Abierto')} ${it.opened} ${it.opened===1?L('time','vez'):L('times','veces')}</span>`:''}
+  <h3>${esc(T(it.label))}</h3><p>${esc(it.written?it.text:it.text.replace('“'+it.label+'”','“'+T(it.label)+'”'))}</p>${D.canEdit?`<p style="margin-top:8px"><button class="btn sec sm" data-edit="${esc(it.key)}">${L('Edit','Editar')}</button></p><div class="ed" data-box="${esc(it.key)}" hidden></div>`:''}</div>`;
+}
+function editor(key,en,es){
+  return `<label>${L('English','Inglés')}</label><textarea data-en maxlength="1500">${esc(en)}</textarea><label>${L('Spanish','Español')}</label><textarea data-es maxlength="1500">${esc(es)}</textarea>
+  <div class="row"><button class="btn sm" data-save="${esc(key)}">${L('Save','Guardar')}</button><button class="btn sec sm" data-cancel="${esc(key)}">${L('Cancel','Cancelar')}</button><small>${L('Leave both empty to go back to the placeholder.','Deje ambos vacíos para volver al texto provisional.')}</small></div><div class="err" data-err></div>`;
+}
+function drawItems(){
+  const q=($('find')?.value||'').toLowerCase();
+  let list=D.items.filter(it=>(FILTER==='all'||it.kind===FILTER)&&(!q||(it.label+' '+T(it.label)+' '+it.text).toLowerCase().includes(q)));
+  if(SORT==='asked')list=list.slice().sort((a,b)=>b.opened-a.opened);
+  $('items').innerHTML=(SORT==='asked'||FILTER!=='all'||q)?(list.map(itemHtml).join('')||`<p class="muted">${L('Nothing matched.','No hay coincidencias.')}</p>`)
+    :KINDS.map(([k,name])=>{const l=list.filter(x=>x.kind===k);return l.length?`<h2>${esc(name)}</h2>`+l.map(itemHtml).join(''):'';}).join('');
+}
+async function screen(){
+  D=await api('?screen='+encodeURIComponent(id)+(ES?'&lang=es':''));
+  document.title=D.title+' - '+L('Explained','Explicado')+' - PaintersMax';
+  const counts=Object.fromEntries(KINDS.map(([k])=>[k,D.items.filter(x=>x.kind===k).length]));
+  $('main').innerHTML=`<p><a class="btn sec sm" href="/explain">&larr; ${L('All screens','Todas las pantallas')}</a></p>
+  <h1>${esc(D.title)}</h1>
+  <div class="card it" id="summary"><span class="k">${L('What this screen is for','Para qué sirve esta pantalla')}</span><p style="margin-top:6px">${esc(D.summary)}</p>
+   <p style="margin-top:10px"><a class="btn sm" href="${esc(D.link)}">${L('Open this screen','Abrir esta pantalla')}: ${esc(D.link)}</a></p>
+   ${D.canEdit?`<p style="margin-top:8px"><button class="btn sec sm" data-edit="summary">${L('Edit','Editar')}</button></p><div class="ed" data-box="summary" hidden></div>`:''}</div>
+  ${D.canEdit?`<p class="muted"><small>${L('Written so far','Escritas hasta ahora')}: ${D.written} ${L('of','de')} ${D.total}. ${L('Sort by "Most asked" to write the ones people open most first.','Ordene por "Más consultadas" para escribir primero las que más se abren.')}</small></p>`:''}
+  ${D.sections.length?`<h2>${L('How the screen is laid out','Cómo está organizada la pantalla')}</h2>${D.sections.map(itemHtml).join('')}`:''}
+  <h2>${L('Everything you can tap or fill in','Todo lo que puede tocar o llenar')}</h2>
+  <input class="search" id="find" placeholder="${esc(L('Find a button, box or word','Buscar un botón, casilla o palabra'))}" aria-label="${esc(L('Find a button, box or word','Buscar un botón, casilla o palabra'))}">
+  <div class="chips" role="group" aria-label="${esc(L('Show','Mostrar'))}"><button class="chip on" data-f="all">${L('All','Todo')} (${D.items.length})</button>${KINDS.filter(([k])=>counts[k]).map(([k,n])=>`<button class="chip" data-f="${k}">${esc(n)} (${counts[k]})</button>`).join('')}
+   ${D.canEdit?`<button class="chip" data-sort="asked">${L('Most asked','Más consultadas')}</button>`:''}</div>
+  <div id="items"></div>`;
+  drawItems();
+  $('find').oninput=drawItems;
+  const h=decodeURIComponent(location.hash.slice(1));
+  if(h){const el=document.getElementById(h);if(el){el.classList.add('hit');el.scrollIntoView({block:'center'});}}
+}
+document.addEventListener('click',async e=>{
+  const f=e.target.closest('[data-f]');if(f){FILTER=f.dataset.f;document.querySelectorAll('[data-f]').forEach(c=>c.classList.toggle('on',c===f));drawItems();return;}
+  const so=e.target.closest('[data-sort]');if(so){SORT=SORT==='asked'?'page':'asked';so.classList.toggle('on',SORT==='asked');drawItems();return;}
+  const ed=e.target.closest('[data-edit]');if(ed){const k=ed.dataset.edit;const box=document.querySelector(`[data-box="${CSS.escape(k)}"]`);const own=k==='summary'?D.own.summary:(D.own.items[k]||{en:'',es:''});box.innerHTML=editor(k,own.en||'',own.es||'');box.hidden=false;box.querySelector('textarea').focus();return;}
+  const ca=e.target.closest('[data-cancel]');if(ca){const box=document.querySelector(`[data-box="${CSS.escape(ca.dataset.cancel)}"]`);box.hidden=true;return;}
+  const sv=e.target.closest('[data-save]');if(sv){const k=sv.dataset.save;const box=document.querySelector(`[data-box="${CSS.escape(k)}"]`);sv.disabled=true;
+    try{await api('',{action:'save',screen:D.id,key:k,en:box.querySelector('[data-en]').value,es:box.querySelector('[data-es]').value});await screen();const el=document.getElementById(k);if(el){el.classList.add('hit');el.scrollIntoView({block:'center'});}}
+    catch(err){if(err)box.querySelector('[data-err]').textContent=err.message;sv.disabled=false;}}
+});
+(id?screen():index()).catch(e=>{if(e)$('main').innerHTML=`<div class="card err">${esc(e.message)}</div><p><a class="btn sec" href="/explain">&larr; ${L('All screens','Todas las pantallas')}</a></p>`;});
+</script><script src="/nav.js"></script><script src="/logo-apply.js"></script></body></html>

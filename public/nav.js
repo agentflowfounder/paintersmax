@@ -19,7 +19,7 @@
     { name: 'Studio', hint: 'AI tools for colors, logos and pictures', links: [['/ai-studio', 'AI Studio'], ['/colors', 'Color preview'], ['/logo-studio', 'Logo studio']] },
     { name: 'My business', hint: 'Your profile, insurance and plan', links: [['/profile', 'My profile'], ['/dashboard#settings', 'Business details'], ['/insurance', 'Insurance', ['/insurance-guide']], ['/grow', 'Grow your business'], ['/credits', 'Plan and AI credits']] },
   ];
-  var HELP = [['/help', 'Help'], ['/callus', 'Call us'], ['/lessons', 'Lessons'], ['/feedback', 'Feedback']];
+  var HELP = [['/help', 'Help'], ['/callus', 'Call us'], ['/explain', 'Explain every screen'], ['/lessons', 'Lessons'], ['/feedback', 'Feedback']];
   var ICON = {
     home: '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/>',
     jobs: '<rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V5h6v2"/>',
@@ -83,12 +83,12 @@
       '</div><div id="pm_help" aria-label="' + T('Help corner') + '">' + HELP.map(function (l) { return a(l); }).join('') + '</div></div>';
     document.body.appendChild(sheet);
 
-    // The browser tab icon, the voice recorder and the Ask button come with the menu, so every app page has them.
+    // The browser tab icon, the voice recorder, the Ask button and the "What is this?" button come with the menu, so every app page has them.
     if (!document.querySelector('link[rel~="icon"]')) { var ic = document.createElement('link'); ic.rel = 'icon'; ic.type = 'image/svg+xml'; ic.href = '/favicon.svg'; document.head.appendChild(ic); }
     // Phone first: "Add to Home Screen" from any app page makes a PaintersMax icon that opens straight into the app.
     if (!document.querySelector('link[rel="manifest"]')) { var mf = document.createElement('link'); mf.rel = 'manifest'; mf.href = '/manifest.webmanifest'; document.head.appendChild(mf); }
     if (!document.querySelector('link[rel="apple-touch-icon"]')) { var at = document.createElement('link'); at.rel = 'apple-touch-icon'; at.href = '/apple-touch-icon.png'; document.head.appendChild(at); }
-    ['/voice.js', '/speak.js', '/livevoice.js', '/ask.js', '/logo-apply.js'].forEach(function (src) {
+    ['/voice.js', '/speak.js', '/livevoice.js', '/ask.js', '/logo-apply.js', '/explain.js'].forEach(function (src) {
       if (document.querySelector('script[src="' + src + '"]')) return;
       var sc = document.createElement('script'); sc.src = src; sc.async = false; document.body.appendChild(sc);
     });

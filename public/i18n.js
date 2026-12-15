@@ -2436,7 +2436,7 @@
     "Show the menu": "Mostrar el menú",
     "This month": "Este mes", "Job results": "Resultados de trabajos", "My policy": "Mi póliza", "Insurance guide": "Guía de seguros", "Contractor": "Contractor",
     "See it on iPhone, Android, iPad or desktop": "Véalo en iPhone, Android, iPad o computadora",
-    "Menu": "Menú", "Work": "Trabajo", "Estimates and prices": "Presupuestos y precios", "Money": "Dinero", "Marketing": "Mercadeo", "Studio": "Estudio", "My business": "Mi negocio", "Help corner": "Rincón de ayuda",
+    "Menu": "Menú", "Work": "Trabajo", "Estimates and prices": "Presupuestos y precios", "Money": "Dinero", "Marketing": "Mercadeo", "Studio": "Estudio", "My business": "Mi negocio", "Help corner": "Rincón de ayuda", "Explain every screen": "Explicación de cada pantalla",
     "Call us": "Llámenos",
     "Call us - PaintersMax": "Llámenos - PaintersMax",
     "Stuck on a job, an estimate or the app? Ask the AI helper first. If you still need a person, ask for a call and Rogelio, a 20-year painter, will call you back.": "¿Atorado con un trabajo, un presupuesto o la aplicación? Pregunte primero al asistente de IA. Si todavía necesita a una persona, pida una llamada y Rogelio, pintor con 20 años de experiencia, le devolverá la llamada.",
