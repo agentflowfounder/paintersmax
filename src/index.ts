@@ -35,6 +35,7 @@ import { clientIp, crossSiteWrite, visitorKey } from "./guard.ts";
 import { companyInbox, sendCustomerEmail, sendLeadEmail } from "./email.ts";
 import { priceRange } from "./pricing.ts";
 import { readSettings, renderQuotePage, sanitize, tenantFromHost } from "./settings.ts";
+import { serveColorStudioPage } from "./colorpage.ts";
 import { handleImport } from "./import.ts";
 import { handleSchedule, scheduledJobs } from "./schedule.ts";
 import { handleCalSettings, handleFeed } from "./calfeed.ts";
@@ -630,6 +631,11 @@ async function tenantAnswer(request: Request, env: Env, ctx: ExecutionContext, t
       if (pathname === "/check-project") {
         const co = await env.DB.prepare("SELECT name, settings FROM companies WHERE slug = ?").bind(tenant).first<{ name: string; settings: string }>();
         return co ? new Response(renderLookupPage(co.name, readSettings(co.settings).brandColor), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } }) : new Response("Not found.", { status: 404 });
+      }
+      // Every company's Color Studio on its own page, published website or not (test links land here too).
+      if (pathname === "/color-studio" && request.method === "GET") {
+        const cs = await safePage(() => serveColorStudioPage(env, tenant, new URL(request.url)));
+        if (cs) return cs;
       }
       if (pathname === "/api/portal/lookup") return handleProjectLookup(request, env, tenant);
       if (pathname === "/sitemap.xml" || pathname === "/sitemap-areas.xml") return citySitemap(env, tenant, visitorOrigin(request));
