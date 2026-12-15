@@ -179,7 +179,7 @@ export async function adminView(env: Env, actor: AdminActor, url: URL, today: st
     await logAudit(env, actor, "backup_download", { companyId: null, detail: b.filename });
     return { area: "security", csv: b.json, filename: b.filename, type: "application/json" };
   }
-  if (q.get("me") === "1") return { area: "clients", data: { email: actor.email, role: actor.role, see: PERMS[actor.role].see, change: PERMS[actor.role].change, limits: ROLE_LIMITS[actor.role] } };
+  if (q.get("me") === "1") return { area: "clients", data: { email: actor.email, role: actor.role, god: !!actor.god, see: PERMS[actor.role].see, change: PERMS[actor.role].change, limits: ROLE_LIMITS[actor.role] } };
   if (q.has("client")) return { area: "clients", data: await clientPage(env, actor, q.get("client"), today) };
   if (q.get("signups") === "1") return { area: "clients", data: await signupsThisWeek(env, today) };
   if (q.get("clients") === "1") return { area: "clients", data: { clients: await clientList(env, today), flags: FLAGS, doors: DOORS } };
