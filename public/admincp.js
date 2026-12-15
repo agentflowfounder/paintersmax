@@ -44,6 +44,61 @@
       return '<a href="' + href + '"' + (t[0] === cur ? ' class="on" aria-current="page"' : '') + '>' + esc(T(t[1])) + '</a>';
     }).join('');
   }
+  // ------------------------------------------------------------- fold boxes (Rogelio 12/15/2026)
+  // "Each box needs a drop down of what it takes ... until I click it, it needs to be collapsed."
+  // Every titled box on a tab with two or more boxes starts closed, with one line on what is inside.
+  // A box you open stays open next time on this device.
+  var FOLD_HINT = {
+    'Sign-ups this week': 'New accounts in the last 7 days, where they came from and which plan they picked.',
+    'Needs attention': 'Clients and problems to look at soon: unpublished websites, failed payments, AI errors.',
+    'Clients': 'Every company with an account. Search, filter, open one to see or change it.',
+    'Add a client': 'Make a new account and email the owner a sign-in link. Needs a company name and an email.',
+    'Stripe check': 'Whether the Stripe keys and webhook are set up right. Read only.',
+    'Subscriptions and money': 'Who paid, who renews soon, who missed a renewal. Mark payments by hand here.',
+    'AI credits': 'How many AI credits each tool used and who ran out.',
+    'Add AI credits': 'Give a client extra credits. Needs the client, the amount and a reason.',
+    'Find a domain name': 'Search for a website address for a client.',
+    'Domains we hold': 'Addresses we bought, when they expire, and the reuse pool.',
+    'Client domains': 'Addresses connected to client websites.',
+    'Store logo permissions': 'Which paint store logos clients may show.',
+    'Sample content for new accounts': 'The example jobs and pictures a new account starts with.',
+    'Live stats ticker': 'The numbers that scroll on the public site.',
+    'Market price levels': 'Price ranges the estimate tools use as a starting point.',
+    'Materials list': 'Paint and supplies the estimate tools know about.',
+    'Reminders for every plan': 'Which reminders and morning emails each plan gets.',
+    'AI model for text tools': 'Which AI company writes text for the tools.',
+    'Team and roles': 'Who can open Admin and what each person may do.',
+    'Audit log': 'Every change anyone made in Admin. It cannot be edited.'
+  };
+  function foldOpen() { try { return JSON.parse(localStorage.getItem('pm_fold_open') || '{}'); } catch (e) { return {}; } }
+  function foldSection(sec) {
+    if (!sec || sec.getAttribute('data-folded')) return;
+    sec.setAttribute('data-folded', '1');
+    // The sign-ups box has no heading of its own: give it one so it folds like the rest.
+    var su = sec.querySelector(':scope > #su_box');
+    if (su) { var h = document.createElement('h2'); h.textContent = 'Sign-ups this week'; sec.insertBefore(h, su); }
+    var kids = [].slice.call(sec.children), groups = [], cur = null;
+    kids.forEach(function (k) { if (k.tagName === 'H2') { cur = { h: k, rest: [] }; groups.push(cur); } else if (cur) cur.rest.push(k); });
+    if (groups.length < 2) { if (su) sec.removeChild(sec.querySelector(':scope > h2')); return; }
+    var open = foldOpen();
+    groups.forEach(function (g) {
+      var title = g.h.textContent.trim();
+      var det = document.createElement('details'); det.className = 'fold';
+      if (open[title]) det.open = true;
+      var sum = document.createElement('summary');
+      sum.innerHTML = '<span class="fold-t">' + esc(T(title)) + '</span>' + (FOLD_HINT[title] ? '<small class="fold-h">' + esc(T(FOLD_HINT[title])) + '</small>' : '');
+      det.appendChild(sum);
+      sec.insertBefore(det, g.h);
+      sec.removeChild(g.h);
+      g.rest.forEach(function (n) { det.appendChild(n); });
+      det.addEventListener('toggle', function () { var o = foldOpen(); if (det.open) o[title] = 1; else delete o[title]; try { localStorage.setItem('pm_fold_open', JSON.stringify(o)); } catch (e) {} });
+    });
+  }
+  (function () {
+    var st = document.createElement('style');
+    st.textContent = 'details.fold{background:#fff;border:1px solid #e3ded3;border-radius:10px;margin:10px 0;padding:0 14px}details.fold>summary{cursor:pointer;list-style:none;padding:14px 28px 14px 0;position:relative}details.fold>summary::-webkit-details-marker{display:none}details.fold>summary:after{content:"\\25BE";position:absolute;right:4px;top:14px;font-size:18px;color:#4A5568;transition:transform .15s}details.fold[open]>summary:after{transform:rotate(180deg)}.fold-t{display:block;font-family:Newsreader,Georgia,serif;font-size:21px;font-weight:500}.fold-h{display:block;color:#4A5568;margin-top:2px}details.fold[open]{padding-bottom:12px}details.fold>.card{border:0;box-shadow:none;padding:0}';
+    document.head.appendChild(st);
+  })();
   function route() {
     var h = (location.hash || '').slice(1) || 'clients';
     var parts = h.split('/');
@@ -52,7 +107,7 @@
     var allowedTab = TABS.filter(function (t) { return t[0] === tab && canSee(t[2]); })[0];
     if (tab !== 'client' && !allowedTab) tab = TABS.filter(function (t) { return canSee(t[2]) && t[0] !== 'sites'; })[0][0];
     drawTabs(tab === 'client' ? 'clients' : tab);
-    [].forEach.call(document.querySelectorAll('section.area'), function (s) { s.classList.toggle('on', s.getAttribute('data-area') === tab); });
+    [].forEach.call(document.querySelectorAll('section.area'), function (s) { s.classList.toggle('on', s.getAttribute('data-area') === tab); if (s.getAttribute('data-area') === tab) foldSection(s); });
     msg('');
     var f = LOAD[tab];
     if (f) f(parts[1]);
@@ -66,7 +121,7 @@
     api('/api/admin?signups=1').then(function (v) {
       var list = function (a, f) { return a.length ? a.map(function (x) { return '<tr><td>' + esc(f ? f(x.name) : x.name) + '</td><td>' + x.count + '</td></tr>'; }).join('') : '<tr><td><small>None yet.</small></td><td></td></tr>'; };
       var DN = { free: 'Free', launch: 'Local Pro', grow: 'Contractor', signature: 'Commercial' };
-      $('su_box').innerHTML = '<div class="card"><h3>Sign-ups this week</h3><div class="tiles"><div class="tile"><b>' + v.total + '</b><span>New accounts, last 7 days</span></div>' +
+      $('su_box').innerHTML = '<div class="card"><div class="tiles"><div class="tile"><b>' + v.total + '</b><span>New accounts, last 7 days</span></div>' +
         v.perDay.map(function (x) { return '<div class="tile"><b>' + x.count + '</b><span>' + esc(x.day.slice(5)) + '</span></div>'; }).join('') + '</div>' +
         '<div class="g3"><div><h4>By source</h4><table class="t"><tbody>' + list(v.bySource) + '</tbody></table></div><div><h4>By tier picked</h4><table class="t"><tbody>' + list(v.byDoor, function (n) { return DN[n] || n; }) + '</tbody></table></div><div><h4>How they heard</h4><table class="t"><tbody>' + list(v.byHeard) + '</tbody></table></div></div>' +
         (v.latest.length ? '<h4>Newest</h4><table class="t"><tbody>' + v.latest.map(function (r) {

@@ -1233,7 +1233,6 @@ export const EXPLAIN_ITEMS: Record<string, [ItemKind, string][]> = {
     ["section","AI model for text tools"],
     ["section","Team and roles"],
     ["section","Audit log"],
-    ["section","Sign-ups this week"],
     ["section","By source"],
     ["section","By tier picked"],
     ["section","How they heard"],
