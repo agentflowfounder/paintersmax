@@ -62,7 +62,7 @@ export async function handleStudioPassAdmin(request: Request, env: Env): Promise
       const co = await env.DB.prepare("SELECT id, slug, name, plan FROM companies WHERE slug = ?").bind(slug).first<{ id: number; slug: string; name: string; plan: string }>();
       if (!co) continue;
       const { door } = await loadDoor(env, co.id, co.plan);
-      sites.push({ slug, name: co.name, plan: DOOR_NAME[door], url: `https://${slug}.paintersmax.app/` });
+      sites.push({ slug, name: co.name, plan: DOOR_NAME[door], url: `https://${slug}.paintersmax.app/color-studio` });
     }
     return json({ passes: all, sites, perPerson: PASS_HD, perSite: PASS_SITE_TOTAL });
   }
