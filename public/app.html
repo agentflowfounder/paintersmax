@@ -490,7 +490,7 @@ function cmSel(key){return CM.sel.some(c=>c.key===key);}
 function cmDraw(){
   const D=CM.data,box=$('cityBox');if(!box||!D)return;
   const rows=CM.list.map(c=>`<label class="chk"><input type="checkbox" class="cityck" value="${esc(c.key)}" ${cmSel(c.key)?'checked':''}> ${esc(c.name)}, ${esc(c.state)} <small>&middot; ${c.miles!=null?c.miles+' mi':''}</small></label>`).join('');
-  box.innerHTML=`<div class="card"><div id="cmap" style="height:260px;border-radius:8px;background:#eceae4;display:flex;align-items:center;justify-content:center;color:#4A5568;font-size:14px">Loading map...</div>
+  box.innerHTML=`<div class="card"><div id="cmap" style="height:260px;border-radius:8px;background:#eceae4;display:flex;align-items:center;justify-content:center;color:#4A5568;font-size:14px;text-align:center;padding:12px">${D.base?'Loading map...':'<span>'+'Add your business address first. Then your map and nearby cities show here.'+'<br><a href="#company" style="font-weight:700">'+'Go to Your business'+'</a></span>'}</div>
    <p class="muted" id="cmcount"></p>
    <label>Add a city${D.zipSearch?' or ZIP code':''}</label><div class="row"><input id="cadd" placeholder="${D.zipSearch?'Plano or 75024':'Plano'}"><button class="btn sec" type="button" id="caddbtn">Add</button></div>
    <small>${D.zipSearch?'Commercial plan: you can pick cities by ZIP code.':'ZIP code selection is on the Commercial plan.'} Up to ${D.radius} miles from your address.</small>
