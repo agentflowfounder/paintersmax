@@ -750,6 +750,8 @@
     'Commercial plan: you can pick cities by ZIP code.': 'Plan Commercial: puede elegir ciudades por código postal.',
     'ZIP code selection is on the Commercial plan.': 'La selección por código postal está en el plan Commercial.',
     'Add your business address first. Then your map and nearby cities show here.': 'Primero agregue la dirección de su empresa. Luego aquí aparecen su mapa y las ciudades cercanas.',
+    'Phone view': 'Vista de teléfono',
+    'Only you see this box. Only God Mode can add, change or remove a Master admin, and nobody can change God Mode.': 'Solo usted ve este cuadro. Solo el Modo Dios puede agregar, cambiar o quitar un Administrador principal, y nadie puede cambiar el Modo Dios.',
     'Go to Your business': 'Ir a Su negocio',
     'Add your business address first: tap Your business at the top of setup.': 'Primero agregue la dirección de su empresa: toque Su negocio arriba en la configuración.',
     'Choosing cities by ZIP code is on the Commercial plan. You can type a city name.': 'Elegir ciudades por código postal está en el plan Commercial. Puede escribir el nombre de una ciudad.',

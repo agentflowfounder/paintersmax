@@ -529,14 +529,18 @@
     }).join('') + '</tbody></table></div>';
   }
   var ROLES = { owner: 'Master admin', support: 'Support', sales: 'Sales', billing: 'Billing', readonly: 'Read only' };
+  // Only God Mode can give or take away Master admin, so only God Mode sees that choice (the server refuses it too).
+  function roleChoices() { var r = Object.assign({}, ROLES); if (!ME || !ME.god) delete r.owner; return r; }
   function securityLoad() {
     api('/api/admin?team=1').then(function (v) {
       $('tm_box').innerHTML = '<div class="card"><small>God Mode: everything, and the final say. Only God Mode adds or removes master admins. Master admin: everything else. Support: clients, sites, credits (up to 200 at a time), feedback and the help guide. Sales: promotions (bonus credits up to 500) and marketing research. Billing: subscriptions, renewals and domains. Read only: sees, changes nothing. Everyone signs in with their own email; a changed role takes effect at their next sign-in.</small>' +
         '<div class="scroll"><table class="t"><thead><tr><th>Email</th><th>Role</th><th>Added</th><th>Last sign-in</th></tr></thead><tbody>' + v.team.map(function (m) {
-          return '<tr><td>' + esc(m.email) + (m.email === ME.email ? ' <small>(' + esc(T('you')) + ')</small>' : '') + '</td><td>' + (m.god ? '<b>' + esc(T('God Mode')) + '</b>' : m.email === ME.email ? esc(T(ROLES[m.role] || m.role)) : '<select data-tr="' + esc(m.email) + '">' + opts(Object.assign({}, ROLES, { removed: 'No access' }), m.role) + '</select>') + '</td><td>' + esc(d(m.addedOn)) + '</td><td>' + esc(d(m.lastSignIn)) + '</td></tr>';
+          var fixed = m.god || m.email === ME.email || (m.role === 'owner' && !ME.god);
+          return '<tr><td>' + esc(m.email) + (m.email === ME.email ? ' <small>(' + esc(T('you')) + ')</small>' : '') + '</td><td>' + (m.god ? '<b>' + esc(T('God Mode')) + '</b>' : fixed ? esc(T(ROLES[m.role] || m.role)) : '<select data-tr="' + esc(m.email) + '">' + opts(Object.assign({}, roleChoices(), { removed: 'No access' }), m.role) + '</select>') + '</td><td>' + esc(d(m.addedOn)) + '</td><td>' + esc(d(m.lastSignIn)) + '</td></tr>';
         }).join('') + '</tbody></table></div>' +
-        '<h3 style="margin-top:14px">Add a team member</h3><div class="g3"><div><label>Email</label><input id="tm_email" type="email"></div><div><label>Role</label><select id="tm_role">' + opts(ROLES, 'support') + '</select></div><div style="align-self:end"><button class="btn" id="tm_add" style="margin:0">Add and send a sign-in link</button></div></div>' +
+        '<h3 style="margin-top:14px">Add a team member</h3><div class="g3"><div><label>Email</label><input id="tm_email" type="email"></div><div><label>Role</label><select id="tm_role">' + opts(roleChoices(), 'support') + '</select></div><div style="align-self:end"><button class="btn" id="tm_add" style="margin:0">Add and send a sign-in link</button></div></div>' +
         '<small>Use a work email that is not a painter\'s client login. Two-step sign-in for admins comes in stage 2.</small></div>';
+      if (ME && ME.god) $('tm_box').insertAdjacentHTML('afterbegin', '<div class="card" style="margin-bottom:14px;border:2px solid #E8A33D"><h3>' + esc(T('God Mode')) + '</h3><p><small>' + esc(T('Only you see this box. Only God Mode can add, change or remove a Master admin, and nobody can change God Mode.')) + '</small></p><a class="btn" href="/device-preview?url=/dashboard&device=iphone">' + esc(T('Phone view')) + '</a></div>');
       if (ME && ME.role === 'owner') $('tm_box').insertAdjacentHTML('beforeend', '<div class="card" style="margin-top:14px"><h3>' + esc(T('Database backup')) + '</h3><p><small>' + esc(T('Downloads a copy of all client data as one file. Sign-in tables are left out. Do this before launch and every week after. Keep the file somewhere private, it holds client names and emails.')) + '</small></p><a class="btn" href="/api/admin?backup=1" download>' + esc(T('Download backup now')) + '</a></div>');
       $('tm_add').onclick = function () {
         var email = $('tm_email').value;
@@ -640,7 +644,12 @@
 
   api('/api/admin?me=1').then(function (me) {
     ME = me;
-    $('me_role').textContent = T(ROLES[me.role] || me.role);
+    $('me_role').textContent = me.god ? T('God Mode') : T(ROLES[me.role] || me.role);
+    // Phone view (Rogelio 12/15/2026): master admins and God Mode see any app screen as an iPhone, Android, tablet or desktop.
+    if (me.role === 'owner') {
+      var hd = document.querySelector('header > div:last-child');
+      if (hd && !$('pv_link')) hd.insertAdjacentHTML('afterbegin', '<a id="pv_link" href="/device-preview?url=/dashboard&device=iphone">' + esc(T('Phone view')) + '</a>');
+    }
     window.addEventListener('hashchange', route);
     route();
   }).catch(function (x) {
