@@ -33,7 +33,8 @@ import type { Env } from "./types.ts";
  * admin.ts checks who is signed in, checks the role for each action, and writes the audit log.
  */
 
-export const FLAGS = ["needs_help", "at_risk", "vip", "trade_group", "do_not_contact"] as const;
+/** test_account: our own test companies; they get no reminder digests or tips (D65, see mailcalm.ts). */
+export const FLAGS = ["needs_help", "at_risk", "vip", "trade_group", "do_not_contact", "test_account"] as const;
 export type Flag = (typeof FLAGS)[number];
 interface ClientNotes {
   notes: { at: string; by: string; text: string }[];
