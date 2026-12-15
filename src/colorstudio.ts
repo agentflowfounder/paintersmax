@@ -1,6 +1,7 @@
 import { cleanColorRequest, repaint } from "./colors.ts";
 import { visitorKey } from "./guard.ts";
 import { showcaseAllows, SHOWCASE_BUSY } from "./showcase.ts";
+import { activePass } from "./studiopass.ts";
 import { blockState } from "./siteblocks.ts";
 import { loadDoor } from "./sitebuilder.ts";
 import { consume, dailyCap, refund } from "./usage.ts";
@@ -37,7 +38,7 @@ export const HD_TEXT = {
   },
 };
 
-/** POST /api/studio/hd {companySlug, image, hex, surface, extra?, visitor?, lang?} -> {image} */
+/** POST /api/studio/hd {companySlug, image, hex, surface, extra?, visitor?, lang?, pass?} -> {image} */
 export async function handleStudioHd(request: Request, env: Env): Promise<Response> {
   if (request.method !== "POST") return json({ error: "Not found." }, 404);
   // A page on another site cannot spend this painter's credits through a visitor's browser.
@@ -59,15 +60,21 @@ export async function handleStudioHd(request: Request, env: Env): Promise<Respon
   if (blockState("color_studio_ai", door, null).state !== "on") return json({ error: T.busy, reason: "not_in_plan" }, 403);
   const visitor = await visitorKey(request, b?.visitor);
   if (!(await showcaseAllows(env, co, "ai", visitor))) return json({ error: SHOWCASE_BUSY, reason: "busy" }, 429);
-  const u = await consume(env, co, "color_repaint", visitor);
+  // An owner's test pass (src/studiopass.ts) swaps the 3-a-day visitor cap for the pass's own caps.
+  const pass = await activePass(env, b?.pass);
+  if (pass) {
+    if (!(await dailyCap(env, co.id, `color_repaint:pass:${pass.code}:v:${visitor}`, pass.hd))) return json({ error: T.visitor_limit, reason: "visitor_limit" }, 429);
+    if (!(await dailyCap(env, co.id, `color_repaint:pass:${pass.code}`, pass.total))) return json({ error: T.visitor_limit, reason: "visitor_limit" }, 429);
+  }
+  const u = await consume(env, co, "color_repaint", pass ? undefined : visitor);
   if (!u.allowed) return json({ error: u.reason === "visitor_limit" ? T.visitor_limit : T.busy, reason: u.reason }, 429);
   if (!(await dailyCap(env, co.id, "color_repaint:site:day", HD_COMPANY_DAY))) {
-    await refund(env, co, "color_repaint", visitor);
+    await refund(env, co, "color_repaint", pass ? undefined : visitor);
     return json({ error: T.busy, reason: "company_day" }, 429);
   }
   const out = await repaint(env, i);
   if (!out.ok) {
-    await refund(env, co, "color_repaint", visitor);
+    await refund(env, co, "color_repaint", pass ? undefined : visitor);
     return json({ error: T.failed, reason: "failed" }, 502);
   }
   return json({ image: `data:${out.mime};base64,${out.data}` });

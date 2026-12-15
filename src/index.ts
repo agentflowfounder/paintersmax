@@ -88,6 +88,7 @@ import { handleNotices, sendOwnerDigests } from "./notices.ts";
 import { handleColors } from "./colors.ts";
 import { handleStudioHd } from "./colorstudio.ts";
 import { handleMentor } from "./colormentor.ts";
+import { handleStudioPassAdmin } from "./studiopass.ts";
 import { handleVehicles } from "./vehicles.ts";
 import { handleSignoff } from "./signoff.ts";
 import { rateAiAnswer } from "./ailog.ts";
@@ -863,6 +864,14 @@ async function mainAnswer(request: Request, env: Env, ctx: ExecutionContext, pat
         return await siteRoutes[pathname](request, env, ctx);
       } catch (err) {
         console.error(`${pathname} failed`, String(err));
+        return json({ error: "Something went wrong." }, 500);
+      }
+    }
+    if (pathname === "/api/admin/studio-pass") {
+      try {
+        return await handleStudioPassAdmin(request, env);
+      } catch (err) {
+        console.error("studio pass failed", String(err));
         return json({ error: "Something went wrong." }, 500);
       }
     }
