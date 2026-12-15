@@ -36,8 +36,10 @@ export async function handleGoogleStart(request: Request, env: Env): Promise<Res
   if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return redirect("/login?error=google_off");
   const url = new URL(request.url);
   const canonical = new URL(base(env));
-  if (url.host !== canonical.host) return redirect(`${canonical.origin}/api/auth/google`);
-  const state = randomToken();
+  const keep = url.searchParams.get("keep") === "1";
+  if (url.host !== canonical.host) return redirect(`${canonical.origin}/api/auth/google${keep ? "?keep=1" : ""}`);
+  // "Keep me signed in" rides in the state cookie (k1 / k0); Google sends the state back untouched.
+  const state = `${randomToken()}.${keep ? "k1" : "k0"}`;
   const params = new URLSearchParams({
     client_id: env.GOOGLE_CLIENT_ID,
     redirect_uri: `${canonical.origin}/api/auth/google/callback`,
@@ -77,6 +79,6 @@ export async function handleGoogleCallback(request: Request, env: Env): Promise<
   }
   const user = await env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(claims.email).first<{ id: number }>();
   if (!user) return redirect("/login?error=no_account", [clearState]);
-  const session = await startSession(env, user.id);
+  const session = await startSession(env, user.id, saved.endsWith(".k1"));
   return redirect("/dashboard", [session.cookie, clearState]);
 }

@@ -207,7 +207,7 @@
     'Language': 'Idioma', 'English': 'English', 'Español': 'Español', 'Spanish': 'Español', 'Help': 'Ayuda', 'Ready': 'Listo', 'none yet': 'ninguno todavía',
     // sign in
     'Sign in - PaintersMax': 'Iniciar sesión - PaintersMax', 'Sign in with Google': 'Iniciar sesión con Google', 'or use an email link': 'o use un enlace por correo',
-    'Email me a link': 'Enviarme un enlace', "Enter your email and we'll send you a one-click sign-in link.": 'Escriba su correo y le enviaremos un enlace para entrar con un clic.',
+    'Email me a link': 'Enviarme un enlace', 'Keep me signed in on this device (90 days)': 'Mantener mi sesión abierta en este dispositivo (90 días)', "Enter your email and we'll send you a one-click sign-in link.": 'Escriba su correo y le enviaremos un enlace para entrar con un clic.',
     'If that email has an account, a sign-in link is on its way. It works for 15 minutes.': 'Si ese correo tiene una cuenta, le va a llegar un enlace para entrar. Funciona por 15 minutos.',
     'Google sign-in did not work. Please try again, or use an email link.': 'No funcionó el inicio de sesión con Google. Intente de nuevo o use un enlace por correo.',
     'Google sign-in is not available yet. Use an email link.': 'El inicio de sesión con Google todavía no está disponible. Use un enlace por correo.',

@@ -731,13 +731,15 @@ async function mainAnswer(request: Request, env: Env, ctx: ExecutionContext, pat
       }
       let token: string | null = null;
       let formLang: unknown = null;
+      let keep = false;
       try {
         const fd = await request.formData();
         const v = fd.get("token");
         token = typeof v === "string" ? v : null;
         formLang = fd.get("lang");
+        keep = fd.get("keep") === "1";
       } catch {}
-      const result = await verifyLoginLink(env, token);
+      const result = await verifyLoginLink(env, token, keep);
       if (!result) return signInLinkPage(null, "bad", pickLang(formLang, accept));
       return new Response(null, { status: 303, headers: { location: "/dashboard", "set-cookie": result.cookie } });
     }

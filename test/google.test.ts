@@ -17,3 +17,15 @@ test("readIdToken copes with junk", () => {
   assert.equal(readIdToken("a.@@@.c"), null);
   assert.equal(readIdToken(jwt({ email: "x@y.z" }))!.emailVerified, false);
 });
+
+import { handleGoogleStart } from "../src/google.ts";
+
+test("Google sign-in carries 'keep me signed in' in the state cookie (D66)", async () => {
+  const env: any = { GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "s" };
+  const on = await handleGoogleStart(new Request("https://paintersmax.app/api/auth/google?keep=1"), env);
+  assert.match(on.headers.get("set-cookie") ?? "", /pm_oauth_state=[0-9a-f]{64}\.k1;/);
+  const off = await handleGoogleStart(new Request("https://paintersmax.app/api/auth/google"), env);
+  assert.match(off.headers.get("set-cookie") ?? "", /pm_oauth_state=[0-9a-f]{64}\.k0;/);
+  const moved = await handleGoogleStart(new Request("https://www.paintersmax.app/api/auth/google?keep=1"), env);
+  assert.equal(moved.headers.get("location"), "https://paintersmax.app/api/auth/google?keep=1");
+});
