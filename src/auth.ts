@@ -36,19 +36,21 @@ export function readCookie(header: string | null, name: string): string | null {
  * The sign-in email, in the painter's language. The first one after a free sign-up is also the welcome email.
  * The Spanish subject keeps "enlace de acceso" so it leaves from the login@ address (email.ts ownerSender).
  */
-export function loginEmail(link: string, o: { lang: "en" | "es"; welcome?: { company: string; credits: number } | null }): { subject: string; text: string } {
+export function loginEmail(link: string, o: { lang: "en" | "es"; welcome?: { company: string; credits: number } | null; company?: string; email?: string; when?: string }): { subject: string; text: string } {
   const w = o.welcome;
+  // Who the link is for (Rogelio, 12/15/2026: with 4 accounts it was easy to tap the wrong one).
+  const who = o.company ? o.company : "";
   if (o.lang === "es") {
     const intro = w ? `Bienvenido a PaintersMax. La cuenta de ${w.company} ya está abierta${w.credits > 0 ? ` con ${w.credits} créditos de IA de regalo` : ""}.\n\n` : "";
     return {
       subject: w ? "Bienvenido a PaintersMax: su enlace de acceso" : "Su enlace de acceso a PaintersMax",
-      text: `${intro}Toque el enlace para entrar (funciona una vez y por ${LOGIN_MINUTES} minutos):\n\n${link}\n\nSi usted no lo pidió, ignore este correo.\n\nPaintersMax`,
+      text: `${intro}${who ? `Cuenta: ${who}${o.email ? ` (${o.email})` : ""}${o.when ? `. Pedido el ${o.when}` : ""}.\n\n` : ""}Toque el enlace para entrar (funciona una vez y por ${LOGIN_MINUTES} minutos). Solo el enlace más reciente funciona:\n\n${link}\n\nSi usted no lo pidió, ignore este correo. Nadie puede entrar sin este enlace.\n\nPaintersMax`,
     };
   }
   const intro = w ? `Welcome to PaintersMax. The ${w.company} account is open${w.credits > 0 ? ` with ${w.credits} free AI credits` : ""}.\n\n` : "";
   return {
     subject: w ? "Welcome to PaintersMax: your sign-in link" : "Your PaintersMax sign-in link",
-    text: `${intro}Click to sign in (valid ${LOGIN_MINUTES} minutes, works once):\n\n${link}\n\nIf you didn't ask for this, ignore this email.\n\nPaintersMax`,
+    text: `${intro}${who ? `Account: ${who}${o.email ? ` (${o.email})` : ""}${o.when ? `. Asked for on ${o.when}` : ""}.\n\n` : ""}Click to sign in (valid ${LOGIN_MINUTES} minutes, works once). Only the newest link works:\n\n${link}\n\nIf you didn't ask for this, ignore this email. Nobody can get in without this link.\n\nPaintersMax`,
   };
 }
 
@@ -69,7 +71,7 @@ async function userLang(env: Env, companyId: number): Promise<"en" | "es"> {
 export async function requestLoginLink(env: Env, origin: string, rawEmail: unknown, o: { lang?: unknown; welcome?: { company: string; credits: number } | null } = {}): Promise<string | undefined> {
   const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase().slice(0, 200) : "";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return undefined;
-  const user = await env.DB.prepare("SELECT id, company_id AS companyId FROM users WHERE email = ?").bind(email).first<{ id: number; companyId: number }>();
+  const user = await env.DB.prepare("SELECT u.id AS id, u.company_id AS companyId, c.name AS companyName FROM users u JOIN companies c ON c.id = u.company_id WHERE u.email = ?").bind(email).first<{ id: number; companyId: number; companyName: string }>();
   if (!user) return undefined;
 
   const recent = await env.DB.prepare(
@@ -86,7 +88,10 @@ export async function requestLoginLink(env: Env, origin: string, rawEmail: unkno
 
   const lang = o.lang === "es" || o.lang === "en" ? o.lang : await userLang(env, user.companyId);
   const link = `${origin}/api/auth/verify?token=${token}${lang === "es" ? "&lang=es" : ""}`;
-  const m = loginEmail(link, { lang, welcome: o.welcome ?? null });
+  // Only the newest link works: older unused links for this person stop working when a new one is asked for.
+  await env.DB.prepare("UPDATE login_tokens SET used_at = datetime('now') WHERE user_id = ? AND used_at IS NULL AND token_hash != ?").bind(user.id, await sha256Hex(token)).run().catch(() => null);
+  const when = new Intl.DateTimeFormat(lang === "es" ? "es-US" : "en-US", { timeZone: "America/Chicago", month: "2-digit", day: "2-digit", year: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date()) + " CT";
+  const m = loginEmail(link, { lang, welcome: o.welcome ?? null, company: user.companyName, email, when });
   const result = await sendLeadEmail(env, email, m.subject, m.text);
   // Local development only: print the link when no email key is set.
   if (result === "skipped" && env.DEV_LOG_LINKS === "1") console.log("DEV LOGIN LINK:", link);
@@ -114,6 +119,18 @@ export async function sessionDays(env: Env, userId: number, keep: boolean): Prom
   if (!keep) return SESSION_DAYS;
   const row = await env.DB.prepare("SELECT c.slug AS slug FROM users u JOIN companies c ON c.id = u.company_id WHERE u.id = ?").bind(userId).first<{ slug: string }>();
   return row?.slug === "paintersmax-master" ? SESSION_DAYS : KEEP_DAYS;
+}
+
+/** Who a sign-in link is for, without using it up (the Sign in page shows this so the person can tell). */
+export async function peekLoginLink(env: Env, token: string | null): Promise<{ email: string; company: string } | null> {
+  if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
+  const row = await env.DB.prepare(
+    "SELECT u.email AS email, c.name AS company FROM login_tokens t JOIN users u ON u.id = t.user_id JOIN companies c ON c.id = u.company_id WHERE t.token_hash = ? AND t.used_at IS NULL AND t.expires_at > ?",
+  )
+    .bind(await sha256Hex(token), new Date().toISOString())
+    .first<{ email: string; company: string }>()
+    .catch(() => null);
+  return row ?? null;
 }
 
 /** Opens a signed-in session for a user and returns the cookie that carries it. */
@@ -168,7 +185,9 @@ export function pickLang(requested: unknown, acceptLanguage: string | null): "en
   return /^es(-|;|$)/.test(first) ? "es" : "en";
 }
 
-export function signInLinkPage(token: string | null, state: "ready" | "bad", lang: "en" | "es" = "en"): Response {
+const escHtml = (v: string) => v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+export function signInLinkPage(token: string | null, state: "ready" | "bad", lang: "en" | "es" = "en", who?: { email: string; company: string } | null): Response {
   const ok = state === "ready" && !!token && /^[0-9a-f]{64}$/.test(token);
   const es = lang === "es";
   const other = es ? "en" : "es";
@@ -176,10 +195,10 @@ export function signInLinkPage(token: string | null, state: "ready" | "bad", lan
   const switchTxt = es ? "English" : "Español";
   const body = ok
     ? es
-      ? `<h1>Iniciar sesión en PaintersMax</h1>
+      ? `<h1>Iniciar sesión en PaintersMax</h1>${who ? `<p class="who">Va a entrar como <b>${escHtml(who.email)}</b><br>${escHtml(who.company)}</p>` : ""}
 <form method="post" action="/api/auth/verify"><input type="hidden" name="token" value="${token}"><input type="hidden" name="lang" value="${lang}"><label class="keep"><input type="checkbox" name="keep" value="1" checked> Mantener mi sesión abierta en este dispositivo (90 días)</label><button type="submit">Entrar</button></form>
 <p class="small">Este enlace funciona una vez y por 15 minutos.</p>`
-      : `<h1>Sign in to PaintersMax</h1>
+      : `<h1>Sign in to PaintersMax</h1>${who ? `<p class="who">You are signing in as <b>${escHtml(who.email)}</b><br>${escHtml(who.company)}</p>` : ""}
 <form method="post" action="/api/auth/verify"><input type="hidden" name="token" value="${token}"><input type="hidden" name="lang" value="${lang}"><label class="keep"><input type="checkbox" name="keep" value="1" checked> Keep me signed in on this device (90 days)</label><button type="submit">Sign in</button></form>
 <p class="small">This link works once and for 15 minutes.</p>`
     : es
@@ -192,7 +211,7 @@ export function signInLinkPage(token: string | null, state: "ready" | "bad", lan
   const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${es ? "Entrar" : "Sign in"} · PaintersMax</title>
 <style>body{margin:0;background:#F7F5F1;color:#0F1B2D;font:17px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
 main{background:#fff;border-radius:14px;padding:28px 24px;max-width:420px;width:100%;box-shadow:0 2px 16px rgba(15,27,45,.08);text-align:center}
-h1{font-size:24px;margin:0 0 8px}.keep{display:flex;gap:10px;align-items:center;justify-content:center;margin:16px 0 0;font-size:15px}.keep input{width:20px;height:20px}.small{font-size:14px;color:#5b6472}.sw{margin:18px 0 0;font-size:14px}.sw a{color:#5b6472}
+h1{font-size:24px;margin:0 0 8px}.who{margin:6px 0 0;font-size:16px}.keep{display:flex;gap:10px;align-items:center;justify-content:center;margin:16px 0 0;font-size:15px}.keep input{width:20px;height:20px}.small{font-size:14px;color:#5b6472}.sw{margin:18px 0 0;font-size:14px}.sw a{color:#5b6472}
 button,.btn{display:inline-block;margin:18px 0 8px;background:#0F1B2D;color:#fff;border:0;border-radius:10px;padding:14px 28px;font-size:18px;font-weight:600;text-decoration:none;cursor:pointer;min-width:220px}</style></head>
 <body><main>${body}<p class="sw"><a href="${switchHref}" lang="${other}">${switchTxt}</a></p></main></body></html>`;
   return new Response(html, { status: ok ? 200 : 400, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" } });

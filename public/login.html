@@ -12,6 +12,7 @@ button{margin-top:16px;width:100%;padding:12px;border:0;border-radius:6px;backgr
 .gbtn{display:block;text-align:center;padding:12px;border:1px solid #cfd5dc;border-radius:6px;color:#0F1B2D;text-decoration:none;font-weight:600;background:#fff}
 </style></head><body><main>
 <h1>Sign in</h1>
+<div id="already" style="display:none;background:#eef4ff;border-radius:6px;padding:10px;margin:8px 0;font-size:14px"><span id="alr"></span> <a href="/dashboard">Open Home</a> &middot; <a href="#" id="swc">Use another account</a></div>
 <div id="err" style="display:none;color:#b42318;background:#fdecea;border-radius:6px;padding:10px;margin:8px 0;font-size:14px"></div>
 <div id="g" style="display:none"><a class="gbtn" id="gl" href="/api/auth/google?keep=1">Sign in with Google</a><label style="display:flex;gap:8px;align-items:center;font-weight:400;margin:10px 0 0"><input type="checkbox" id="keep" checked style="width:18px;height:18px;margin:0"> <span>Keep me signed in on this device (90 days)</span></label><p style="text-align:center;margin:14px 0 0;color:#4A5568">or use an email link</p></div>
 <form id="f"><p>Enter your email and we'll send you a one-click sign-in link.</p>
@@ -25,6 +26,9 @@ const q=new URLSearchParams(location.search).get('error');if(q&&MSG[q]){const e=
 // Remember the page the painter was trying to open, so signing in takes them back there instead of Home.
 try{var nx=new URLSearchParams(location.search).get('next');if(!nx&&document.referrer){var ru=new URL(document.referrer);if(ru.origin===location.origin)nx=ru.pathname+ru.search;}
 if(nx&&/^\/[a-z0-9\-\/_.?=&%#]*$/i.test(nx)&&nx.indexOf('//')<0&&!/^\/(login|api|start|welcome)(\/|$|\?)/.test(nx)&&nx!=='/dashboard')localStorage.setItem('pm_next',JSON.stringify({p:nx,t:Date.now()}));}catch(e){}
+// This window may already be signed in. Say who, so one browser with several accounts is never a surprise.
+fetch('/api/me',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(u=>{if(!u||!u.email)return;var TT=window.pmT||function(x){return x};document.getElementById('alr').textContent=TT('This window is signed in as')+' '+u.email+(u.company?' ('+u.company+').':'.');document.getElementById('already').style.display='block';
+  document.getElementById('swc').onclick=function(e){e.preventDefault();fetch('/api/auth/logout',{method:'POST'}).then(()=>{document.getElementById('already').style.display='none';});};}).catch(()=>{});
 // Keep me signed in (D66): the Google link carries the choice. The email link asks again on the device that opens it.
 (function(){var k=document.getElementById('keep'),g=document.getElementById('gl');if(k&&g)k.addEventListener('change',function(){g.href='/api/auth/google'+(k.checked?'?keep=1':'');});})();
 // Remember the last email typed on this device, so the next sign-in is one tap.

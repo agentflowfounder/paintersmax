@@ -108,3 +108,28 @@ test("keep me signed in lasts 90 days for painters; admin logins and unchecked s
   const days = (Date.parse(String(f.inserts[0][2])) - Date.now()) / 86_400_000;
   assert.ok(days > 89.9 && days <= 90);
 });
+
+import { peekLoginLink } from "../src/auth.ts";
+
+test("the sign-in email says which company it is for, when it was asked for, and that only the newest link works", () => {
+  const en = loginEmail("https://x/l", { lang: "en", company: "Tyler Painters", email: "t@x.com", when: "12/15/2026, 1:46 PM CT" });
+  assert.match(en.text, /Account: Tyler Painters \(t@x\.com\)\. Asked for on 12\/15\/2026, 1:46 PM CT/);
+  assert.match(en.text, /Only the newest link works/);
+  assert.match(en.text, /Nobody can get in without this link/);
+  const es = loginEmail("https://x/l", { lang: "es", company: "Tyler Painters", email: "t@x.com", when: "15/12/2026 1:46 PM CT" });
+  assert.match(es.subject, /enlace de acceso/);
+  assert.match(es.text, /Cuenta: Tyler Painters/);
+  assert.doesNotMatch(es.text, /Account:/);
+});
+
+test("the Sign in page names the account (escaped) and a bad link shows nothing about anyone", async () => {
+  const t = "a".repeat(64);
+  const html = await signInLinkPage(t, "ready", "en", { email: "t@x.com", company: "Tyler <b>Painters</b>" }).text();
+  assert.match(html, /You are signing in as <b>t@x\.com<\/b>/);
+  assert.match(html, /Tyler &lt;b&gt;Painters&lt;\/b&gt;/);
+  const es = await signInLinkPage(t, "ready", "es", { email: "t@x.com", company: "Tyler" }).text();
+  assert.match(es, /Va a entrar como/);
+  const bad = await signInLinkPage(null, "bad", "en", { email: "t@x.com", company: "Tyler" }).text();
+  assert.doesNotMatch(bad, /t@x\.com/);
+  assert.equal(await peekLoginLink({} as any, "not-a-token"), null);
+});

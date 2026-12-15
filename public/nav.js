@@ -91,6 +91,23 @@
     });
     // Admin logins get an Admin link in the Help corner (everyone else never sees it).
     fetch('/api/me', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (u) {
+      // Who is signed in, on every app screen (Rogelio, 12/15/2026: with several accounts he could not tell which one he was in).
+      if (u && u.email && !document.getElementById('pm_who') && !document.getElementById('me')) {
+        var who = document.createElement('div');
+        who.id = 'pm_who';
+        var st2 = document.createElement('style');
+        st2.textContent = '#pm_who{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:center;padding:6px 12px;background:#eee9de;color:#0F1B2D;font-size:13px;line-height:1.3}#pm_who b{font-weight:700}#pm_who button{border:1px solid rgba(15,27,45,.3);background:#fff;color:#0F1B2D;border-radius:999px;padding:4px 10px;font-size:13px;font-weight:600;cursor:pointer}';
+        document.head.appendChild(st2);
+        var t1 = document.createElement('span'); t1.textContent = T('Signed in as') + ' ';
+        var t2 = document.createElement('b'); t2.textContent = u.email;
+        t1.appendChild(t2);
+        if (u.company) t1.appendChild(document.createTextNode(' \u00b7 ' + u.company));
+        var sw = document.createElement('button'); sw.type = 'button'; sw.textContent = T('Switch account');
+        sw.addEventListener('click', function () { fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).then(function () { location.href = '/login'; }, function () { location.href = '/login'; }); });
+        who.appendChild(t1); who.appendChild(sw);
+        var nv = document.getElementById('pm_nav');
+        if (nv && nv.parentNode) nv.parentNode.insertBefore(who, nv.nextSibling);
+      }
       if (u && u.admin) { var m = document.getElementById('pm_help'); if (m) m.insertAdjacentHTML('beforeend', a(['/admin', 'Admin'])); }
       // Pages that open fully on Contractor and Commercial get a small plan tag for Free and Local Pro. They stay open to read about.
       if (u && (u.plan === 'free' || u.plan === 'starter')) {
