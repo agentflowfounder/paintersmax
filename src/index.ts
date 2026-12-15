@@ -30,7 +30,7 @@ import { handleWordList } from "./wordlist.ts";
 import { handleSamples } from "./samples.ts";
 import { syncTierDemos } from "./tierdemos.ts";
 import { adminActor } from "./adminroles.ts";
-import { endSession, getSessionUser, hasSessionCookie, peekLoginLink, pickLang, requestLoginLink, signInLinkPage, verifyLoginLink } from "./auth.ts";
+import { endSession, getSessionUser, hasSessionCookie, peekLoginLink, refreshSession, pickLang, requestLoginLink, signInLinkPage, verifyLoginLink } from "./auth.ts";
 import { clientIp, crossSiteWrite, visitorKey } from "./guard.ts";
 import { companyInbox, sendCustomerEmail, sendLeadEmail } from "./email.ts";
 import { priceRange } from "./pricing.ts";
@@ -769,7 +769,12 @@ async function mainAnswer(request: Request, env: Env, ctx: ExecutionContext, pat
     }
     if (pathname === "/api/me") {
       const user = await getSessionUser(env, request);
-      return user ? json({ email: user.email, company: user.companyName, admin: !!(await adminActor(env, request).catch(() => null)), plan: await companyPlan(env, user.companyId).catch(() => "free") }) : json({ error: "Not signed in." }, 401);
+      if (!user) return json({ error: "Not signed in." }, 401);
+      const res = json({ email: user.email, company: user.companyName, admin: !!(await adminActor(env, request).catch(() => null)), plan: await companyPlan(env, user.companyId).catch(() => "free") });
+      // Using the app keeps you signed in: push the end date out again (at most once a day).
+      const fresh = await refreshSession(env, request).catch(() => null);
+      if (fresh) res.headers.append("set-cookie", fresh);
+      return res;
     }
     if (pathname === "/api/usage/consume" && request.method === "POST") {
       try {
@@ -778,6 +783,13 @@ async function mainAnswer(request: Request, env: Env, ctx: ExecutionContext, pat
         console.error("consume failed", String(err));
         return json({ error: "Something went wrong." }, 500);
       }
+    }
+    // Same for the sign-in page: already signed in means straight to Home or the ?next page (/login?stay=1 shows the form).
+    if (pathname === "/login" && request.method === "GET" && hasSessionCookie(request) && !new URL(request.url).searchParams.has("stay")) {
+      const who = await getSessionUser(env, request).catch(() => null);
+      const nx = new URL(request.url).searchParams.get("next") ?? "";
+      const to = /^\/[a-z0-9\-\/]*$/i.test(nx) && !nx.startsWith("//") && !nx.startsWith("/login") ? nx : "/dashboard";
+      if (who) return new Response(null, { status: 302, headers: { location: to, "cache-control": "no-store" } });
     }
     // Phone first (Rogelio 12/15): a signed-in painter who opens paintersmax.app lands in the app, not on the sales page
     // with its "Sign in" button (that felt like a sign-in loop). /?site=1 still shows the sales page. No cookie: unchanged.
