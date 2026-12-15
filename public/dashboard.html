@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><link rel="icon" type="image/svg+xml" href="/favicon.svg"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en"><head><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#1f3a5f"><meta name="apple-mobile-web-app-capable" content="yes"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Home - PaintersMax</title><script src="/i18n.js" data-app></script>
 <style>
 body{font-family:Inter,system-ui,sans-serif;background:#F7F5F1;color:#0F1B2D;margin:0}
@@ -92,7 +92,7 @@ const usd=c=>c==null?'':'$'+Math.round(c/100).toLocaleString('en-US');
   const r=await fetch('/api/leads');
   if(r.status===401){location.href='/login';return;}
   // Right after sign-in: go back to the page the painter first asked for (saved on the sign-in page, good for one hour).
-  try{const nx=JSON.parse(localStorage.getItem('pm_next')||'null');localStorage.removeItem('pm_next');if(nx&&nx.p&&Date.now()-nx.t<3600000&&location.pathname==='/dashboard'&&!location.hash&&document.referrer.indexOf('/login')<0){location.replace(nx.p);return;}}catch(e){}
+  try{const nx=JSON.parse(localStorage.getItem('pm_next')||'null');localStorage.removeItem('pm_next');if(nx&&nx.p&&!/^\/(\?|#|$)/.test(nx.p)&&Date.now()-nx.t<3600000&&location.pathname==='/dashboard'&&!location.hash&&document.referrer.indexOf('/login')<0){location.replace(nx.p);return;}}catch(e){}
   const j=await r.json();
   document.getElementById('co').textContent=j.company;
   const me=await (await fetch('/api/me')).json(); document.getElementById('me').textContent=me.email;

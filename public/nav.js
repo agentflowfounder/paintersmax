@@ -85,6 +85,9 @@
 
     // The browser tab icon, the voice recorder and the Ask button come with the menu, so every app page has them.
     if (!document.querySelector('link[rel~="icon"]')) { var ic = document.createElement('link'); ic.rel = 'icon'; ic.type = 'image/svg+xml'; ic.href = '/favicon.svg'; document.head.appendChild(ic); }
+    // Phone first: "Add to Home Screen" from any app page makes a PaintersMax icon that opens straight into the app.
+    if (!document.querySelector('link[rel="manifest"]')) { var mf = document.createElement('link'); mf.rel = 'manifest'; mf.href = '/manifest.webmanifest'; document.head.appendChild(mf); }
+    if (!document.querySelector('link[rel="apple-touch-icon"]')) { var at = document.createElement('link'); at.rel = 'apple-touch-icon'; at.href = '/apple-touch-icon.png'; document.head.appendChild(at); }
     ['/voice.js', '/speak.js', '/livevoice.js', '/ask.js', '/logo-apply.js'].forEach(function (src) {
       if (document.querySelector('script[src="' + src + '"]')) return;
       var sc = document.createElement('script'); sc.src = src; sc.async = false; document.body.appendChild(sc);
