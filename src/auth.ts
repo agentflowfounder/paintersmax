@@ -165,6 +165,27 @@ export async function getSessionUser(env: Env, request: Request): Promise<Sessio
   return row ?? null;
 }
 
+/**
+ * Stay signed in while you use it (Rogelio 12/15/2026). Each app visit (the menu asks /api/me) pushes the end date out
+ * again, so a painter who opens the app at least once in 90 days (admins: 14) never has to sign in again.
+ * Returns a fresh cookie, or null when nothing needs to change (at most one write a day per device).
+ */
+export async function refreshSession(env: Env, request: Request): Promise<string | null> {
+  const token = readCookie(request.headers.get("cookie"), SESSION_COOKIE);
+  if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
+  const hash = await sha256Hex(token);
+  const row = await env.DB.prepare("SELECT expires_at FROM sessions WHERE token_hash = ? AND expires_at > ?").bind(hash, new Date().toISOString()).first<{ expires_at: string }>();
+  if (!row) return null;
+  const left = Date.parse(row.expires_at) - Date.now();
+  const days = slideDays(left);
+  if (left > (days - 1) * 86_400_000) return null;
+  await env.DB.prepare("UPDATE sessions SET expires_at = ? WHERE token_hash = ?").bind(inFuture(days * 86_400_000), hash).run();
+  return `${SESSION_COOKIE}=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${days * 86400}`;
+}
+
+/** A session with more than 14 days left was a "keep me signed in" one (90 days); otherwise it is a 14-day one. */
+export const slideDays = (msLeft: number): number => (msLeft > SESSION_DAYS * 86_400_000 + 3_600_000 ? KEEP_DAYS : SESSION_DAYS);
+
 export async function endSession(env: Env, request: Request): Promise<string> {
   const token = readCookie(request.headers.get("cookie"), SESSION_COOKIE);
   if (token) await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(await sha256Hex(token)).run();
@@ -187,6 +208,17 @@ export function pickLang(requested: unknown, acceptLanguage: string | null): "en
 
 const escHtml = (v: string) => v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
+/**
+ * One tap less (Rogelio 12/15/2026: "when the user logs in they stay logged in"). When the link is opened in the SAME
+ * browser that asked for it (the sign-in page left a 20-minute mark and the email matches), the page signs in by itself.
+ * An email scanner or another device has no such mark, so it still needs the Sign in tap and cannot use up the link.
+ */
+function autoGo(who: { email: string } | null | undefined, busy: string): string {
+  if (!who) return "";
+  const em = JSON.stringify(who.email.toLowerCase()).replace(/</g, "\\u003c");
+  return `<script>(function(){try{var t=+localStorage.getItem('pm_link_at')||0,e=localStorage.getItem('pm_last_email');if(Date.now()-t<1200000&&e===${em}){localStorage.removeItem('pm_link_at');var f=document.querySelector('form'),b=f.querySelector('button');b.textContent=${JSON.stringify(busy)};b.disabled=true;f.submit();}}catch(x){}})();</script>`;
+}
+
 export function signInLinkPage(token: string | null, state: "ready" | "bad", lang: "en" | "es" = "en", who?: { email: string; company: string } | null): Response {
   const ok = state === "ready" && !!token && /^[0-9a-f]{64}$/.test(token);
   const es = lang === "es";
@@ -197,10 +229,10 @@ export function signInLinkPage(token: string | null, state: "ready" | "bad", lan
     ? es
       ? `<h1>Iniciar sesión en PaintersMax</h1>${who ? `<p class="who">Va a entrar como <b>${escHtml(who.email)}</b><br>${escHtml(who.company)}</p>` : ""}
 <form method="post" action="/api/auth/verify"><input type="hidden" name="token" value="${token}"><input type="hidden" name="lang" value="${lang}"><label class="keep"><input type="checkbox" name="keep" value="1" checked> Mantener mi sesión abierta en este dispositivo (90 días)</label><button type="submit">Entrar</button></form>
-<p class="small">Este enlace funciona una vez y por 15 minutos.</p>`
+<p class="small">Este enlace funciona una vez y por 15 minutos.</p>${autoGo(who, "Entrando…")}`
       : `<h1>Sign in to PaintersMax</h1>${who ? `<p class="who">You are signing in as <b>${escHtml(who.email)}</b><br>${escHtml(who.company)}</p>` : ""}
 <form method="post" action="/api/auth/verify"><input type="hidden" name="token" value="${token}"><input type="hidden" name="lang" value="${lang}"><label class="keep"><input type="checkbox" name="keep" value="1" checked> Keep me signed in on this device (90 days)</label><button type="submit">Sign in</button></form>
-<p class="small">This link works once and for 15 minutes.</p>`
+<p class="small">This link works once and for 15 minutes.</p>${autoGo(who, "Signing you in…")}`
     : es
       ? `<h1>Este enlace de acceso ya no funciona</h1>
 <p>Los enlaces funcionan una vez y por 15 minutos. Pida uno nuevo y use el correo más reciente.</p>
