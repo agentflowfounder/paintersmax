@@ -1,3 +1,4 @@
+import { handleExplain } from "./explain.ts";
 import { handleQuoteFormAdmin } from "./quoteformadmin.ts";
 import { BLOCK_TEXT, checkQuote, cleanAnswers, logActivity, sizeFlag, turnstileOk } from "./quoteguard.ts";
 import { driveFrom, driveText, homeBase } from "./drive.ts";
@@ -1199,6 +1200,14 @@ async function mainAnswer(request: Request, env: Env, ctx: ExecutionContext, pat
         return json({ error: "Something went wrong." }, 500);
       }
     }
+    if (pathname === "/api/explain") {
+      try {
+        return await handleExplain(request, env);
+      } catch (err) {
+        console.error("explain failed", String(err));
+        return json({ error: "Something went wrong." }, 500);
+      }
+    }
     if (pathname === "/api/help") {
       try {
         return await handleHelp(request, env);
@@ -1358,6 +1367,7 @@ async function mainAnswer(request: Request, env: Env, ctx: ExecutionContext, pat
         return json({ error: "Something went wrong." }, 500);
       }
     }
+    if (pathname.startsWith("/explain/") && request.method === "GET") return env.ASSETS.fetch(new URL("/explain", request.url));
     if (pathname.startsWith("/coi/") && request.method === "GET") return env.ASSETS.fetch(new URL("/coi", request.url));
     if (pathname === "/api/insurance") {
       try {
