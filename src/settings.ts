@@ -12,6 +12,8 @@ export interface CompanySettings {
   formVideo?: string;
   /** and a short welcome line the assistant says first. */
   formWelcome?: string;
+  /** The AI voice the painter picked (src/voice.ts VOICES id, e.g. "el:Sarah"). Their plan decides if it plays. */
+  voice?: string;
   /** Price per sq ft: [low, high] for each job type. Missing types use the platform defaults. */
   rates?: Partial<Record<JobType, [number, number]>>;
 }
@@ -37,6 +39,7 @@ export function sanitize(input: any): CompanySettings {
   if (typeof input?.formBg === "string" && (/^\/site-photo\/\d{1,9}\/[a-f0-9]{12,32}$/.test(input.formBg) || /^https:\/\/[^\s"'<>()]{3,300}$/.test(input.formBg))) out.formBg = input.formBg;
   const yt = parseYouTube(input?.formVideo);
   if (yt) out.formVideo = yt.id;
+  if (typeof input?.voice === "string" && /^(aura|el):[A-Za-z]{2,20}$/.test(input.voice)) out.voice = input.voice;
   if (typeof input?.formWelcome === "string" && input.formWelcome.trim()) out.formWelcome = input.formWelcome.replace(/\s+/g, " ").trim().slice(0, 200);
   if (input?.rates && typeof input.rates === "object") {
     const rates: NonNullable<CompanySettings["rates"]> = {};

@@ -7,6 +7,8 @@
   "compatibility_flags": ["nodejs_compat"],
   // Headless browser used to turn documents into real PDFs. Needs the Workers Paid plan.
   "browser": { "binding": "BROWSER" },
+  // Workers AI: the natural AI voice for Local Pro (src/voice.ts). Billed per use on the Cloudflare account.
+  "ai": { "binding": "AI" },
   "assets": {
     "directory": "./public",
     // Any address that is not a page shows public/404.html (our own friendly "page not found").
@@ -54,6 +56,7 @@
       }
     ],
     "r2_buckets": [{ "binding": "FILES", "bucket_name": "paintersmax-files-preview" }],
-    "browser": { "binding": "BROWSER" }
+    "browser": { "binding": "BROWSER" },
+    "ai": { "binding": "AI" }
   }
 }
