@@ -7,7 +7,7 @@
   var ME = null, CACHE = {};
   var TABS = [
     ['clients', 'Clients', 'clients'], ['subs', 'Subscriptions', 'subscriptions'], ['credits', 'Credits', 'credits'], ['starter', 'Starter campaign', 'credits'], ['aihealth', 'AI health', 'credits'], ['limits', 'Plan limits', 'settings'], ['promos', 'Promotions', 'promos'],
-    ['research', 'Research', 'research'], ['feedback', 'Feedback', 'feedback'], ['domains', 'Domains', 'domains'], ['sites', 'Websites', 'sites'],
+    ['research', 'Research', 'research'], ['feedback', 'Feedback', 'feedback'], ['broadcasts', 'Broadcasts', 'broadcasts'], ['domains', 'Domains', 'domains'], ['sites', 'Websites', 'sites'],
     ['content', 'Help guide', 'content'], ['launch', 'Launch checklist', 'settings'], ['settings', 'Settings', 'settings'], ['security', 'Team and audit log', 'security'],
   ];
   var DOOR = { free: 'Free', launch: 'Local Pro', grow: 'Contractor', signature: 'Commercial' };
@@ -617,6 +617,76 @@
     }).catch(function (x) { box.textContent = x ? x.message : ''; });
   }
 
+  // ------------------------------------------------------------- broadcasts (master admin and God Mode only)
+  function broadcastsLoad() {
+    var box = $('bc_box');
+    api('/api/admin?broadcasts=1').then(function (v) {
+      var edit = v.broadcasts.filter(function (b) { return b.id === CACHE.bcEdit && b.status === 'draft'; })[0] || null;
+      var st = v.settings;
+      var ch = function (id, on, label) { return '<label style="display:inline-block;margin-right:14px;font-weight:600"><input type="checkbox" style="width:auto;margin-right:6px" id="' + id + '"' + (on ? ' checked' : '') + '> ' + esc(T(label)) + '</label>'; };
+      var h = '<div class="card"><h3>' + esc(T('Email switch')) + '</h3>' +
+        '<p>' + (st.emailsOn ? pill(T('Broadcast emails are ON'), 'green') : pill(T('Broadcast emails are OFF'), 'gold')) + (st.setOn ? ' <small>' + esc(st.setBy) + ', ' + esc(d(st.setOn)) + '</small>' : '') + '</p>' +
+        '<small>' + esc(T('Off: you can still save drafts, send a test to yourself and show Home screen notices, but no client is emailed.')) + ' ' + esc(T('Never emailed: clients who unsubscribed, clients marked Do not contact, test accounts, and cancelled or refunded clients. Each inbox gets at most one PaintersMax email a day that is not urgent.')) + '</small>' +
+        (v.god ? '<div style="margin-top:8px"><button class="btn sm" id="bs_flip">' + esc(T(st.emailsOn ? 'Turn broadcast emails off' : 'Turn broadcast emails on')) + '</button> <small>' + esc(T('Only God Mode can do this.')) + '</small></div>' : '<div><small>' + esc(T('Only God Mode can turn broadcast emails on or off.')) + '</small></div>') +
+        '<details style="margin-top:8px"><summary>' + esc(T('The footer every email ends with')) + '</summary><pre style="white-space:pre-wrap;font:inherit;font-size:13px;background:#f6f4ef;padding:10px;border-radius:8px">' + esc(v.footer.en) + '</pre></details></div>';
+      h += '<div class="card"><h3>' + esc(T(edit ? 'Edit this draft' : 'New broadcast')) + '</h3>' +
+        '<label>' + esc(T('Name (the team sees this, clients do not)')) + '</label><input id="bc_title" maxlength="100" value="' + esc(edit ? edit.title : '') + '">' +
+        '<label>' + esc(T('Subject (English)')) + '</label><input id="bc_subj" maxlength="120" value="' + esc(edit ? edit.subject : '') + '">' +
+        '<label>' + esc(T('Message (English)')) + '</label><textarea id="bc_body" rows="5" maxlength="4000">' + esc(edit ? edit.body : '') + '</textarea>' +
+        '<details' + (edit && edit.bodyEs ? ' open' : '') + '><summary>' + esc(T('Spanish version (optional). Clients who use the app in Spanish get this one.')) + '</summary>' +
+        '<label>' + esc(T('Subject (Spanish)')) + '</label><input id="bc_subjes" maxlength="120" value="' + esc(edit ? edit.subjectEs : '') + '">' +
+        '<label>' + esc(T('Message (Spanish)')) + '</label><textarea id="bc_bodyes" rows="5" maxlength="4000">' + esc(edit ? edit.bodyEs : '') + '</textarea></details>' +
+        '<div class="g2"><div><label>' + esc(T('Who gets it')) + '</label><select id="bc_who">' + v.who.map(function (k) { return '<option value="' + k + '"' + (edit && edit.who === k ? ' selected' : '') + '>' + esc(T(v.whoLabels[k])) + '</option>'; }).join('') + '</select></div>' +
+        '<div><label>' + esc(T('Only these plans (none ticked = all plans)')) + '</label>' + v.doors.map(function (k) { return '<label style="display:inline-block;margin-right:10px;font-weight:400"><input type="checkbox" style="width:auto;margin-right:4px" name="bc_door" value="' + k + '"' + (edit && edit.doors.indexOf(k) >= 0 ? ' checked' : '') + '> ' + doorName(k) + '</label>'; }).join('') + '</div></div>' +
+        '<div style="margin-top:10px">' + ch('bc_email', edit ? edit.email : true, 'Send by email') + ch('bc_banner', edit ? edit.banner : true, 'Show on their Home screen') + '</div>' +
+        '<label>' + esc(T('Home screen notice: last day it shows')) + '</label><input id="bc_until" type="date" min="' + esc(v.today) + '" style="max-width:220px" value="' + esc(edit ? edit.bannerUntil : '') + '">' +
+        '<div style="margin-top:10px"><button class="btn" id="bc_save">' + esc(T('Save draft')) + '</button>' + (edit ? ' <a class="btn gray" href="#broadcasts" id="bc_cancel">' + esc(T('Cancel')) + '</a>' : '') + '</div></div>';
+      h += '<div class="card"><h3>' + esc(T('Broadcasts')) + '</h3>' + (v.broadcasts.length ? v.broadcasts.map(function (b) {
+        var how = (b.email ? T('Email') : '') + (b.email && b.banner ? ' + ' : '') + (b.banner ? T('Home screen') + ' ' + T('until') + ' ' + d(b.bannerUntil) : '');
+        var top = '<div style="border-top:1px solid #eee;padding:12px 0"><b>' + esc(b.title) + '</b> ' + pill(T(b.status === 'draft' ? 'Draft' : b.status === 'sending' ? 'Sending' : 'Sent'), b.status === 'sent' ? 'green' : b.status === 'sending' ? 'gold' : '') +
+          '<div><small>' + esc(T(v.whoLabels[b.who])) + (b.doors.length ? ' (' + b.doors.map(doorName).join(', ') + ')' : '') + ' · ' + esc(how) + '</small></div>' +
+          '<div class="card" style="margin:8px 0;border-left:4px solid #E8A33D;background:#fff8e6"><b>' + esc(b.subject) + '</b><div style="white-space:pre-wrap">' + esc(b.body) + '</div></div>';
+        if (b.status === 'draft') {
+          var sk = b.skipped;
+          top += (b.email ? '<div><b>' + esc(T('Reaches')) + ' ' + b.reach + ' ' + esc(T('clients by email')) + '</b>' + (sk ? ' <small>(' + esc(T('left out')) + ': ' + sk.unsubscribed + ' ' + esc(T('unsubscribed')) + ', ' + sk.noContact + ' ' + esc(T('do not contact')) + ', ' + sk.test + ' ' + esc(T('test accounts')) + ', ' + sk.noEmail + ' ' + esc(T('no email')) + ')</small>' : '') + '</div>' : '') +
+            '<div style="margin-top:6px"><button class="btn sm gray" data-bce="' + esc(b.id) + '">' + esc(T('Edit')) + '</button> ' + (b.email ? '<button class="btn sm gray" data-bct="' + esc(b.id) + '">' + esc(T('Send test to me')) + '</button> ' : '') + '<button class="btn sm gray" data-bcd="' + esc(b.id) + '">' + esc(T('Delete draft')) + '</button></div>' +
+            '<div style="margin-top:8px">' + (b.email ? '<label>' + esc(T('To send, type how many clients it reaches')) + '</label><input data-bcc="' + esc(b.id) + '" inputmode="numeric" style="max-width:120px"> ' : '') +
+            '<button class="btn sm" data-bcs="' + esc(b.id) + '"' + (b.email && !st.emailsOn ? ' disabled title="' + esc(T('Broadcast emails are OFF')) + '"' : '') + '>' + esc(T(b.email ? 'Send now' : 'Show it now')) + '</button></div>';
+        } else {
+          top += '<small>' + esc(T('Started')) + ' ' + esc(d(b.sentOn)) + ' · ' + esc(b.sentBy) + (b.email ? ' · ' + b.progress.emailed + ' ' + esc(T('emailed')) + (b.progress.failed ? ', ' + b.progress.failed + ' ' + esc(T('failed')) : '') + ' / ' + b.audienceAtSend : '') + '</small>' +
+            (b.status === 'sending' ? ' <button class="btn sm" data-bcs="' + esc(b.id) + '">' + esc(T('Continue sending')) + '</button>' : '') +
+            (b.banner && b.bannerUntil >= v.today ? ' <button class="btn sm gray" data-bcn="' + esc(b.id) + '">' + esc(T('Stop the Home screen notice')) + '</button>' : '');
+        }
+        return top + '</div>';
+      }).join('') : '<small>' + esc(T('No broadcasts yet.')) + '</small>') + '</div>';
+      box.innerHTML = h;
+      var all = function (sel, fn) { [].forEach.call(box.querySelectorAll(sel), fn); };
+      var form = function () { return { id: edit ? edit.id : undefined, title: $('bc_title').value, subject: $('bc_subj').value, subjectEs: $('bc_subjes').value, body: $('bc_body').value, bodyEs: $('bc_bodyes').value, who: $('bc_who').value, doors: [].map.call(box.querySelectorAll('input[name=bc_door]:checked'), function (x) { return x.value; }), email: $('bc_email').checked, banner: $('bc_banner').checked, bannerUntil: $('bc_until').value }; };
+      if ($('bs_flip')) $('bs_flip').onclick = function () { post({ action: 'broadcast_settings', emailsOn: !st.emailsOn }).then(function () { ok('Saved.'); broadcastsLoad(); }).catch(bad); };
+      $('bc_save').onclick = function () { post({ action: 'broadcast_save', broadcast: form() }).then(function () { CACHE.bcEdit = null; ok('Draft saved.'); broadcastsLoad(); }).catch(bad); };
+      if ($('bc_cancel')) $('bc_cancel').onclick = function () { CACHE.bcEdit = null; broadcastsLoad(); };
+      all('[data-bce]', function (b) { b.onclick = function () { CACHE.bcEdit = b.getAttribute('data-bce'); broadcastsLoad(); window.scrollTo(0, 0); }; });
+      all('[data-bct]', function (b) { b.onclick = function () { b.disabled = true; post({ action: 'broadcast_test', id: b.getAttribute('data-bct') }).then(function () { b.disabled = false; ok('Test email sent to you.'); }).catch(function (x) { b.disabled = false; bad(x); }); }; });
+      all('[data-bcd]', function (b) { b.onclick = function () { post({ action: 'broadcast_delete', id: b.getAttribute('data-bcd') }).then(function () { ok('Deleted.'); broadcastsLoad(); }).catch(bad); }; });
+      all('[data-bcn]', function (b) { b.onclick = function () { post({ action: 'broadcast_end', id: b.getAttribute('data-bcn') }).then(function () { ok('Saved.'); broadcastsLoad(); }).catch(bad); }; });
+      all('[data-bcs]', function (b) {
+        b.onclick = function () {
+          var id = b.getAttribute('data-bcs'), inp = box.querySelector('[data-bcc="' + id + '"]');
+          var step = function (confirmN) {
+            b.disabled = true;
+            post({ action: 'broadcast_send', id: id, confirm: confirmN }).then(function (r) {
+              if (r.remaining > r.waitingTomorrow) { msg(T('Sending...') + ' ' + r.remaining + ' ' + T('left'), true); step(undefined); return; }
+              if (r.remaining > 0) msg(r.waitingTomorrow + ' ' + T('clients already got a PaintersMax email today. Press Continue sending tomorrow.'), true);
+              else ok('Done.');
+              broadcastsLoad();
+            }).catch(function (x) { b.disabled = false; bad(x); });
+          };
+          step(inp ? Number(inp.value) : 0);
+        };
+      });
+    }).catch(function (x) { box.textContent = x ? x.message : ''; });
+  }
+
   var LOAD = {
     clients: function () { clientsLoad(); exceptionsLoad(); if (typeof load === 'function') load(); },
     client: clientLoad,
@@ -633,6 +703,7 @@
     launch: launchLoad,
     settings: function () { logoPermLoad(); samplesLoad(); ['tkLoad', 'mkLoad', 'mLoad', 'ntLoad', 'amLoad'].forEach(function (f) { if (typeof window[f] === 'function') window[f](); }); },
     security: securityLoad,
+    broadcasts: broadcastsLoad,
   };
 
   // The old plan switch and add-client buttons in admin.html refresh the new client views too.

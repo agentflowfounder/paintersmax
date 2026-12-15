@@ -6,6 +6,7 @@ import { envelopeUse, forgetClientModel, FEATURE_GROUP, GROUP_LABELS, GROUPS, lo
 import { adminFeedbackAct, adminFeedbackList, feedbackForCompany, saveQuick } from "./feedback.ts";
 import { checkNames, findNames, parseNames } from "./domainsearch.ts";
 import { decideHeld, domainQueue, loadHeld, saveHeld } from "./helddomains.ts";
+import { audienceRows, deleteBroadcast, endNotice, FOOTER, loadBroadcasts, loadSettings, progressView, saveBroadcast, saveSettings, sendBatch, sendTest, WHO, WHO_LABELS } from "./broadcasts.ts";
 import { blobsWithPrefix, readBlob, str, updateBlob, writeBlob } from "./kv.ts";
 import { ALERT_KEY, readAlert } from "./aialert.ts";
 import { BLIND_KEY, BLIND_TOOLS, readBlind, runBlindTest, scoreBlindTest } from "./blindtest.ts";
@@ -179,7 +180,7 @@ export async function adminView(env: Env, actor: AdminActor, url: URL, today: st
     await logAudit(env, actor, "backup_download", { companyId: null, detail: b.filename });
     return { area: "security", csv: b.json, filename: b.filename, type: "application/json" };
   }
-  if (q.get("me") === "1") return { area: "clients", data: { email: actor.email, role: actor.role, see: PERMS[actor.role].see, change: PERMS[actor.role].change, limits: ROLE_LIMITS[actor.role] } };
+  if (q.get("me") === "1") return { area: "clients", data: { email: actor.email, role: actor.role, god: !!actor.god, see: PERMS[actor.role].see, change: PERMS[actor.role].change, limits: ROLE_LIMITS[actor.role] } };
   if (q.has("client")) return { area: "clients", data: await clientPage(env, actor, q.get("client"), today) };
   if (q.get("signups") === "1") return { area: "clients", data: await signupsThisWeek(env, today) };
   if (q.get("clients") === "1") return { area: "clients", data: { clients: await clientList(env, today), flags: FLAGS, doors: DOORS } };
@@ -243,6 +244,15 @@ export async function adminView(env: Env, actor: AdminActor, url: URL, today: st
   // Domain name search (D42): look up names to suggest with a demo. Read only, never buys.
   if (q.has("domainsearch")) return { area: "domains", data: await findNames(env, q.get("domainsearch"), q.get("city") ?? "") };
   if (q.has("domaincheck")) return { area: "domains", data: await checkNames(env, parseNames(q.get("domaincheck"))) };
+  if (q.get("broadcasts") === "1") {
+    const [list, settings] = await Promise.all([loadBroadcasts(env), loadSettings(env)]);
+    const out = [];
+    for (const b of list.slice(0, 50)) {
+      const a = b.status === "draft" && b.email ? await audienceRows(env, b, today) : null;
+      out.push({ ...b, reach: a ? a.rows.length : b.audienceAtSend, skipped: a ? a.skipped : null, progress: b.status === "draft" ? null : await progressView(env, b.id) });
+    }
+    return { area: "broadcasts", data: { broadcasts: out, settings, god: !!actor.god, who: WHO, whoLabels: WHO_LABELS, doors: DOORS, footer: FOOTER, today } };
+  }
   if (q.get("team") === "1") return { area: "security", data: { team: await teamView(env) } };
   if (q.get("audit") === "1") {
     const company = Number(q.get("company"));
@@ -265,6 +275,7 @@ export const ACT_AREAS: Record<string, Area> = {
   held_save: "domains", held_decide: "domains",
   team_set: "security", samples_set: "settings", logoperm_set: "settings", launch_tick: "settings",
   ai_alert_set: "credits", blind_run: "credits", blind_pick: "credits",
+  broadcast_save: "broadcasts", broadcast_delete: "broadcasts", broadcast_test: "broadcasts", broadcast_send: "broadcasts", broadcast_end: "broadcasts", broadcast_settings: "broadcasts",
 };
 
 export async function adminAct(env: Env, actor: AdminActor, b: any, today: string): Promise<ActResult> {
@@ -415,6 +426,34 @@ export async function adminAct(env: Env, actor: AdminActor, b: any, today: strin
     case "held_decide": {
       const r = await decideHeld(env, b);
       return r.ok ? { ok: true, companyId: r.result?.companyId ?? null, detail: `${r.result?.name} ${b.decision}${b.expiresOn ? ` to ${b.expiresOn}` : ""}` } : fail(r.error);
+    }
+    case "broadcast_save": {
+      const r = await saveBroadcast(env, b.broadcast ?? {}, actor.email, today);
+      return r.ok ? { ok: true, data: { broadcast: r.broadcast }, detail: `saved "${r.broadcast.title}" (${r.broadcast.who})` } : fail(r.error);
+    }
+    case "broadcast_delete": {
+      const r = await deleteBroadcast(env, b.id);
+      return r.ok ? { ok: true, detail: `deleted draft "${r.broadcast.title}"` } : fail(r.error);
+    }
+    case "broadcast_test": {
+      const r = await sendTest(env, b.id, actor.email);
+      return r.ok ? { ok: true, data: { count: r.count }, detail: `test to ${actor.email}` } : fail(r.error);
+    }
+    case "broadcast_send": {
+      if (actor.role !== "owner") return fail("Only a master admin can send a broadcast.", 403);
+      const r = await sendBatch(env, b, actor.email, today);
+      return r.ok
+        ? { ok: true, data: { broadcast: r.broadcast, remaining: r.remaining, sentNow: r.sentNow, waitingTomorrow: r.waitingTomorrow }, detail: `${r.broadcast.title}: ${r.sentNow} emailed now, ${r.remaining} left, ${r.broadcast.status}` }
+        : fail(r.error);
+    }
+    case "broadcast_end": {
+      const r = await endNotice(env, b.id, today);
+      return r.ok ? { ok: true, detail: `ended Home notice "${r.broadcast.title}"` } : fail(r.error);
+    }
+    case "broadcast_settings": {
+      if (!actor.god) return fail("Only God Mode can switch broadcast emails on or off.", 403);
+      const r = await saveSettings(env, b, actor.email, today);
+      return r.ok ? { ok: true, data: { settings: r.settings }, detail: `broadcast emails ${r.settings.emailsOn ? "ON" : "OFF"}` } : fail(r.error);
     }
     case "team_set": {
       if (actor.role !== "owner") return fail("Only the owner can change the team.", 403);
