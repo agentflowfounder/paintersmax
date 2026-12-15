@@ -29,7 +29,7 @@ import { handleWordList } from "./wordlist.ts";
 import { handleSamples } from "./samples.ts";
 import { syncTierDemos } from "./tierdemos.ts";
 import { adminActor } from "./adminroles.ts";
-import { endSession, getSessionUser, hasSessionCookie, pickLang, requestLoginLink, signInLinkPage, verifyLoginLink } from "./auth.ts";
+import { endSession, getSessionUser, hasSessionCookie, peekLoginLink, pickLang, requestLoginLink, signInLinkPage, verifyLoginLink } from "./auth.ts";
 import { clientIp, crossSiteWrite, visitorKey } from "./guard.ts";
 import { companyInbox, sendCustomerEmail, sendLeadEmail } from "./email.ts";
 import { priceRange } from "./pricing.ts";
@@ -729,7 +729,7 @@ async function mainAnswer(request: Request, env: Env, ctx: ExecutionContext, pat
       const accept = request.headers.get("accept-language");
       if (request.method !== "POST") {
         const q = new URL(request.url).searchParams;
-        return signInLinkPage(q.get("token"), "ready", pickLang(q.get("lang"), accept));
+        return signInLinkPage(q.get("token"), "ready", pickLang(q.get("lang"), accept), await peekLoginLink(env, q.get("token")));
       }
       let token: string | null = null;
       let formLang: unknown = null;
