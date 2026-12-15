@@ -2444,7 +2444,7 @@
     "Life gets heavy. These free lines answer day and night, and nobody needs to know you called. They are for you, your crew and your family.": "La vida a veces pesa. Estas líneas gratuitas contestan de día y de noche, y nadie tiene que saber que usted llamó. Son para usted, su equipo y su familia.",
     "PaintersMax does not give counseling. We only point to trusted free help. When you tap a line, we count the tap, never who tapped it.": "PaintersMax no da consejería. Solo indicamos ayuda gratuita y confiable. Cuando toca una línea, contamos el toque, nunca quién lo hizo.",
     "988 Suicide & Crisis Lifeline": "988 Línea de Prevención del Suicidio y Crisis",
-    "Call or text 988": "Llame o envíe un texto al 988",
+    "Call or text 988": "Llame o envíe un texto al 988", "Texting works from a phone. On your phone, text this number:": "Los textos funcionan desde un teléfono. En su teléfono, envíe un texto a este número:", "If nothing opened, call this number from any phone:": "Si no se abrió nada, llame a este número desde cualquier teléfono:",
     "SAMHSA National Helpline": "Línea Nacional de Ayuda de SAMHSA",
     "Call 1-800-662-4357": "Llame al 1-800-662-4357",
     "Emergency": "Emergencia",

@@ -30,6 +30,7 @@ input,select,textarea{width:100%;padding:11px;border:1px solid #cfd5dc;border-ra
 .line:first-of-type{border-top:0}
 .line b{display:block}.line small{color:#4A5568}
 .line a{font-weight:700;color:#0F1B2D;background:#fff;border:1px solid #cfe0d6;border-radius:8px;padding:9px 12px;text-decoration:none;white-space:nowrap;margin-left:4px}
+.phonenote{margin:6px 0 0;padding:8px 10px;background:#FFF7E6;border-radius:8px;font-size:15px;font-weight:600}
 </style></head><body>
 <header><div><b>PaintersMax</b> Call us</div><div></div></header>
 <main>
@@ -62,9 +63,16 @@ async function api(url,b){const r=await fetch(url,b?{method:'POST',headers:{'con
 function lines(){
   $('lines').innerHTML=S.lifeLines.map(l=>`<div class="line"><div><b>${esc(T(l.name))}</b><small>${esc(T(l.how))}</small></div><div>`+
     `<a href="tel:${esc(l.tel)}" data-life="${esc(l.id)}">${esc(T('Call'))}</a>`+(l.sms?`<a href="sms:${esc(l.sms)}" data-life="${esc(l.id)}">${esc(T('Text'))}</a>`:'')+
-    `</div></div>`).join('');
+    `</div></div><p class="phonenote" data-note="${esc(l.id)}" hidden></p>`).join('');
 }
-document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-life]');if(!a)return;
+// On a computer, Call and Text links often do nothing (no phone app), so the button seemed broken (Rogelio, 12/15/2026).
+// They still try to open the computer's phone app; a note under the line says what to do from a phone.
+const ON_PHONE=(()=>{try{return matchMedia('(pointer:coarse)').matches||/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);}catch(e){return true;}})();
+function phoneNote(a){if(ON_PHONE)return;const l=(S&&S.lifeLines||[]).find(x=>x.id===a.dataset.life);const n=document.querySelector('[data-note="'+a.dataset.life+'"]');if(!l||!n)return;
+  const isText=/^sms:/.test(a.getAttribute('href')||'');
+  n.textContent=(isText?T('Texting works from a phone. On your phone, text this number:'):T('If nothing opened, call this number from any phone:'))+' '+(l.id==='samhsa'?'1-800-662-4357':l.tel);
+  n.hidden=false;}
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-life]');if(!a)return;phoneNote(a);
   try{fetch('/api/callus',{method:'POST',keepalive:true,headers:{'content-type':'application/json'},body:JSON.stringify({action:'lifehelp',line:a.dataset.life})});}catch(x){}});
 
 function when2(){return T('Rogelio calls back')+' '+T(S.days)+', '+T(S.hours)+', '+T(S.promise)+'.';}
