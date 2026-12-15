@@ -72,6 +72,9 @@ h2{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:22px;margin:26
   <div id="results"></div>
 </div>
 <div id="view" hidden></div>
+<div class="card" style="margin-top:18px"><b>Need a person?</b>
+  <p class="muted" style="margin:4px 0 0">On a paid plan you can ask Rogelio, a 20-year painter, to call you. <a href="/callus">Open Call us</a></p></div>
+<p class="muted" style="font-size:13px;margin-top:18px">Life gets heavy sometimes. <a href="/callus#life">Free lines that answer day and night</a></p>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -95,7 +98,7 @@ async function ask(q){q=(q||'').trim();if(q.length<3)return;$('err').textContent
  try{const r=await api('/api/help',{action:'ask',question:q,history:HIST.slice(-6),language:ES()?'es':'en'});
   wait.remove();HIST.push({role:'user',content:q},{role:'assistant',content:r.answer});
   let html='';if(r.sources&&r.sources.length)html='<b>'+esc(T('From the guide'))+':</b> '+r.sources.map(s=>`<a href="#${esc(s.id)}" data-open="${esc(s.id)}">${esc(s.title)}</a>`).join(' &middot; ');
-  const note=!r.covered?{cls:'note',html:esc(T('That question is not in the guide yet. We saved it (without your name) so we can add an answer.'))}:(html?{cls:'src',html}:null);
+  const note=r.lifeHelp?{cls:'src',html:'<a href="/callus#life">'+esc(T('Open Life help'))+'</a>'}:!r.covered?{cls:'note',html:esc(T('That question is not in the guide yet. We saved it (without your name) so we can add an answer.'))}:(html?{cls:'src',html}:null);
   addMsg('a',r.answer,note);allow(r.allowance);
  }catch(e){wait.remove();if(!e)return;$('err').textContent=e.message;if(e.data&&e.data.allowance)allow(e.data.allowance);}
  $('go').disabled=false;}

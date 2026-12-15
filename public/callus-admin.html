@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en"><head><link rel="icon" type="image/svg+xml" href="/favicon.svg"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Call requests - PaintersMax admin</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:Inter,system-ui,sans-serif;background:#F7F5F1;color:#0F1B2D;margin:0}
+header{background:#0F1B2D;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+header b{font-family:Newsreader,Georgia,serif;font-size:19px;font-weight:500}header a{color:#fff;margin-left:14px;font-weight:600;text-decoration:none}
+main{max-width:900px;margin:0 auto;padding:16px 16px 60px}
+h1{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:28px;margin:8px 0}
+h2{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:21px;margin:24px 0 8px}
+.card{background:#fff;border:1px solid rgba(15,27,45,.1);border-radius:10px;padding:14px;margin:0 0 12px}
+.muted{color:#4A5568;font-size:14px}.ok{color:#0a7a3d;font-weight:600}.bad{color:#b42318;font-weight:600}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}.tabs button{font:inherit;font-weight:600;border:0;border-radius:99px;padding:8px 14px;background:#eee9de;cursor:pointer}.tabs button.on{background:#E8A33D}
+.pill{display:inline-block;font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px;margin-right:4px;background:#eceae4}.pill.gold{background:#fff3d6;color:#8a5a00}.pill.green{background:#e3f4e8;color:#0a7a3d}
+.q{white-space:pre-wrap;margin:8px 0;font-size:15px}
+.tel{font-size:18px;font-weight:700;color:#0F1B2D}
+label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+input,textarea{width:100%;padding:10px;border:1px solid #cfd5dc;border-radius:8px;font:inherit;background:#fff}
+.btn{font:inherit;font-weight:700;border:0;border-radius:8px;padding:10px 14px;background:#E8A33D;color:#0F1B2D;cursor:pointer;margin-top:8px}.btn.quiet{background:#eee9de}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 12px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid #e6e2d8;padding:6px 8px;text-align:left}
+</style></head><body>
+<header><div><b>PaintersMax</b> Call requests</div><div><a href="/admin">Admin</a><a href="/callus">Call us page</a></div></header>
+<main>
+<h1>Call requests</h1>
+<p class="muted" style="margin-top:0">Painting companies on a paid plan who asked for a call. Oldest waiting is on top. Call them, then mark it done with a short note.</p>
+<div class="tabs" id="tabs"><button data-s="open" class="on">Waiting</button><button data-s="done">Called</button><button data-s="all">All</button></div>
+<div id="list" class="muted">Loading...</div>
+
+<h2>Call us settings</h2>
+<div class="card" id="set"></div>
+
+<h2>Life help taps</h2>
+<div class="card"><p class="muted" style="margin-top:0">How many times a Life help line was tapped, by month. No company, name or words are kept.</p><div id="life"></div></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mdY=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})T?(\d{2})?:?(\d{2})?/.exec(String(s||''));if(!m)return '';const d=new Date(s);return `${m[2]}/${m[3]}/${m[1]}`+(isNaN(d)?'':' '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Chicago'})+' CT');};
+let status='open',D=null;
+async function api(b){const r=await fetch('/api/admin/callus'+(b?'':'?status='+status),b?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)}:undefined);const j=await r.json().catch(()=>({}));if(r.status===401||r.status===404){location.href='/login';throw 0;}if(!r.ok)throw new Error(j.error||'Something went wrong.');return j;}
+function row(r){return `<div class="card"><div><b>${esc(r.companyName)}</b> <span class="pill">${esc(r.topicLabel)}</span><span class="pill ${r.status==='open'?'gold':r.status==='done'?'green':''}">${esc(r.status==='open'?'Waiting':r.status==='done'?'Called':'Cancelled')}</span>${r.lang==='es'?'<span class="pill">Spanish</span>':''}</div>
+ <div class="muted">Asked ${esc(mdY(r.createdAt))} &middot; best time: ${esc(r.bestTimeLabel)} &middot; ${esc(r.by)}</div>
+ <div style="margin-top:6px"><a class="tel" href="tel:+1${esc(r.phone)}">${esc(r.phoneShown)}</a></div>
+ <div class="q">${esc(r.question)}</div>
+ ${r.status==='open'&&D.canChange?`<label for="n_${esc(r.id)}">Note after the call (only staff see it)</label><input id="n_${esc(r.id)}" maxlength="1000" placeholder="What you talked about, next step"><button class="btn" data-done="${esc(r.id)}" data-c="${r.companyId}">Mark called</button>`:''}
+ ${r.status!=='open'?`<div class="muted">${r.doneAt?esc((r.status==='done'?'Called ':'Cancelled ')+mdY(r.doneAt))+' by '+esc(r.doneBy):''}${r.note?'<br>Note: '+esc(r.note):''}</div>${r.status==='done'&&D.canChange?`<button class="btn quiet" data-reopen="${esc(r.id)}" data-c="${r.companyId}">Reopen</button>`:''}`:''}
+</div>`;}
+function settings(){const s=D.settings;const dis=D.canSettings?'':' disabled';
+ $('set').innerHTML=`<div class="grid">
+  <label><input type="checkbox" id="s_on" style="width:auto"${s.on?' checked':''}${dis}> Call requests on</label><span></span>
+  <div><label for="s_days">Days shown</label><input id="s_days" value="${esc(s.days)}" maxlength="60"${dis}></div>
+  <div><label for="s_hours">Hours shown</label><input id="s_hours" value="${esc(s.hours)}" maxlength="60"${dis}></div>
+  <div><label for="s_promise">Callback promise</label><input id="s_promise" value="${esc(s.promise)}" maxlength="60"${dis}></div>
+  <div><label for="s_max">Open requests per company</label><input id="s_max" type="number" min="1" max="10" value="${s.maxOpen}"${dis}></div>
+  <div><label for="s_email">Send request emails to</label><input id="s_email" type="email" value="${esc(s.notifyEmail)}" placeholder="The main admin email"${dis}></div>
+ </div>${D.canSettings?'<button class="btn" id="s_save">Save settings</button> <button class="btn quiet" id="s_def">Back to defaults</button>':'<p class="muted">Only the owner can change these.</p>'}<div id="s_msg"></div>
+ <p class="muted" style="margin-bottom:0">Life help is always on for every account and can't be turned off here.</p>`;
+ if(!D.canSettings)return;
+ const save=async b=>{try{await api(Object.assign({action:'settings'},b));$('s_msg').className='ok';$('s_msg').textContent='Saved.';load();}catch(x){if(x){$('s_msg').className='bad';$('s_msg').textContent=x.message;}}};
+ $('s_save').onclick=()=>save({on:$('s_on').checked,days:$('s_days').value,hours:$('s_hours').value,promise:$('s_promise').value,maxOpen:Number($('s_max').value),notifyEmail:$('s_email').value});
+ $('s_def').onclick=()=>save(D.defaults);}
+function life(){const L=D.life||[];$('life').innerHTML=L.length?`<table><tr><th>Month</th><th>988</th><th>SAMHSA</th><th>911</th></tr>${L.map(m=>{const [y,mo]=m.month.split('-');return `<tr><td>${esc(mo+'/'+y)}</td><td>${+m.counts['988']||0}</td><td>${+m.counts.samhsa||0}</td><td>${+m.counts['911']||0}</td></tr>`;}).join('')}</table>`:'<p class="muted">No taps yet.</p>';}
+async function load(){try{D=await api();$('tabs').querySelector('[data-s="open"]').textContent='Waiting ('+D.counts.open+')';
+ $('list').innerHTML=D.requests.length?D.requests.map(row).join(''):'<p class="muted">'+(status==='open'?'Nobody is waiting for a call.':'Nothing here yet.')+'</p>';settings();life();}catch(x){if(x)$('list').textContent=x.message;}}
+document.addEventListener('click',async e=>{
+ const tab=e.target.closest('[data-s]');if(tab){status=tab.dataset.s;[...document.querySelectorAll('#tabs button')].forEach(b=>b.classList.toggle('on',b===tab));load();return;}
+ const d=e.target.closest('[data-done],[data-reopen]');if(!d)return;const id=d.dataset.done||d.dataset.reopen;
+ try{await api({action:d.dataset.done?'done':'reopen',companyId:Number(d.dataset.c),id,note:d.dataset.done?($('n_'+id)||{}).value||'':''});load();}catch(x){if(x)alert(x.message);}
+});
+load();
+</script>
+<script src="/explain.js"></script></body></html>

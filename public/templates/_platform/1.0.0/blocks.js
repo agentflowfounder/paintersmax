@@ -12,6 +12,8 @@
     var exHex = $('[data-exact-hex]'), exName = $('[data-exact-name]');
     var cur = { hex: '', name: '' }, surface = 'walls', extra = [], favs = [];
     var lang = s.dataset.lang === 'es' ? 'es' : 'en';
+    // An owner's test pass (?pass=...) is kept for this browser tab so it survives moving between pages.
+    function passCode() { try { var q = new URLSearchParams(location.search).get('pass'); if (q) sessionStorage.setItem('pmpass', q); return sessionStorage.getItem('pmpass') || ''; } catch (e) { return ''; } }
     function vidKey() { try { var v = localStorage.getItem('pmv'); if (!v) { v = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('pmv', v); } return v; } catch (e) { return ''; } }
     function radios(list, on) { list.forEach(function (x) { x.setAttribute('aria-checked', x === on); }); }
     function setColor(hex, name, keepSet) {
@@ -165,7 +167,7 @@
       go.disabled = true; say(msg.dataset.working);
       var ch = s.querySelector('.pm-chip[data-surface="' + surface + '"]');
       var label = cur.name + ' (' + cur.hex + ') ' + (ch ? ch.textContent.toLowerCase() : surface) + (setNote && setNote.textContent ? setNote.textContent : '');
-      fetch('/api/studio/hd', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ companySlug: s.dataset.slug, image: photo, hex: cur.hex, surface: surface, extra: extra, visitor: vidKey(), lang: lang }) })
+      fetch('/api/studio/hd', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ companySlug: s.dataset.slug, image: photo, hex: cur.hex, surface: surface, extra: extra, visitor: vidKey(), lang: lang, pass: passCode() }) })
         .then(function (r) { return r.json().catch(function () { return {}; }); })
         .then(function (j) {
           if (!j.image) { say(j.error || (lang === 'es' ? 'Algo salió mal. Intente de nuevo.' : 'Something went wrong. Please try again.')); return; }

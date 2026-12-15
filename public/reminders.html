@@ -28,7 +28,7 @@ a{color:#0F1B2D}
 <header><div><b>PaintersMax</b> Reminders</div><div></div></header>
 <main>
 <h1>Reminders</h1>
-<p class="muted" style="margin-top:0">PaintersMax watches your leads, estimates, invoices and visits, and tells you what needs you. Everything shows on Home. The most important ones can also come in one short email each morning.</p>
+<p class="muted" style="margin-top:0">PaintersMax watches your leads, estimates, invoices and visits, and tells you what needs you. Everything shows on Home. The most important ones can also come in one short email: on Monday mornings, and on other days only when a lead or a payment can't wait.</p>
 <div id="msg" class="muted">Loading...</div>
 <div id="body" style="display:none">
 <div class="card"><b>Your morning email</b>
@@ -38,8 +38,11 @@ a{color:#0F1B2D}
   <div><label for="hour">What time</label><select id="hour"></select></div>
   <div><label for="tz">Your time zone</label><select id="tz"></select></div>
  </div>
+ <label for="freq">How often</label>
+ <select id="freq"><option value="weekly">Mondays, plus any day a lead or a payment can't wait (fewer emails)</option><option value="daily">Every day something is new</option></select>
  <div class="muted" style="margin-top:8px" id="to"></div>
- <div class="muted" style="margin-top:4px">The email only goes out on days when something is new. It never repeats the same reminder, and it is never sent to your customers.</div>
+ <div class="muted" style="margin-top:4px">It never repeats the same reminder, PaintersMax sends you at most one email like this a day, and it is never sent to your customers.</div>
+ <label class="sw" style="margin-top:14px"><input type="checkbox" id="tips"><span>Send me an occasional tip for using PaintersMax</span></label>
 </div>
 <div class="card"><b>What to remind me about</b>
  <div class="muted" style="margin-top:4px">Untick a group to hide it from Home and from the email. Insurance and account reminders always stay on.</div>
@@ -65,23 +68,26 @@ function draw(d){
  $('hour').innerHTML=o;
  $('tz').innerHTML=d.zones.map(function(z){return '<option value="'+esc(z)+'"'+(z===s.tz?' selected':'')+'>'+esc(T(ZN[z]||z))+'</option>'}).join('');
  $('on').checked=s.digest;
+ $('tips').checked=s.tips!==false;
+ $('freq').value=d.frequency==='daily'?'daily':'weekly';
+ $('freq').disabled=d.mode!=='daily';
  $('to').textContent=T('It goes to')+' '+d.email+'. '+T('Change that address in Settings.');
  var pn=$('planNote');
  if(d.mode==='none'){pn.style.display='';pn.innerHTML=esc(T('The morning email comes with a paid plan. On the free plan, Home shows your first 3 reminders.'))+' <a href="/dashboard#billing">'+esc(T('See plans'))+'</a>';}
- else if(d.mode==='weekly'){pn.style.display='';pn.textContent=T('Your plan sends this email once a week, on Monday. Contractor and Commercial get it every day there is something new.');}
+ else if(d.mode==='weekly'){pn.style.display='';pn.textContent=T('Your plan sends this email on Mondays, and on other days only when a lead or a payment can\'t wait. Contractor and Commercial can choose every day.');}
  else pn.style.display='none';
  $('groups').innerHTML=d.groups.filter(function(g){return g.rules.length}).map(function(g){
   var off=s.groupsOff.indexOf(g.id)>=0;
   return '<div class="g"><label class="sw"><input type="checkbox" data-g="'+esc(g.id)+'"'+(off?'':' checked')+(g.canTurnOff?'':' disabled')+'><span>'+esc(T(g.label))+'</span></label><ul>'+
    g.rules.map(function(r){return '<li><span>'+esc(T(r.label))+'</span><span class="tag'+(r.digest?' e':'')+'">'+esc(T(r.digest?'Home and email':'Home'))+'</span></li>'}).join('')+'</ul></div>'}).join('');
- $('pv').innerHTML=d.preview.length?'<div class="pv">'+d.preview.map(function(l,i){return (i+1)+'. <a href="'+esc(l.jobId?'/jobs?id='+l.jobId:(l.link||'/dashboard'))+'">'+esc(ES?l.es:l.text)+'</a>'}).join('\n\n')+'</div><div class="muted" style="margin-top:6px">'+esc(T('This is everything open right now. After today, the email only lists what is new.'))+'</div>':'<div class="muted" style="margin-top:6px">'+esc(T('Nothing needs you right now, so no email would go out.'))+'</div>';
+ $('pv').innerHTML=d.preview.length?'<div class="pv">'+d.preview.map(function(l,i){return (i+1)+'. <a href="'+esc(l.jobId?'/jobs?id='+l.jobId:(l.link||'/dashboard'))+'">'+esc(ES?l.es:l.text)+'</a>'}).join('\n\n')+'</div><div class="muted" style="margin-top:6px">'+esc(T('This is everything open right now. After today, the email lists only what is new or still open on Monday.'))+'</div>':'<div class="muted" style="margin-top:6px">'+esc(T('Nothing needs you right now, so no email would go out.'))+'</div>';
  $('msg').style.display='none';$('body').style.display='';
 }
 function load(){return fetch('/api/notices').then(function(r){if(r.status===401){location.href='/login';throw 0;}return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Something went wrong.');return j;});}).then(draw);}
 $('save').addEventListener('click',function(){
  var off=[].filter.call(document.querySelectorAll('[data-g]'),function(c){return !c.checked&&!c.disabled}).map(function(c){return c.dataset.g});
  $('save').disabled=true;$('saved').textContent='';
- fetch('/api/notices',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({digest:$('on').checked,hour:+$('hour').value,tz:$('tz').value,groupsOff:off})})
+ fetch('/api/notices',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({digest:$('on').checked,hour:+$('hour').value,tz:$('tz').value,groupsOff:off,frequency:$('freq').value,tips:$('tips').checked})})
   .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Something went wrong.');return j;});})
   .then(load).then(function(){$('saved').className='ok';$('saved').textContent=T('Saved.');})
   .catch(function(x){$('saved').className='bad';$('saved').textContent=T((x&&x.message)||'Could not save.');})

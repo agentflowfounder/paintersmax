@@ -63,3 +63,12 @@ test("blocked estimates show a clear screen with the painter's phone and email",
   const bad = renderQuotePage(tpl, { slug: "rivera", name: "Rivera" }, {}, null, "", { phone: "12", email: "x\"@y" });
   assert.doesNotMatch(bad, /tel:|mailto:x/);
 });
+
+test("portal tells the customer how many photos they can still add, and locks at the limit", async () => {
+  const { renderPortal } = await import("../src/portal.ts");
+  const base: any = { es: false, company: "T", phone: "", email: "", customer: "R", title: "x", stage: "lead", docs: [], signed: {}, pendingSign: [], proofUrl: null, token: "abc" };
+  assert.match(renderPortal({ ...base, photos: [1, 2, 3] }), /You can add 9 more photos \(up to 12 per project\)/);
+  const full = renderPortal({ ...base, photos: Array.from({ length: 12 }, (_, i) => i + 1) });
+  assert.match(full, /id="ph"[^>]* disabled/);
+  assert.match(full, /the most for one project/);
+});

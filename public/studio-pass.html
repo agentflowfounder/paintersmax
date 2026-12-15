@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><link rel="icon" type="image/svg+xml" href="/favicon.svg"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Color Studio test links - Admin</title>
+<style>
+*{box-sizing:border-box}body{font-family:Inter,system-ui,sans-serif;background:#F7F5F1;color:#0F1B2D;margin:0}
+header{background:#0F1B2D;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}header b{font-family:Newsreader,Georgia,serif;font-size:19px}header a{color:#E8A33D;margin-left:12px;font-size:14px}
+main{max-width:860px;margin:0 auto;padding:16px 16px 60px}h2{font-family:Newsreader,Georgia,serif;font-weight:500;margin:0 0 6px}
+.card{background:#fff;border:1px solid rgba(15,27,45,.1);border-radius:10px;padding:16px;margin:0 0 14px}
+.btn{padding:10px 14px;border-radius:8px;border:0;font:inherit;font-weight:700;cursor:pointer;background:#E8A33D;color:#0F1B2D;min-height:44px}.btn.sec{background:#eceae4}
+.site{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #eceae4}.site:last-child{border:0}
+.site a{word-break:break-all;color:#0F1B2D;font-weight:600}.plan{display:inline-block;font-size:12px;padding:2px 9px;border-radius:12px;background:#eef1f5;margin-right:6px}
+.muted{color:#4A5568;font-size:14px}#msg{min-height:18px;font-size:14px;margin:6px 0}.ok{color:#0a7a3d}.bad{color:#b42318}
+</style></head><body>
+<header><div><b>PaintersMax</b> Color Studio test links</div><div><a href="/forms-admin">Estimate forms</a><a href="/sites-admin">Client websites</a><a href="/admin">Admin</a></div></header>
+<main>
+<p class="muted">Make a test link to try the Color Studio on each plan's test site, or to share with someone you trust. Each person gets <b id="pp">10</b> HD pictures a day on each site, and each site allows <b id="ps">40</b> per link. The painter's AI credits still pay for each picture. The link stops on its own.</p>
+<div id="msg" role="status"></div>
+<div class="card"><h2>Make a test link</h2>
+<p><label for="hours">Lasts</label> <select id="hours"><option value="24" selected>24 hours</option><option value="12">12 hours</option><option value="72">3 days</option></select>
+<button class="btn" id="make" type="button">Make a test link</button></p></div>
+<div class="card" id="linksCard" hidden><h2>Your links</h2><p class="muted" id="until"></p><div id="links"></div>
+<p class="muted">Free has no public website (decision D33), so its link shows the "not found" page. To see what a Free painter sees, sign in as the Free test account and open Website, then Preview.</p>
+<p><button class="btn sec" id="stop" type="button">Stop this link now</button></p></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function msg(t,ok){$('msg').textContent=t||'';$('msg').className=ok?'ok':'bad';}
+async function api(method,body){const r=await fetch('/api/admin/studio-pass',{method,headers:{'content-type':'application/json'},body:body?JSON.stringify(body):undefined});if(r.status===401||r.status===404){location.href='/login';throw 0;}const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Something went wrong.');return j;}
+// Shown MM/DD/YYYY with Texas time.
+const when=s=>new Date(s).toLocaleString('en-US',{timeZone:'America/Chicago',month:'2-digit',day:'2-digit',year:'numeric',hour:'numeric',minute:'2-digit'})+' (Texas time)';
+let D=null,cur=null;
+function draw(){
+  if(!D)return;$('pp').textContent=D.perPerson;$('ps').textContent=D.perSite;
+  cur=D.passes[0]||null;$('linksCard').hidden=!cur;if(!cur)return;
+  $('until').textContent='Works until '+when(cur.expires)+'.';
+  const order={'Free':0,'Local Pro':1,'Contractor':2,'Commercial':3};
+  $('links').innerHTML=D.sites.slice().sort((a,b)=>(order[a.plan]??9)-(order[b.plan]??9)).map(s=>{const u=s.url+'?pass='+cur.code+'#color-studio';return `<div class="site"><div><span class="plan">${esc(s.plan)}</span>${esc(s.name)}<br><a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a></div><button class="btn sec" type="button" data-copy="${esc(u)}">Copy</button></div>`;}).join('');
+}
+async function load(){try{D=await api('GET');draw();}catch(e){if(e)msg(e.message);}}
+$('make').onclick=async()=>{try{await api('POST',{hours:Number($('hours').value)});msg('Test link made.',true);await load();}catch(e){if(e)msg(e.message);}};
+$('stop').onclick=async()=>{if(!cur)return;try{await api('DELETE',{code:cur.code});msg('Link stopped.',true);await load();}catch(e){if(e)msg(e.message);}};
+$('links').addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if(!b)return;navigator.clipboard.writeText(b.dataset.copy).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1500);});});
+load();
+</script>
+<script src="/explain.js"></script></body></html>

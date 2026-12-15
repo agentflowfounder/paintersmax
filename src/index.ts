@@ -84,10 +84,12 @@ import { sendStartNotices } from "./startnotice.ts";
 import { handlePulse } from "./pulse.ts";
 import { handleCredits } from "./creditsapi.ts";
 import { handleFeedback } from "./feedback.ts";
+import { handleCallUs, handleCallUsAdmin } from "./callus.ts";
 import { handleNotices, sendOwnerDigests } from "./notices.ts";
 import { handleColors } from "./colors.ts";
 import { handleStudioHd } from "./colorstudio.ts";
 import { handleMentor } from "./colormentor.ts";
+import { handleStudioPassAdmin } from "./studiopass.ts";
 import { handleVehicles } from "./vehicles.ts";
 import { handleSignoff } from "./signoff.ts";
 import { rateAiAnswer } from "./ailog.ts";
@@ -866,6 +868,14 @@ async function mainAnswer(request: Request, env: Env, ctx: ExecutionContext, pat
         return json({ error: "Something went wrong." }, 500);
       }
     }
+    if (pathname === "/api/admin/studio-pass") {
+      try {
+        return await handleStudioPassAdmin(request, env);
+      } catch (err) {
+        console.error("studio pass failed", String(err));
+        return json({ error: "Something went wrong." }, 500);
+      }
+    }
     if (pathname === "/api/studio/mentor") {
       try {
         return await handleMentor(request, env);
@@ -1312,6 +1322,14 @@ async function mainAnswer(request: Request, env: Env, ctx: ExecutionContext, pat
         return await handleFeedback(request, env);
       } catch (err) {
         console.error("handleFeedback failed", String(err));
+        return json({ error: "Something went wrong." }, 500);
+      }
+    }
+    if (pathname === "/api/callus" || pathname === "/api/admin/callus") {
+      try {
+        return await (pathname === "/api/callus" ? handleCallUs(request, env) : handleCallUsAdmin(request, env));
+      } catch (err) {
+        console.error("call us failed", String(err));
         return json({ error: "Something went wrong." }, 500);
       }
     }

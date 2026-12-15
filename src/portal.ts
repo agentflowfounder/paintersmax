@@ -128,7 +128,12 @@ const CSS = `*{box-sizing:border-box}body{font-family:Inter,system-ui,sans-serif
 /** Shrinks each photo in the browser, then uploads it to this job. */
 const PHOTO_JS = `(function(){var i=document.getElementById('ph');if(!i)return;var m=document.getElementById('phm');
 function shrink(f){return new Promise(function(res){var im=new Image();im.onload=function(){var s=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(function(b){res(b||f)},'image/jpeg',0.82)};im.onerror=function(){res(f)};im.src=URL.createObjectURL(f)})}
-i.onchange=async function(){var ok=0,n=0;for(var k=0;k<i.files.length;k++){n++;m.textContent='Uploading '+n+'...';var b=await shrink(i.files[k]),fd=new FormData();fd.append('file',b,'photo.jpg');try{var r=await fetch(location.pathname.replace(/\\/$/,'')+'/upload',{method:'POST',body:fd});var j=await r.json();if(r.ok)ok++;else{m.textContent=j.error||'Could not upload.';return}}catch(e){m.textContent='Could not upload.';return}}m.textContent=ok+' photo'+(ok===1?'':'s')+' sent. Thank you.';i.value=''}})();`;
+i.onchange=async function(){var ok=0,n=0,all=i.files.length,left=+(i.dataset.left||0),stop='';i.disabled=true;
+for(var k=0;k<all;k++){if(left<=0){stop='full';break}n++;m.textContent='Sending photo '+n+' of '+all+'...';var b=await shrink(i.files[k]),fd=new FormData();fd.append('file',b,'photo.jpg');
+try{var r=await fetch(location.pathname.replace(/\\/$/,'')+'/upload',{method:'POST',body:fd});var j=await r.json();if(r.ok){ok++;left=j.left}else{stop=j.error||'Could not send.';break}}catch(e){stop='Could not send. Check your connection and try again.';break}}
+var t=ok?ok+' photo'+(ok===1?'':'s')+' sent. Your painter can see '+(ok===1?'it':'them')+' now.':'';
+if(stop==='full')t+=' '+(all-ok)+' photo'+(all-ok===1?' was':'s were')+' not sent: each project holds up to '+i.dataset.max+' photos. Please email or text any others to your painter.';else if(stop)t+=' '+stop;
+m.textContent=t.trim();i.value='';i.disabled=left<=0;if(ok)setTimeout(function(){location.reload()},2500)}})();`;
 
 export function renderPortal(d: {
   es: boolean; company: string; phone: string; email: string; customer: string; title: string; stage: string;
@@ -162,7 +167,7 @@ ${d.signoff ? signoffCard(d.signoff, d.company, es) : ""}
 <div class="card"><h2>${L("Your documents", "Sus documentos")}</h2>${rows || `<p class="muted">${L("Nothing has been shared yet. Check back soon.", "Todavía no se ha compartido nada. Vuelva pronto.")}</p>`}</div>
 ${d.proofUrl ? `<div class="card"><h2>${L("Proof of insurance", "Comprobante de seguro")}</h2><p class="muted" style="margin:0 0 8px">${L("See that the work is insured and what to do if something happens.", "Vea que el trabajo está asegurado y qué hacer si algo sucede.")}</p><a class="b" href="${esc(d.proofUrl)}" target="_blank" rel="noopener">${L("View proof of insurance", "Ver comprobante de seguro")}</a></div>` : ""}
 ${d.photos?.length ? `<div class="card"><h2>${L("Your photos", "Sus fotos")}</h2><div style="display:flex;gap:8px;flex-wrap:wrap">${d.photos.map((id) => `<a href="/portal/${esc(d.token)}/photo/${id}" target="_blank" rel="noopener"><img src="/portal/${esc(d.token)}/photo/${id}" alt="${L("Your photo", "Su foto")}" loading="lazy" style="width:84px;height:84px;object-fit:cover;border-radius:8px;border:1px solid #e3e6ea"></a>`).join("")}</div></div>` : ""}
-<div class="card"><h2>${L("Add photos", "Agregar fotos")}</h2><p class="muted" style="margin:0 0 8px">${L("Share photos of what you want us to see, like a stain, crack or peeling spot. Your painter will see them.", "Comparta fotos de lo que quiere que veamos, como una mancha, grieta o pintura levantada. Su pintor las verá.")}</p><input type="file" id="ph" accept="image/*" multiple><p id="phm" class="muted" style="margin:6px 0 0"></p></div>
+<div class="card"><h2>${L("Add photos", "Agregar fotos")}</h2><p class="muted" style="margin:0 0 8px">${L("Share photos of what you want us to see, like a stain, crack or peeling spot. Your painter will see them.", "Comparta fotos de lo que quiere que veamos, como una mancha, grieta o pintura levantada. Su pintor las verá.")}</p><input type="file" id="ph" accept="image/*" multiple data-max="${CUSTOMER_MAX_FILES}" data-left="${Math.max(0, CUSTOMER_MAX_FILES - (d.photos?.length ?? 0))}"${(d.photos?.length ?? 0) >= CUSTOMER_MAX_FILES ? " disabled" : ""}><p id="phm" class="muted" style="margin:6px 0 0">${(d.photos?.length ?? 0) >= CUSTOMER_MAX_FILES ? L(`You have sent ${CUSTOMER_MAX_FILES} photos, the most for one project. Please email or text any others to your painter.`, `Ya envió ${CUSTOMER_MAX_FILES} fotos, el máximo por proyecto. Envíe otras por correo o mensaje a su pintor.`) : L(`You can add ${Math.max(0, CUSTOMER_MAX_FILES - (d.photos?.length ?? 0))} more photos (up to ${CUSTOMER_MAX_FILES} per project).`, `Puede agregar ${Math.max(0, CUSTOMER_MAX_FILES - (d.photos?.length ?? 0))} fotos más (hasta ${CUSTOMER_MAX_FILES} por proyecto).`)}</p></div>
 <div class="card"><h2>${L("Questions?", "¿Preguntas?")}</h2><p class="muted" style="margin:0">${contact || L("Reply to the email you received.", "Responda al correo que recibió.")}</p></div>
 <p class="muted" style="font-size:12px">${L("This page is private to you. Please do not share the link.", "Esta página es privada. Por favor no comparta el enlace.")}</p>
 </main><script>${PHOTO_JS}</script></body></html>`;
@@ -220,7 +225,7 @@ export async function handlePortalPage(request: Request, env: Env): Promise<Resp
     const r = await saveFile(env, { companyId: f.companyId, jobId: f.jobId, kind: "photo", file, by: "customer", note: "Added by the customer" });
     if (!r.ok) return json({ error: r.status === 413 ? "Your painter's photo storage is full. Please send photos by email." : r.error }, r.status);
     await addJobEvent(env, f.companyId, f.jobId, "note", "The customer added a photo from their portal.");
-    return json({ ok: true });
+    return json({ ok: true, left: Math.max(0, CUSTOMER_MAX_FILES - (n?.n ?? 0) - 1) });
   }
   if (request.method === "POST" && (parts[2] === "accept" || parts[2] === "concern") && parts.length === 3) {
     const f = await resolve(env, parts[1] ?? "");

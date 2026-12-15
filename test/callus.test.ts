@@ -1,0 +1,68 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { cleanNewRequest, cleanPhone, DEFAULT_SETTINGS, isPaid, LIFE_LINES, readRequest, readSettings, showPhone } from "../src/callus.ts";
+import { isLifeHelp, LIFE_ANSWER } from "../src/helplib.ts";
+
+test("phone numbers are kept as 10 digits and shown the usual way", () => {
+  assert.equal(cleanPhone("(903) 555-0123"), "9035550123");
+  assert.equal(cleanPhone("+1 903.555.0123"), "9035550123");
+  assert.equal(cleanPhone("555-0123"), "");
+  assert.equal(cleanPhone("123-456-7890"), "");
+  assert.equal(cleanPhone(null), "");
+  assert.equal(showPhone("9035550123"), "(903) 555-0123");
+});
+
+test("a call request needs a topic, a few words and a phone number", () => {
+  assert.deepEqual(cleanNewRequest({ topic: "x", question: "help me please", phone: "9035550123" }), { error: "Pick what the call is about." });
+  assert.ok("error" in cleanNewRequest({ topic: "app", question: "hi", phone: "9035550123" }));
+  assert.ok("error" in cleanNewRequest({ topic: "app", question: "my site will not publish", phone: "12" }));
+  const ok = cleanNewRequest({ topic: "estimates", question: "  my estimate is stuck  ", phone: "903-555-0123", bestTime: "zzz", lang: "es" });
+  assert.deepEqual(ok, { topic: "estimates", question: "my estimate is stuck", phone: "9035550123", bestTime: "any", lang: "es" });
+});
+
+test("settings fall back to the defaults Rogelio approved (7 AM to 5 PM, 1 business day)", () => {
+  assert.deepEqual(readSettings(null), DEFAULT_SETTINGS);
+  assert.match(DEFAULT_SETTINGS.hours, /^7 AM to 5 PM/);
+  assert.equal(DEFAULT_SETTINGS.promise, "within 1 business day");
+  const s = readSettings({ on: false, maxOpen: 99, notifyEmail: "not an email", hours: "8 AM to 4 PM" });
+  assert.equal(s.on, false);
+  assert.equal(s.maxOpen, DEFAULT_SETTINGS.maxOpen);
+  assert.equal(s.notifyEmail, "");
+  assert.equal(s.hours, "8 AM to 4 PM");
+});
+
+test("stored requests are checked when read back", () => {
+  assert.equal(readRequest(null), null);
+  assert.equal(readRequest({ id: "bad id!", companyId: 1, question: "x", phone: "9035550123" }), null);
+  const r = readRequest({ id: "abc123def", companyId: 7, topic: "painting", question: "peeling ceiling", phone: "9035550123", status: "weird" });
+  assert.equal(r?.status, "open");
+  assert.equal(r?.bestTime, "any");
+});
+
+test("only Local Pro, Contractor and Commercial can ask for a call", () => {
+  assert.equal(isPaid("free"), false);
+  assert.ok(isPaid("launch") && isPaid("grow") && isPaid("signature"));
+});
+
+test("Life help lists 988, SAMHSA and 911 with the right numbers", () => {
+  assert.deepEqual(LIFE_LINES.map((l) => l.tel), ["988", "18006624357", "911"]);
+  assert.match(LIFE_ANSWER.en, /988/);
+  assert.match(LIFE_ANSWER.en, /1-800-662-4357/);
+  assert.match(LIFE_ANSWER.es, /988/);
+});
+
+test("life questions get the free lines; work questions do not", () => {
+  for (const q of ["I have been drinking too much", "my brother is addicted to pills", "I want to die", "tengo problemas con las drogas", "estoy deprimido"]) assert.ok(isLifeHelp(q), q);
+  for (const q of ["how do I end my subscription", "how do I send an estimate", "what primer for a bathroom ceiling", "change my prices"]) assert.equal(isLifeHelp(q), false, q);
+});
+
+test("the menu and the help page link to Call us and Life help", () => {
+  assert.match(readFileSync(new URL("../public/nav.js", import.meta.url), "utf8"), /\['\/callus', 'Call us'\]/);
+  const help = readFileSync(new URL("../public/help.html", import.meta.url), "utf8");
+  assert.match(help, /href="\/callus"/);
+  assert.match(help, /href="\/callus#life"/);
+  const page = readFileSync(new URL("../public/callus.html", import.meta.url), "utf8");
+  assert.match(page, /name="robots" content="noindex"/);
+  assert.match(page, /id="life"/);
+});
