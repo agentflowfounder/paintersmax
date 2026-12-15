@@ -87,22 +87,28 @@ test("Home: the admin can turn a reminder on for all plans or off for everyone, 
 const L = (rule: string, key: string): Line => ({ rule, type: "x", text: `text ${key}`, es: `texto ${key}`, urgency: 1, key, jobId: 1 });
 const set = (over: Partial<typeof DEFAULT_SETTINGS> = {}) => ({ ...DEFAULT_SETTINGS, ...over });
 
-test("digest: free gets none, Starter gets Monday, Basic and Pro get only what is new", () => {
+test("digest: free gets none; weekly (the default) = Monday plus new urgent steps; daily (paid plans, by choice) = what is new", () => {
   assert.deepEqual([digestMode("free"), digestMode("starter"), digestMode("basic"), digestMode("pro")], ["none", "weekly", "daily", "daily"]);
-  const lines = [L("invoice_unpaid", "a"), L("lead_new", "b"), L("visit_stale", "c")];
-  const run = (plan: any, o: { monday?: boolean; sent?: Record<string, string>; admin?: any; groupsOff?: any } = {}) =>
-    digestLines(lines, { plan, admin: readAdmin(o.admin ?? {}), settings: set({ sent: o.sent ?? {}, groupsOff: o.groupsOff ?? [] }), monday: !!o.monday }).map((l) => l.key);
+  const lines = [L("invoice_unpaid", "a"), L("lead_new", "b"), L("visit_stale", "c"), L("estimate_followup", "d")];
+  const run = (plan: any, o: { monday?: boolean; sent?: Record<string, string>; admin?: any; groupsOff?: any; daily?: boolean } = {}) =>
+    digestLines(lines, { plan, admin: readAdmin(o.admin ?? {}), settings: set({ sent: o.sent ?? {}, groupsOff: o.groupsOff ?? [], frequency: o.daily ? "daily" : "weekly" }), monday: !!o.monday }).map((l) => l.key);
   assert.deepEqual(run("free", { monday: true }), []);
-  assert.deepEqual(run("starter"), []);
-  assert.deepEqual(run("starter", { monday: true, sent: { a: "2026-11-09" } }), ["a", "b"]); // the weekly email lists everything open
-  assert.deepEqual(run("basic"), ["a", "b"]); // visit_stale is Home only
+  // Weekly, the default for everyone: on a weekday only a waiting lead or an unpaid invoice, and only once.
+  assert.deepEqual(run("starter"), ["a", "b"]);
+  assert.deepEqual(run("pro"), ["a", "b"]);
   assert.deepEqual(run("pro", { sent: { a: "2026-11-16" } }), ["b"]);
-  assert.deepEqual(run("pro", { groupsOff: ["money"] }), ["b"]);
-  // Admin switches: on for all plans (daily, new only), off for everyone, and a Home-only line put in the email.
+  assert.deepEqual(run("starter", { monday: true, sent: { a: "2026-11-09" } }), ["a", "b", "d"]); // Monday lists everything open
+  // Daily is only for plans that allow it, and only when the owner picked it.
+  assert.deepEqual(run("starter", { daily: true }), ["a", "b"]);
+  assert.deepEqual(run("basic", { daily: true }), ["a", "b", "d"]); // visit_stale is Home only
+  assert.deepEqual(run("pro", { daily: true, sent: { a: "2026-11-16" } }), ["b", "d"]);
+  assert.deepEqual(run("pro", { daily: true, groupsOff: ["money"] }), ["b"]);
+  // Admin switches: on for all plans, off for everyone, and a Home-only line put in the email.
   assert.deepEqual(run("free", { admin: { invoice_unpaid: { digest: "all" } } }), ["a"]);
   assert.deepEqual(run("free", { admin: { invoice_unpaid: { digest: "all" } }, sent: { a: "2026-11-16" } }), []);
   assert.deepEqual(run("pro", { admin: { lead_new: { digest: "off" } } }), ["a"]);
-  assert.deepEqual(run("pro", { admin: { visit_stale: { digest: "all" } } }), ["a", "b", "c"]);
+  assert.deepEqual(run("pro", { daily: true, admin: { visit_stale: { digest: "all" } } }), ["a", "b", "c", "d"]);
+  assert.deepEqual(run("pro", { admin: { visit_stale: { digest: "all" } } }), ["a", "b"]); // weekly: it waits for Monday
 });
 
 test("only the money and leads rules can be switched into the email for now", () => {
@@ -116,7 +122,8 @@ test("the email lists at most five things, says how many more are on Home, and c
   assert.equal((en.text.match(/^\d\. /gm) ?? []).length, DIGEST_MAX);
   assert.match(en.text, /You have 4 more reminders on your Home screen/);
   assert.match(en.text, /https:\/\/paintersmax\.app\/jobs\?id=1/);
-  assert.match(en.text, /at 7:00 AM only on days when something is new/);
+  assert.match(en.text, /on Mondays at 7:00 AM, and on other days only when a lead or a payment can't wait/);
+  assert.match(digestEmail({ company: "T", lines, openTotal: 1, es: false, hour: 7, daily: true }).text, /at 7:00 AM only on days when something is new/);
   assert.match(en.text, /paintersmax\.app\/reminders/);
   const one = digestEmail({ company: "Tyler Painters", lines: lines.slice(0, 1), openTotal: 1, es: true, hour: 18 });
   assert.equal(one.subject, "Hoy en Tyler Painters: 1 cosa por revisar");
@@ -135,7 +142,10 @@ test("the owner's clock follows their time zone, with daylight time", () => {
 test("settings are cleaned: a bad hour, zone or group falls back, and insurance cannot be switched off", () => {
   assert.deepEqual(readSettings(null), DEFAULT_SETTINGS);
   const s = readSettings({ digest: false, hour: 99, tz: "Mars/Olympus", groupsOff: ["money", "insurance", "account", "nope"], lastDigest: "yesterday", sent: { a: "2026-11-01", b: 5 } });
-  assert.deepEqual(s, { digest: false, hour: 7, tz: "America/Chicago", groupsOff: ["money"], lastDigest: "", sent: { a: "2026-11-01" } });
+  assert.deepEqual(s, { digest: false, hour: 7, tz: "America/Chicago", groupsOff: ["money"], frequency: "weekly", tips: true, lastDigest: "", sent: { a: "2026-11-01" } });
+  assert.equal(readSettings({ frequency: "daily", tips: false }).frequency, "daily");
+  assert.equal(readSettings({ frequency: "hourly" }).frequency, "weekly");
+  assert.equal(readSettings({ tips: false }).tips, false);
   assert.equal(readSettings({ hour: 18, tz: "America/Denver" }).hour, 18);
   assert.deepEqual(readAdmin({ lead_new: { home: "all", digest: "bogus" }, made_up: { home: "all" } }), { lead_new: { home: "all", digest: "default" } });
 });
@@ -237,6 +247,31 @@ test("a failed email is tried again at the next check, and nothing is marked as 
     assert.equal(await sendOwnerDigests(env, Date.UTC(2026, 10, 17, 13, 10)), 1);
     assert.equal(calls, 2);
     assert.ok(JSON.parse((db.prepare("SELECT value FROM app_settings WHERE key = 'notices:1'").get() as any).value).sent["lead_new:10:1"]);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("calm rules: a test account gets no reminder email, and an inbox gets at most one non-urgent email a day", async () => {
+  const { env, db } = realEnv();
+  db.exec(`
+    INSERT INTO companies VALUES (1, 'Tyler Painters', 'pro', '2026-01-01 00:00:00', 'same@example.com'), (2, 'Test Co', 'pro', '2026-01-01 00:00:00', 'test@example.com'), (3, 'Sister Co', 'pro', '2026-01-01 00:00:00', 'same@example.com');
+    INSERT INTO customers VALUES (1, 'Ana Ruiz');
+    INSERT INTO jobs (id, company_id, customer_id, title, stage) VALUES (10, 1, 1, 'Kitchen', 'lead'), (20, 2, 1, 'Fence', 'lead'), (30, 3, 1, 'Deck', 'lead');
+    UPDATE jobs SET created_at = datetime('now','-2 days');
+    INSERT INTO app_settings VALUES ('admnote:2', '{"notes":[],"flags":["test_account"]}', NULL);
+  `);
+  const mails: string[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (_u: any, init: any) => { mails.push([].concat(JSON.parse(init.body).to)[0]); return new Response("{}", { status: 200 }); }) as any;
+  try {
+    assert.equal(await sendOwnerDigests(env, Date.UTC(2026, 10, 17, 13, 5)), 1); // Tuesday 7 AM: a waiting lead is urgent
+    assert.deepEqual(mails, ["same@example.com"]); // the test company got nothing; the sister company shares the inbox and waits
+    const sister = JSON.parse((db.prepare("SELECT value FROM app_settings WHERE key = 'notices:3'").get() as any).value);
+    assert.equal(sister.lastDigest, "2026-11-17");
+    assert.deepEqual(sister.sent, {}); // nothing marked as sent, so it comes the next day
+    assert.equal(await sendOwnerDigests(env, Date.UTC(2026, 10, 18, 13, 5)), 1);
+    assert.deepEqual(mails, ["same@example.com", "same@example.com"]);
   } finally {
     globalThis.fetch = realFetch;
   }

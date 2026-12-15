@@ -16,7 +16,7 @@
   var STATE = { free: 'Free', paid: 'Paid', due_60: 'Renews in 60 days', due_30: 'Renews in 30 days', missed: 'Missed renewal', cancelled: 'Cancelled', refunded: 'Refunded' };
   var STATE_PILL = { missed: 'red', due_30: 'gold', due_60: 'gold', paid: 'green', cancelled: '', refunded: '', free: '' };
   var OUTREACH = { none: 'No outreach yet', todo: 'To contact', contacted: 'Contacted', won_back: 'Won back', declined: 'Declined' };
-  var FLAG = { needs_help: 'Needs help', at_risk: 'At risk', vip: 'VIP', trade_group: 'Trade group', do_not_contact: 'Do not contact' };
+  var FLAG = { needs_help: 'Needs help', at_risk: 'At risk', vip: 'VIP', trade_group: 'Trade group', do_not_contact: 'Do not contact', test_account: 'Test account (no reminder or tip emails)' };
   var GROUP = { website: 'Website and color', estimates: 'Photo analysis and estimates', assistant: 'Job assistant and deep answers', automation: 'Automation (invoices, receipts, reads)', marketing: 'Marketing (posts, emails, images)' };
   var CONTACT = { new: 'New', called: 'Called', texted: 'Texted', emailed: 'Emailed', visited: 'Visited', no_answer: 'No answer', free: 'Free account', paid: 'Paid', declined: 'Declined' };
   var CHANNEL = { season: 'Season offer', founding: 'Founding painters', referral: 'Referral', store: 'Paint store card', event: 'Event or meeting', ad: 'Ad campaign', winback: 'Win-back', upgrade: 'Upgrade credit', trade_group: 'Trade group', other: 'Other' };

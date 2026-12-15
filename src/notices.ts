@@ -4,11 +4,13 @@ import { getSessionUser } from "./auth.ts";
 import { readPayments } from "./payments.ts";
 import { effectivePlan, type Plan } from "./usage.ts";
 import { bookedVisits } from "./visit.ts";
+import { slotFree, testCompanyIds, useSlot } from "./mailcalm.ts";
 import type { Env } from "./types.ts";
 
 /**
  * Owner reminders ("notices"): one list of rules that all read the same facts and return the same kind of line.
- * Home shows the lines. A digest email sends the owner the new ones, at most once a day, at the hour they chose.
+ * Home shows the lines. A digest email goes to the owner at the hour they chose: on Monday by default, and on other days only
+ * when a lead or a payment can't wait (D65). An owner on Contractor or Commercial can choose every day instead.
  *
  * Everything here is plain code on the painter's own records. No AI, so a reminder can never invent an amount or a date.
  * Customers are never contacted from here. Nothing in this file is tax or legal advice.
@@ -210,10 +212,12 @@ export interface OwnerSettings {
   hour: number; // 0-23, the owner's local hour
   tz: string;
   groupsOff: Group[];
+  frequency: "weekly" | "daily"; // weekly = Monday plus urgent days (the default, D65); daily = every day something is new
+  tips: boolean; // tips for using PaintersMax by email (the day-3 tip)
   lastDigest: string; // the local day the digest step last ran
   sent: Record<string, string>; // line key -> day it was emailed
 }
-export const DEFAULT_SETTINGS: OwnerSettings = { digest: true, hour: 7, tz: "America/Chicago", groupsOff: [], lastDigest: "", sent: {} };
+export const DEFAULT_SETTINGS: OwnerSettings = { digest: true, hour: 7, tz: "America/Chicago", groupsOff: [], frequency: "weekly", tips: true, lastDigest: "", sent: {} };
 const OFFABLE: Group[] = ["money", "leads", "jobs", "crew", "vehicles"]; // insurance and account lines cannot be switched off
 
 export function readSettings(raw: unknown): OwnerSettings {
@@ -226,6 +230,8 @@ export function readSettings(raw: unknown): OwnerSettings {
     hour: Number.isFinite(hour) && hour >= 0 && hour <= 23 ? hour : DEFAULT_SETTINGS.hour,
     tz: (ZONES as readonly string[]).includes(r.tz) ? r.tz : DEFAULT_SETTINGS.tz,
     groupsOff: Array.isArray(r.groupsOff) ? OFFABLE.filter((g) => r.groupsOff.includes(g)) : [],
+    frequency: r.frequency === "daily" ? "daily" : "weekly",
+    tips: r.tips !== false,
     lastDigest: typeof r.lastDigest === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.lastDigest) ? r.lastDigest : "",
     sent,
   };
@@ -294,27 +300,39 @@ export type DigestMode = "none" | "weekly" | "daily";
 /** Free: no digest. Starter: one on Monday. Basic and Pro (and the trial): daily, only when something is new. */
 export const digestMode = (plan: Plan): DigestMode => (plan === "free" ? "none" : plan === "starter" ? "weekly" : "daily");
 
-/** The lines that go in today's email. Daily: only steps not emailed before. Weekly: everything open, on Monday. */
+/** Lines that can't wait for Monday: a lead waiting more than a day, and an invoice past due. */
+export const URGENT_RULES = new Set(["lead_new", "invoice_unpaid"]);
+
+/** How often this owner's email really comes: the plan allows daily, and the owner picked daily. Otherwise weekly. */
+export const ownerMode = (plan: Plan, s: Pick<OwnerSettings, "frequency">): DigestMode => {
+  const m = digestMode(plan);
+  return m === "daily" && s.frequency === "daily" ? "daily" : m === "none" ? "none" : "weekly";
+};
+
+/**
+ * The lines that go in today's email.
+ * Daily: only steps not emailed before. Weekly: everything open on Monday; other days only new urgent steps.
+ */
 export function digestLines(lines: Line[], o: { plan: Plan; admin: AdminSwitches; settings: OwnerSettings; monday: boolean }): Line[] {
-  const mode = digestMode(o.plan);
+  const mode = ownerMode(o.plan, o.settings);
   return lines.filter((l) => {
     const rule = RULE.get(l.rule);
     if (!rule) return false;
     const s = o.admin[rule.id]?.digest ?? "default";
     if (s === "off" || o.settings.groupsOff.includes(rule.group)) return false;
     if (!rule.digest && s !== "all") return false; // Home-only by default; the admin can still put it in the email
+    if (mode === "none" && s !== "all") return false; // the admin can turn a line on for every plan, Free included
     const fresh = !o.settings.sent[l.key];
-    if (s === "all") return fresh; // the admin turned this line on for every plan: daily, new steps only
     if (mode === "daily") return fresh;
-    if (mode === "weekly") return o.monday;
-    return false;
+    if (o.monday) return true;
+    return fresh && URGENT_RULES.has(rule.id);
   });
 }
 
 export const DIGEST_MAX = 5;
 const hh = (h: number) => `${h % 12 === 0 ? 12 : h % 12}:00 ${h < 12 ? "AM" : "PM"}`;
 
-export function digestEmail(o: { company: string; lines: Line[]; openTotal: number; es: boolean; hour: number; origin?: string }): { subject: string; text: string } {
+export function digestEmail(o: { company: string; lines: Line[]; openTotal: number; es: boolean; hour: number; daily?: boolean; origin?: string }): { subject: string; text: string } {
   const base = o.origin ?? "https://paintersmax.app";
   const top = o.lines.slice(0, DIGEST_MAX);
   const more = Math.max(0, o.openTotal - top.length);
@@ -323,12 +341,12 @@ export function digestEmail(o: { company: string; lines: Line[]; openTotal: numb
   if (o.es) {
     return {
       subject: `Hoy en ${o.company}: ${n} ${plural(n, "cosa", "cosas")} por revisar`,
-      text: `Buenos días. Esto es lo que necesita su atención hoy en ${o.company}.\n\n${list}\n\n${more ? `Tiene ${more} ${plural(more, "recordatorio más", "recordatorios más")} en su pantalla de Inicio: ${base}/dashboard\n\n` : ""}Recibe este correo a las ${hh(o.hour)} solo los días en que hay algo nuevo. Cambie la hora o apáguelo aquí: ${base}/reminders`,
+      text: `Buenos días. Esto es lo que necesita su atención hoy en ${o.company}.\n\n${list}\n\n${more ? `Tiene ${more} ${plural(more, "recordatorio más", "recordatorios más")} en su pantalla de Inicio: ${base}/dashboard\n\n` : ""}${o.daily ? `Recibe este correo a las ${hh(o.hour)} solo los días en que hay algo nuevo.` : `Recibe este correo los lunes a las ${hh(o.hour)}, y otros días solo si un cliente potencial o un pago no puede esperar.`} Cambie la hora, reciba menos correos o apáguelo aquí: ${base}/reminders`,
     };
   }
   return {
     subject: `Today at ${o.company}: ${n} thing${n === 1 ? "" : "s"} to look at`,
-    text: `Good morning. Here is what needs you today at ${o.company}.\n\n${list}\n\n${more ? `You have ${more} more reminder${more === 1 ? "" : "s"} on your Home screen: ${base}/dashboard\n\n` : ""}You get this email at ${hh(o.hour)} only on days when something is new. Change the time or turn it off here: ${base}/reminders`,
+    text: `Good morning. Here is what needs you today at ${o.company}.\n\n${list}\n\n${more ? `You have ${more} more reminder${more === 1 ? "" : "s"} on your Home screen: ${base}/dashboard\n\n` : ""}${o.daily ? `You get this email at ${hh(o.hour)} only on days when something is new.` : `You get this email on Mondays at ${hh(o.hour)}, and on other days only when a lead or a payment can't wait.`} Change the time, get fewer emails, or turn it off here: ${base}/reminders`,
   };
 }
 
@@ -355,8 +373,10 @@ export async function sendOwnerDigests(env: Env, now: number = Date.now()): Prom
   ).all<any>()).results ?? []) as any[];
   const admin = await loadAdmin(env);
   const anyAll = Object.values(admin).some((s) => s.digest === "all");
+  const tests = await testCompanyIds(env);
   let sentCount = 0;
   for (const r of rows) {
+    if (tests.has(Number(r.id))) continue; // test accounts get no reminder emails (D65)
     let parsed: unknown = null;
     try {
       parsed = r.settings ? JSON.parse(r.settings) : null;
@@ -372,11 +392,19 @@ export async function sendOwnerDigests(env: Env, now: number = Date.now()): Prom
     const all = evaluate(await loadFacts(env, r.id, now));
     const lines = to ? digestLines(all, { plan, admin, settings, monday: clock.monday }) : [];
     let ok = true;
+    if (lines.length && !(await slotFree(env, to, clock.date))) {
+      // This inbox already had its one non-urgent email today: the lines wait for tomorrow (nothing marked as sent).
+      await putBlob(env, settingsKey(r.id), { ...settings, lastDigest: clock.date });
+      continue;
+    }
     if (lines.length) {
       const open = all.filter((l) => (admin[l.rule]?.home ?? "default") !== "off").length;
-      const mail = digestEmail({ company: r.name, lines, openTotal: open, es: r.lang === "es", hour: settings.hour });
+      const mail = digestEmail({ company: r.name, lines, openTotal: open, es: r.lang === "es", hour: settings.hour, daily: ownerMode(plan, settings) === "daily" });
       ok = (await sendLeadEmail(env, to, mail.subject, mail.text)) === "sent";
-      if (ok) sentCount++;
+      if (ok) {
+        sentCount++;
+        await useSlot(env, to, clock.date);
+      }
     }
     if (!ok) continue; // the email failed: try again at the next check
     const sent = pruneSent(settings.sent, clock.date);
@@ -407,7 +435,7 @@ export async function handleNotices(request: Request, env: Env): Promise<Respons
     } catch {
       return json({ error: "Invalid JSON." }, 400);
     }
-    const next = readSettings({ ...settings, digest: b?.digest !== false, hour: b?.hour, tz: b?.tz, groupsOff: b?.groupsOff });
+    const next = readSettings({ ...settings, digest: b?.digest !== false, hour: b?.hour, tz: b?.tz, groupsOff: b?.groupsOff, frequency: b?.frequency ?? settings.frequency, tips: b?.tips ?? settings.tips });
     await putBlob(env, settingsKey(c), next);
     return json({ ok: true });
   }
@@ -420,9 +448,10 @@ export async function handleNotices(request: Request, env: Env): Promise<Respons
   const preview = digestLines(all, { plan, admin, settings: { ...settings, sent: {} }, monday: true }).slice(0, DIGEST_MAX);
   return json({
     plan,
-    mode: digestMode(plan) === "none" && forced ? "daily" : digestMode(plan),
+    mode: digestMode(plan) === "none" && forced ? "weekly" : digestMode(plan),
+    frequency: ownerMode(plan, settings) === "daily" ? "daily" : "weekly",
     email: co.notify || user.email,
-    settings: { digest: settings.digest, hour: settings.hour, tz: settings.tz, groupsOff: settings.groupsOff },
+    settings: { digest: settings.digest, hour: settings.hour, tz: settings.tz, groupsOff: settings.groupsOff, frequency: settings.frequency, tips: settings.tips },
     zones: ZONES,
     localTime: clock,
     groups: (Object.keys(GROUP_LABELS) as Group[]).map((g) => ({
