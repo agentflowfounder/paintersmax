@@ -79,3 +79,32 @@ test("the sign-in email follows the painter's language, and the first one welcom
   assert.match(w.subject, /^Welcome/);
   assert.doesNotMatch(w.text, /credits/);
 });
+
+import { KEEP_DAYS, sessionDays, startSession } from "../src/auth.ts";
+
+test("keep me signed in (D66): checked box on the sign-in page, in the page's language only", async () => {
+  const t = "a".repeat(64);
+  const en = await signInLinkPage(t, "ready", "en").text();
+  assert.match(en, /name="keep" value="1" checked/);
+  assert.match(en, /Keep me signed in on this device \(90 days\)/);
+  const es = await signInLinkPage(t, "ready", "es").text();
+  assert.match(es, /Mantener mi sesión abierta en este dispositivo \(90 días\)/);
+  assert.doesNotMatch(es, /Keep me/);
+});
+
+test("keep me signed in lasts 90 days for painters; admin logins and unchecked stay 14", async () => {
+  const fakeEnv = (slug: string) => {
+    const inserts: unknown[][] = [];
+    const env: any = { DB: { prepare: (sql: string) => ({ bind: (...a: unknown[]) => ({ first: async () => ({ slug }), run: async () => { if (sql.startsWith("INSERT")) inserts.push(a); } }) }) } };
+    return { env, inserts };
+  };
+  assert.equal(KEEP_DAYS, 90);
+  assert.equal(await sessionDays(fakeEnv("tyler-painters").env, 3, true), 90);
+  assert.equal(await sessionDays(fakeEnv("tyler-painters").env, 3, false), 14);
+  assert.equal(await sessionDays(fakeEnv("paintersmax-master").env, 2, true), 14);
+  const f = fakeEnv("tyler-painters");
+  const { cookie } = await startSession(f.env, 3, true);
+  assert.match(cookie, new RegExp(`Max-Age=${90 * 86400}`));
+  const days = (Date.parse(String(f.inserts[0][2])) - Date.now()) / 86_400_000;
+  assert.ok(days > 89.9 && days <= 90);
+});

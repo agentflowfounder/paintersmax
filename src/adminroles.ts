@@ -51,6 +51,23 @@ export interface AdminActor {
   email: string;
   role: AdminRole;
   ip: string;
+  /** God Mode: the original owner login of the master company (no team entry). It has the final say. */
+  god?: boolean;
+}
+
+/** God Mode is the original owner login of the master company: role "owner" on the login, and no team entry. */
+export const isGodLogin = (login: { email: string; loginRole: string }, team: TeamMember[]) =>
+  login.loginRole === "owner" && !team.some((t) => t.email === login.email.toLowerCase());
+
+/**
+ * Who may change whom on the admin team (Rogelio, 12/15/2026: God Mode has the final say).
+ *  - Nobody can change or remove the God Mode login, not even another master admin.
+ *  - Only God Mode can add, change or remove a master admin (role "owner").
+ */
+export function teamChangeBlock(o: { actorGod: boolean; targetGod: boolean; targetRole: AdminRole | "removed" | null; newRole: AdminRole | "removed" }): string | null {
+  if (o.targetGod) return "This is the God Mode login. Nobody can change it.";
+  if (!o.actorGod && (o.newRole === "owner" || o.targetRole === "owner")) return "Only God Mode can add, change or remove a master admin.";
+  return null;
 }
 
 export interface TeamMember {
@@ -88,9 +105,11 @@ export async function adminActor(env: Env, request: Request): Promise<AdminActor
     .bind(user.userId)
     .first<{ slug: string; loginRole: string }>();
   if (row?.slug !== ADMIN_COMPANY_SLUG) return null;
-  const role = roleFor({ email: user.email, loginRole: row.loginRole }, await loadTeam(env));
+  const team = await loadTeam(env);
+  const login = { email: user.email, loginRole: row.loginRole };
+  const role = roleFor(login, team);
   if (!role) return null;
-  return { userId: user.userId, email: user.email, role, ip: (request.headers.get("cf-connecting-ip") ?? "").slice(0, 45) };
+  return { userId: user.userId, email: user.email, role, ip: (request.headers.get("cf-connecting-ip") ?? "").slice(0, 45), god: isGodLogin(login, team) };
 }
 
 // ---------------------------------------------------------------- audit log
@@ -164,6 +183,8 @@ export interface TeamView {
   role: AdminRole | "removed";
   addedOn: string;
   lastSignIn: string | null;
+  /** The God Mode login (shown as "God Mode"; nobody can change it). */
+  god: boolean;
 }
 
 export async function teamView(env: Env): Promise<TeamView[]> {
@@ -178,7 +199,7 @@ export async function teamView(env: Env): Promise<TeamView[]> {
   for (const l of logins.results ?? []) {
     const m = team.find((t) => t.email === l.email.toLowerCase());
     const role = m ? m.role : l.loginRole === "owner" ? "owner" : "removed";
-    out.push({ email: l.email, role, addedOn: m?.addedOn ?? "", lastSignIn: l.lastSignIn });
+    out.push({ email: l.email, role, addedOn: m?.addedOn ?? "", lastSignIn: l.lastSignIn, god: !m && l.loginRole === "owner" });
   }
   return out;
 }
@@ -192,8 +213,12 @@ export async function setTeamRole(env: Env, actor: AdminActor, rawEmail: unknown
   if (email === actor.email.toLowerCase()) return { ok: false, error: "You cannot change your own role." };
   const master = await env.DB.prepare("SELECT id FROM companies WHERE slug = ?").bind(ADMIN_COMPANY_SLUG).first<{ id: number }>();
   if (!master) return { ok: false, error: "The PaintersMax company is missing." };
-  const login = await env.DB.prepare("SELECT id, company_id AS companyId FROM users WHERE email = ?").bind(email).first<{ id: number; companyId: number }>();
+  const login = await env.DB.prepare("SELECT id, company_id AS companyId, role FROM users WHERE email = ?").bind(email).first<{ id: number; companyId: number; role: string }>();
   if (login && login.companyId !== master.id) return { ok: false, error: "That email already belongs to a client account. Use a different email for admin work." };
+  const team = await loadTeam(env);
+  const target = login ? { email, loginRole: login.role } : null;
+  const block = teamChangeBlock({ actorGod: !!actor.god, targetGod: !!target && isGodLogin(target, team), targetRole: target ? roleFor(target, team) : null, newRole: role });
+  if (block) return { ok: false, error: block };
   if (role === "removed" && !login) return { ok: false, error: "That person is not on the team." };
   let created = false;
   if (!login) {

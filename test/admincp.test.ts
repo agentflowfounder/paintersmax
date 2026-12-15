@@ -185,3 +185,20 @@ test("support inbox: tickets keep an assignee and staff notes, quick replies are
   const q = readQuick([{ id: "abcd1", title: "Reset", text: "Use the link" }, { id: "abcd1", title: "Dup", text: "x" }, { id: "!", title: "Bad", text: "x" }, { id: "abcd2", title: "", text: "x" }]);
   assert.deepEqual(q.map((x) => x.id), ["abcd1"]);
 });
+
+test("God Mode: nobody changes the God Mode login; only God Mode adds or removes master admins", async () => {
+  const { isGodLogin, teamChangeBlock } = await import("../src/adminroles.ts");
+  const team = readTeam([{ email: "second@x.com", role: "owner" }, { email: "ana@x.com", role: "support" }]);
+  assert.equal(isGodLogin({ email: "boss@x.com", loginRole: "owner" }, team), true);
+  assert.equal(isGodLogin({ email: "second@x.com", loginRole: "owner" }, team), false); // a team entry means a master admin, not God Mode
+  assert.equal(isGodLogin({ email: "ana@x.com", loginRole: "staff" }, team), false);
+  // A second master admin cannot touch God Mode or other master admins.
+  assert.match(teamChangeBlock({ actorGod: false, targetGod: true, targetRole: "owner", newRole: "removed" }) ?? "", /God Mode login/);
+  assert.match(teamChangeBlock({ actorGod: false, targetGod: false, targetRole: "support", newRole: "owner" }) ?? "", /Only God Mode/);
+  assert.match(teamChangeBlock({ actorGod: false, targetGod: false, targetRole: "owner", newRole: "readonly" }) ?? "", /Only God Mode/);
+  assert.equal(teamChangeBlock({ actorGod: false, targetGod: false, targetRole: "support", newRole: "sales" }), null);
+  // God Mode can add and remove master admins, but cannot change its own login.
+  assert.equal(teamChangeBlock({ actorGod: true, targetGod: false, targetRole: null, newRole: "owner" }), null);
+  assert.equal(teamChangeBlock({ actorGod: true, targetGod: false, targetRole: "owner", newRole: "removed" }), null);
+  assert.ok(teamChangeBlock({ actorGod: true, targetGod: true, targetRole: "owner", newRole: "removed" }));
+});

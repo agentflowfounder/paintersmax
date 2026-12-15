@@ -13,7 +13,7 @@ button{margin-top:16px;width:100%;padding:12px;border:0;border-radius:6px;backgr
 </style></head><body><main>
 <h1>Sign in</h1>
 <div id="err" style="display:none;color:#b42318;background:#fdecea;border-radius:6px;padding:10px;margin:8px 0;font-size:14px"></div>
-<div id="g" style="display:none"><a class="gbtn" href="/api/auth/google">Sign in with Google</a><p style="text-align:center;margin:14px 0 0;color:#4A5568">or use an email link</p></div>
+<div id="g" style="display:none"><a class="gbtn" id="gl" href="/api/auth/google?keep=1">Sign in with Google</a><label style="display:flex;gap:8px;align-items:center;font-weight:400;margin:10px 0 0"><input type="checkbox" id="keep" checked style="width:18px;height:18px;margin:0"> <span>Keep me signed in on this device (90 days)</span></label><p style="text-align:center;margin:14px 0 0;color:#4A5568">or use an email link</p></div>
 <form id="f"><p>Enter your email and we'll send you a one-click sign-in link.</p>
 <label for="email">Email</label><input id="email" type="email" required autocomplete="email">
 <button type="submit">Email me a link</button></form>
@@ -25,9 +25,14 @@ const q=new URLSearchParams(location.search).get('error');if(q&&MSG[q]){const e=
 // Remember the page the painter was trying to open, so signing in takes them back there instead of Home.
 try{var nx=new URLSearchParams(location.search).get('next');if(!nx&&document.referrer){var ru=new URL(document.referrer);if(ru.origin===location.origin)nx=ru.pathname+ru.search;}
 if(nx&&/^\/[a-z0-9\-\/_.?=&%#]*$/i.test(nx)&&nx.indexOf('//')<0&&!/^\/(login|api|start|welcome)(\/|$|\?)/.test(nx)&&nx!=='/dashboard')localStorage.setItem('pm_next',JSON.stringify({p:nx,t:Date.now()}));}catch(e){}
+// Keep me signed in (D66): the Google link carries the choice. The email link asks again on the device that opens it.
+(function(){var k=document.getElementById('keep'),g=document.getElementById('gl');if(k&&g)k.addEventListener('change',function(){g.href='/api/auth/google'+(k.checked?'?keep=1':'');});})();
+// Remember the last email typed on this device, so the next sign-in is one tap.
+try{var le=localStorage.getItem('pm_last_email');if(le)document.getElementById('email').value=le;}catch(e){}
 fetch('/api/auth/config').then(r=>r.json()).then(c=>{if(c.google)document.getElementById('g').style.display='block';}).catch(()=>{});
 document.getElementById('f').addEventListener('submit',async e=>{
   e.preventDefault();
+  try{localStorage.setItem('pm_last_email',document.getElementById('email').value.trim().toLowerCase());}catch(e){}
   const r=await fetch('/api/auth/request',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:document.getElementById('email').value,lang:(function(){try{return localStorage.getItem('pm_lang')}catch(e){return null}})()})});
   const j=await r.json().catch(()=>({}));
   e.target.style.display='none'; document.getElementById('done').style.display='block';

@@ -4,6 +4,8 @@ import type { Env } from "./types.ts";
 const SESSION_COOKIE = "pm_session";
 const LOGIN_MINUTES = 15;
 const SESSION_DAYS = 14;
+/** "Keep me signed in on this device" (Rogelio, 12/15/2026, D66): 90 days for painters. Admin logins always stay at 14. */
+export const KEEP_DAYS = 90;
 const MAX_LINKS_PER_HOUR = 5;
 
 export async function sha256Hex(input: string): Promise<string> {
@@ -93,7 +95,7 @@ export async function requestLoginLink(env: Env, origin: string, rawEmail: unkno
 }
 
 /** Step 2: user clicks the link. Burns the token and starts a session. */
-export async function verifyLoginLink(env: Env, token: string | null): Promise<{ cookie: string } | null> {
+export async function verifyLoginLink(env: Env, token: string | null, keep = false): Promise<{ cookie: string } | null> {
   if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
   const hash = await sha256Hex(token);
   // Single UPDATE makes "use once" safe even if the link is clicked twice at the same moment.
@@ -104,17 +106,25 @@ export async function verifyLoginLink(env: Env, token: string | null): Promise<{
     .first<{ user_id: number }>();
   if (!used) return null;
 
-  return startSession(env, used.user_id);
+  return startSession(env, used.user_id, keep);
+}
+
+/** How long a new sign-in lasts: 90 days with "keep me signed in", except PaintersMax admin logins, which stay at 14. */
+export async function sessionDays(env: Env, userId: number, keep: boolean): Promise<number> {
+  if (!keep) return SESSION_DAYS;
+  const row = await env.DB.prepare("SELECT c.slug AS slug FROM users u JOIN companies c ON c.id = u.company_id WHERE u.id = ?").bind(userId).first<{ slug: string }>();
+  return row?.slug === "paintersmax-master" ? SESSION_DAYS : KEEP_DAYS;
 }
 
 /** Opens a signed-in session for a user and returns the cookie that carries it. */
-export async function startSession(env: Env, userId: number): Promise<{ cookie: string }> {
+export async function startSession(env: Env, userId: number, keep = false): Promise<{ cookie: string }> {
   const session = randomToken();
+  const days = await sessionDays(env, userId, keep);
   await env.DB.prepare("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)")
-    .bind(await sha256Hex(session), userId, inFuture(SESSION_DAYS * 86_400_000))
+    .bind(await sha256Hex(session), userId, inFuture(days * 86_400_000))
     .run();
   return {
-    cookie: `${SESSION_COOKIE}=${session}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${SESSION_DAYS * 86400}`,
+    cookie: `${SESSION_COOKIE}=${session}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${days * 86400}`,
   };
 }
 
@@ -167,10 +177,10 @@ export function signInLinkPage(token: string | null, state: "ready" | "bad", lan
   const body = ok
     ? es
       ? `<h1>Iniciar sesión en PaintersMax</h1>
-<form method="post" action="/api/auth/verify"><input type="hidden" name="token" value="${token}"><input type="hidden" name="lang" value="${lang}"><button type="submit">Entrar</button></form>
+<form method="post" action="/api/auth/verify"><input type="hidden" name="token" value="${token}"><input type="hidden" name="lang" value="${lang}"><label class="keep"><input type="checkbox" name="keep" value="1" checked> Mantener mi sesión abierta en este dispositivo (90 días)</label><button type="submit">Entrar</button></form>
 <p class="small">Este enlace funciona una vez y por 15 minutos.</p>`
       : `<h1>Sign in to PaintersMax</h1>
-<form method="post" action="/api/auth/verify"><input type="hidden" name="token" value="${token}"><input type="hidden" name="lang" value="${lang}"><button type="submit">Sign in</button></form>
+<form method="post" action="/api/auth/verify"><input type="hidden" name="token" value="${token}"><input type="hidden" name="lang" value="${lang}"><label class="keep"><input type="checkbox" name="keep" value="1" checked> Keep me signed in on this device (90 days)</label><button type="submit">Sign in</button></form>
 <p class="small">This link works once and for 15 minutes.</p>`
     : es
       ? `<h1>Este enlace de acceso ya no funciona</h1>
@@ -182,7 +192,7 @@ export function signInLinkPage(token: string | null, state: "ready" | "bad", lan
   const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${es ? "Entrar" : "Sign in"} · PaintersMax</title>
 <style>body{margin:0;background:#F7F5F1;color:#0F1B2D;font:17px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
 main{background:#fff;border-radius:14px;padding:28px 24px;max-width:420px;width:100%;box-shadow:0 2px 16px rgba(15,27,45,.08);text-align:center}
-h1{font-size:24px;margin:0 0 8px}.small{font-size:14px;color:#5b6472}.sw{margin:18px 0 0;font-size:14px}.sw a{color:#5b6472}
+h1{font-size:24px;margin:0 0 8px}.keep{display:flex;gap:10px;align-items:center;justify-content:center;margin:16px 0 0;font-size:15px}.keep input{width:20px;height:20px}.small{font-size:14px;color:#5b6472}.sw{margin:18px 0 0;font-size:14px}.sw a{color:#5b6472}
 button,.btn{display:inline-block;margin:18px 0 8px;background:#0F1B2D;color:#fff;border:0;border-radius:10px;padding:14px 28px;font-size:18px;font-weight:600;text-decoration:none;cursor:pointer;min-width:220px}</style></head>
 <body><main>${body}<p class="sw"><a href="${switchHref}" lang="${other}">${switchTxt}</a></p></main></body></html>`;
   return new Response(html, { status: ok ? 200 : 400, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" } });
