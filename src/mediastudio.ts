@@ -1,3 +1,4 @@
+import { recordMedia } from "./mediatabs.ts";
 import { getSessionUser, randomToken } from "./auth.ts";
 import { ADMIN_COMPANY_SLUG } from "./adminroles.ts";
 import { cleanName, companyPlan, storageLimitFor, storageNotice, storageUsed } from "./files.ts";
@@ -251,7 +252,10 @@ export async function handleMediaStudio(request: Request, env: Env): Promise<Res
   }
 
   if (request.method !== "POST") return json({ error: "Not found." }, 404);
-  if (!access.allowed) return json({ error: "Media Studio is part of the Local Pro, Contractor and Commercial plans.", upgrade: true }, 403);
+  if (!access.allowed) {
+    if (request.method === "POST") await recordMedia(env, c, "studio_file", "blocked");
+    return json({ error: "Media Studio is part of the Local Pro, Contractor and Commercial plans.", upgrade: true }, 403);
+  }
   const ct = request.headers.get("content-type") ?? "";
 
   if (ct.includes("multipart/form-data")) {
@@ -268,6 +272,7 @@ export async function handleMediaStudio(request: Request, env: Env): Promise<Res
     if (used + file.size > limit) return json({ error: storageNotice(limit, limit, plan).message ?? "Your storage is full.", storage: storageNotice(used, limit, plan) }, 413);
     const key = `studio/${c}/${randomToken().slice(0, 24)}.${info.ext}`;
     await env.FILES.put(key, file.stream(), { httpMetadata: { contentType: mime } });
+    await recordMedia(env, c, "studio_file", "ok");
     const name = cleanName(String(fd.get("name") ?? "") || file.name);
     const note = JSON.stringify({ ai: fd.get("ai") === "1", made: fd.get("made") === "1" });
     const r = await env.DB.prepare("INSERT INTO job_files (company_id, job_id, worker_id, kind, r2_key, name, mime, bytes, uploaded_by, note) VALUES (?, NULL, NULL, 'studio', ?, ?, ?, ?, 'painter', ?)").bind(c, key, name, mime, file.size, note).run();

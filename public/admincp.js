@@ -6,7 +6,7 @@
   var T = window.pmT || function (s) { return s; };
   var ME = null, CACHE = {};
   var TABS = [
-    ['clients', 'Clients', 'clients'], ['subs', 'Subscriptions', 'subscriptions'], ['credits', 'Credits', 'credits'], ['starter', 'Starter campaign', 'credits'], ['aihealth', 'AI health', 'credits'], ['limits', 'Plan limits', 'settings'], ['promos', 'Promotions', 'promos'],
+    ['clients', 'Clients', 'clients'], ['subs', 'Subscriptions', 'subscriptions'], ['credits', 'Credits', 'credits'], ['starter', 'Starter campaign', 'credits'], ['aihealth', 'AI health', 'credits'], ['limits', 'Plan limits', 'settings'], ['media', 'Media activity', 'settings'], ['promos', 'Promotions', 'promos'],
     ['research', 'Research', 'research'], ['feedback', 'Feedback', 'feedback'], ['broadcasts', 'Broadcasts', 'broadcasts'], ['domains', 'Domains', 'domains'], ['sites', 'Websites', 'sites'],
     ['content', 'Help guide', 'content'], ['launch', 'Launch checklist', 'settings'], ['settings', 'Settings', 'settings'], ['security', 'Team and audit log', 'security'],
   ];
@@ -53,12 +53,12 @@
     ['clients', 'Clients', ['clients', 'sites', 'domains']],
     ['money', 'Money', ['subs', 'credits', 'promos', 'starter']],
     ['inbox', 'Inbox', ['feedback', ['/callus-admin', 'Call requests', 'owner']]],
-    ['health', 'Health', ['aihealth', 'limits', 'launch']],
+    ['health', 'Health', ['aihealth', 'limits', 'media', 'launch']],
     ['grow', 'Grow', ['research', ['/marketing-admin', 'Marketing', 'owner'], ['/media-studio', 'Media Studio', 'any'], 'content']],
     ['settings', 'Settings', ['settings', 'security', ['/device-preview?url=/dashboard&device=iphone', 'Phone view', 'owner']]]
   ];
   // New premium icon set (Rogelio 12/16/2026, fal Round 1): one small picture per group, the same for every plan.
-  var NAV_PIC = { clients: 'customers', money: 'payments', inbox: 'text', health: 'speed', grow: 'launch', settings: 'ai-engine' };
+  var NAV_PIC = { clients: 'customers', money: 'payments', inbox: 'text', health: 'speed', grow: 'launch', settings: 'gear' };
   function navSvg(k) { return '<img src="/icons-v2/' + NAV_PIC[k] + '.png" width="28" height="28" alt="" aria-hidden="true" decoding="async" style="background:#FBFAF7;border-radius:9px;padding:3px;box-sizing:content-box">'; }
   function navItems(g) {
     return g[2].map(function (it) {
@@ -341,6 +341,23 @@
         '<div style="background:#e8e4da;border-radius:6px;height:12px;max-width:420px"><div style="background:#E8A23C;height:12px;border-radius:6px;width:' + pct + '%"></div></div>' +
         '<p><small>Last 30 days: ' + p.last30 + ' lookups. ' + esc(d.aiAlert) + '</small></p>';
     }).catch(function (x) { box.textContent = (x && x.message) || 'Could not load.'; });
+  }
+  // Media activity (Rogelio 12/15/2026: "keep tabs"): who added pictures, GIFs or videos, and who was turned away.
+  function mediaLoad() {
+    var box = $('md_box');
+    var days = Number(($('md_days') || {}).value) || 30;
+    api('/api/admin?media=1&days=' + days).then(function (v) {
+      var k = {}; v.kinds.forEach(function (x) { k[x.key] = x; });
+      var cells = function (o) { return v.kinds.map(function (x) { return '<td>' + (o[x.key] || 0) + '</td>'; }).join(''); };
+      box.innerHTML = '<div class="card"><h3>Last ' + v.days + ' days (since ' + esc(v.from) + ')</h3><div class="tiles">' +
+        '<div class="tile"><b>' + v.totals.ok + '</b><span>Files added</span></div>' +
+        '<div class="tile"><b>' + v.totals.blocked + '</b><span>Free plan turned away</span></div>' +
+        '<div class="tile"><b>' + v.companies.length + '</b><span>Companies with activity</span></div></div>' +
+        '<p><small>Pictures, GIFs and videos on the account (profile pictures and Media Studio) are paid plans only. Job photos and files stay open on Free, since every plan keeps its records. Only counts are kept here, never the files.</small></p></div>' +
+        '<div class="card"><h3>By company</h3>' + (v.companies.length ? '<div class="scroll"><table class="t"><thead><tr><th>Company</th><th>Plan</th>' + v.kinds.map(function (x) { return '<th>' + esc(x.label) + ' added</th>'; }).join('') + '<th>Turned away</th><th>Last</th></tr></thead><tbody>' +
+          v.companies.map(function (c) { return '<tr><td>' + esc(c.name) + '<br><small>' + esc(c.slug) + '</small></td><td>' + esc(c.plan) + '</td>' + cells(c.ok) + '<td>' + c.blockedTotal + '</td><td>' + esc(c.last) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p><small>Nothing recorded yet. Counting started with this release.</small></p>') + '</div>' +
+        '<div class="card"><h3>By day</h3>' + (v.daily.length ? '<table class="t"><thead><tr><th>Day</th><th>Added</th><th>Turned away</th></tr></thead><tbody>' + v.daily.map(function (d) { return '<tr><td>' + esc(d.day) + '</td><td>' + d.ok + '</td><td>' + d.blocked + '</td></tr>'; }).join('') + '</tbody></table>' : '<p><small>No days yet.</small></p>') + '</div>';
+    }).catch(function (x) { box.textContent = x ? x.message : ''; });
   }
   function aiHealthLoad() {
     var box = $('ah_box');
@@ -788,6 +805,7 @@
     starter: starterLoad,
     aihealth: aiHealthLoad,
     limits: limitsLoad,
+    media: mediaLoad,
     promos: promosLoad,
     research: researchLoad,
     feedback: feedbackLoad,

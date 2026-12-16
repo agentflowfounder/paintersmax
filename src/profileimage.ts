@@ -1,3 +1,5 @@
+import { companyPlan } from "./files.ts";
+import { recordMedia } from "./mediatabs.ts";
 import { getSessionUser } from "./auth.ts";
 import type { Env } from "./types.ts";
 
@@ -46,8 +48,14 @@ export async function handleProfileImage(request: Request, env: Env): Promise<Re
   }
   const file = form.get("file");
   if (!(file instanceof File)) return json({ error: "Choose a picture first." }, 400);
+  // Only paid plans add pictures to the account (Rogelio 12/15/2026). The master admin company is Commercial, so it is never blocked.
+  if ((await companyPlan(env, c)) === "free") {
+    await recordMedia(env, c, "profile_image", "blocked");
+    return json({ error: "Adding pictures to your account is part of the paid plans. Your records and job photos stay free.", upgrade: true }, 403);
+  }
   const bad = imageOk(file.type, file.size);
   if (bad) return json({ error: bad }, 400);
   await env.FILES.put(profileKey(c, kind), await file.arrayBuffer(), { httpMetadata: { contentType: file.type } });
+  await recordMedia(env, c, "profile_image", "ok");
   return json({ ok: true });
 }
