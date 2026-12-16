@@ -21,7 +21,7 @@ main{max-width:860px;margin:0 auto;padding:16px 16px 60px}h2{font-family:Newsrea
 <p><label for="hours">Lasts</label> <select id="hours"><option value="24" selected>24 hours</option><option value="12">12 hours</option><option value="72">3 days</option></select>
 <button class="btn" id="make" type="button">Make a test link</button></p></div>
 <div class="card" id="linksCard" hidden><h2>Your links</h2><p class="muted" id="until"></p><div id="links"></div>
-<p class="muted">Free has no public website (decision D33), so its link shows the "not found" page. To see what a Free painter sees, sign in as the Free test account and open Website, then Preview.</p>
+<p class="muted">Every plan has the Color Studio, Free included. Each plan has its own daily limits; the yellow bar at the top of each link shows them.</p>
 <p><button class="btn sec" id="stop" type="button">Stop this link now</button></p></div>
 </main>
 <script>
@@ -37,7 +37,7 @@ function draw(){
   cur=D.passes[0]||null;$('linksCard').hidden=!cur;if(!cur)return;
   $('until').textContent='Works until '+when(cur.expires)+'.';
   const order={'Free':0,'Local Pro':1,'Contractor':2,'Commercial':3};
-  $('links').innerHTML=D.sites.slice().sort((a,b)=>(order[a.plan]??9)-(order[b.plan]??9)).map(s=>{const u=s.url+'?pass='+cur.code+'#color-studio';return `<div class="site"><div><span class="plan">${esc(s.plan)}</span>${esc(s.name)}<br><a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a></div><button class="btn sec" type="button" data-copy="${esc(u)}">Copy</button></div>`;}).join('');
+  $('links').innerHTML=D.sites.slice().sort((a,b)=>(order[a.plan]??9)-(order[b.plan]??9)).map(s=>{const u=s.url+'?pass='+cur.code;return `<div class="site"><div><span class="plan">${esc(s.plan)}</span>${esc(s.name)}<br><a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a></div><button class="btn sec" type="button" data-copy="${esc(u)}">Copy</button></div>`;}).join('');
 }
 async function load(){try{D=await api('GET');draw();}catch(e){if(e)msg(e.message);}}
 $('make').onclick=async()=>{try{await api('POST',{hours:Number($('hours').value)});msg('Test link made.',true);await load();}catch(e){if(e)msg(e.message);}};
@@ -45,4 +45,4 @@ $('stop').onclick=async()=>{if(!cur)return;try{await api('DELETE',{code:cur.code
 $('links').addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if(!b)return;navigator.clipboard.writeText(b.dataset.copy).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1500);});});
 load();
 </script>
-<script src="/explain.js"></script></body></html>
+<script src="/explain.js"></script><script src="/fold.js"></script></body></html>

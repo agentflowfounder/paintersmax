@@ -93,7 +93,7 @@ test("mentor: ChatGPT first, the next model when one fails, the fallback with no
 });
 
 test("mentor limits: none on Free, more on each higher plan, a cap per visitor", async () => {
-  assert.equal(MENTOR_SITE_DAY.free, 0);
+  assert.ok(MENTOR_SITE_DAY.free > 0 && MENTOR_SITE_DAY.free < MENTOR_SITE_DAY.launch);
   assert.ok(MENTOR_SITE_DAY.launch > 0 && MENTOR_SITE_DAY.grow > MENTOR_SITE_DAY.launch && MENTOR_SITE_DAY.signature > MENTOR_SITE_DAY.grow);
   assert.ok(MENTOR_VISITOR_DAY > 0);
   const env = { DB: nullDb } as any;

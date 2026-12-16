@@ -50,8 +50,10 @@
   .opts{display:flex;flex-wrap:wrap;gap:8px}
   .opt{border:1px solid #cfd5dc;border-radius:22px;padding:9px 14px;background:#fff;font:inherit;font-size:15px;cursor:pointer}
   .opt[aria-pressed="true"]{background:#0F1B2D;color:#fff;border-color:#0F1B2D}
-  .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.thumbs img{width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid #e3e6ea}
+  .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.thumbs img{width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid #e3e6ea;cursor:zoom-in}
+  #big{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}#big img{max-width:100%;max-height:88vh;border-radius:8px}#big button{position:absolute;top:12px;right:12px;background:#fff;border:0;border-radius:22px;padding:10px 16px;font:inherit;font-size:16px;cursor:pointer}
   #err{color:#b42318;margin-top:12px;display:none}
+  .more{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.more a{display:block;text-align:center;padding:12px 8px;border:1px solid #cfd5dc;border-radius:10px;color:#0F1B2D;text-decoration:none;font-weight:600;background:#fff}
   /* result */
   #result{display:none}
   .contact{flex-wrap:wrap}.contact .btn{text-align:center;text-decoration:none;flex:1 1 220px}
@@ -136,13 +138,15 @@
   <div id="result" aria-live="polite">
     <div class="price"><div class="range" id="range"></div><p id="summary" style="margin:8px 0 0"></p></div>
     <div class="panel" id="notesP" hidden><h3>What our AI noticed in your photos</h3><p id="notes" style="margin:0"></p></div>
-    <div class="panel" id="photosP" hidden><h3>Your photos</h3><div class="thumbs" id="rthumbs"></div></div>
+    <div class="panel" id="photosP" hidden><h3>Your photos</h3><small>Tap a photo to see it bigger.</small><div class="thumbs" id="rthumbs"></div></div>
     <div class="panel" id="wxP" hidden><h3>Painting weather near you</h3><div class="wx" id="wx"></div><small>Outside paint needs dry, mild days. Green means a good day to paint.</small></div>
     <div class="panel"><h3>What happens next</h3><ol class="next"><li>{{NAME}} reviews your project and photos.</li><li>They contact you to confirm the details and set up a free on-site visit.</li><li>You get a firm written quote.</li></ol></div>
+    <div class="panel" id="moreP" hidden><h3>Add more to your project</h3><small>Show {{NAME}} more about the job. It goes straight to them.</small><div class="more"><a id="mPh" href="#">Photos</a><a id="mVid" href="#">Video</a><a id="mVo" href="#">Voice note</a><a id="mNt" href="#">Notes</a></div></div>
     <a class="btn" id="portal" href="#" style="display:none;text-align:center;text-decoration:none">Follow your project</a>
     <button type="button" class="btn sec" id="again">Start a different project</button>
   </div>
 </main>
+<div id="big" role="dialog" aria-modal="true" aria-label="Your photo"><button type="button" id="bigX">Close</button><img alt="Your photo"></div>
 </div>
 <script src="/speak.js"></script>
 <script>
@@ -184,7 +188,10 @@ function buildQuestions(){
     else{answers[q.k]=v;document.querySelectorAll('[data-q="'+b.dataset.q+'"]').forEach(x=>x.setAttribute('aria-pressed',x===b));}});
   $('sqftHint').textContent=svc.sqftHint;$('photoTip').textContent=svc.photo;
 }
-function go(n){step=n;document.querySelectorAll('.step').forEach(s=>s.classList.toggle('on',+s.dataset.step===n));$('stepn').textContent='Step '+n+' of 4';$('barFill').style.width=(n*25)+'%';$('err').style.display='none';
+// ---------- live view for the PaintersMax admin: only the step reached, the service and phone or computer. No name, email or photo.
+const SID=(()=>{try{let v=sessionStorage.getItem('pmqs:'+SLUG);if(!v){v=[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join('');sessionStorage.setItem('pmqs:'+SLUG,v);}return v;}catch{return [...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join('');}})();
+function ping(st,end){try{fetch('/api/quote/progress',{method:'POST',keepalive:true,headers:{'content-type':'application/json'},body:JSON.stringify({companySlug:SLUG,sid:SID,step:st,svc:svc?svc.id:'',end:end||'',device:matchMedia('(pointer:coarse)').matches?'phone':'computer',page:new URLSearchParams(location.search).get('page')||''})}).catch(()=>{});}catch{}}
+function go(n){step=n;ping(n);document.querySelectorAll('.step').forEach(s=>s.classList.toggle('on',+s.dataset.step===n));$('stepn').textContent='Step '+n+' of 4';$('barFill').style.width=(n*25)+'%';$('err').style.display='none';
   if(n===2&&svc)say(svc.say);if(n===3)say(svc?svc.photo:'');if(n===4)say("Almost done. Where should we send your estimate?");
   if(n===4)loadTurnstile();window.scrollTo({top:0,behavior:'smooth'});}
 function fail(t){$('err').textContent=t;$('err').style.display='block';}
@@ -217,7 +224,7 @@ $('f').addEventListener('submit',async e=>{
     if(!r.ok||!j.ok){if(STOP[j.code]){stop(j.code);$('go').disabled=false;$('go').textContent='See my estimate';return;}const m=j.error||'Something went wrong. Please try again.';say(m);throw new Error(m);}
     const saved={at:Date.now(),svc:svc.name,j,thumbs:photos.slice(0,6)};
     try{localStorage.setItem(KEY,JSON.stringify(saved));}catch{try{localStorage.setItem(KEY,JSON.stringify({...saved,thumbs:[]}));}catch{}}
-    show(saved,true);
+    ping(5,'sent');show(saved,true);
   }catch(x){fail(x.message);if(window.turnstile)try{turnstile.reset();tsToken='';}catch{}}
   $('go').disabled=false;$('go').textContent='See my estimate';
 });
@@ -228,7 +235,7 @@ const STOP={
   company:['We are very busy right now',()=>NAME+' is getting a lot of requests today. Please call or email and they will help you directly.',false],
   paused:['Online estimates are paused',()=>'Please call or email '+NAME+' directly.',false],
 };
-function stop(code){const s=STOP[code];$('f').style.display='none';$('stop').hidden=false;$('stopT').textContent=s[0];$('stopM').textContent=s[1]();$('stopAgain').hidden=!s[2];
+function stop(code){ping(4,code);const s=STOP[code];$('f').style.display='none';$('stop').hidden=false;$('stopT').textContent=s[0];$('stopM').textContent=s[1]();$('stopAgain').hidden=!s[2];
   if(!$('stopC').children.length)$('stopC').hidden=true;say(s[0]+'. '+s[1]());window.scrollTo({top:0,behavior:'smooth'});}
 $('stopAgain').onclick=()=>{$('stop').hidden=true;$('f').style.display='';svc=null;answers={};document.querySelectorAll('[data-s]').forEach(x=>x.setAttribute('aria-pressed','false'));if(window.turnstile)try{turnstile.reset();tsToken='';}catch{}go(1);};
 function show(s,fresh){
@@ -237,7 +244,7 @@ function show(s,fresh){
   if(j.photoNotes){$('notes').textContent=j.photoNotes;$('notesP').hidden=false;}
   if(s.thumbs&&s.thumbs.length){$('rthumbs').innerHTML=s.thumbs.map(p=>`<img src="${p}" alt="Your photo">`).join('');$('photosP').hidden=false;}
   if(j.weather&&j.weather.length){$('wx').innerHTML=j.weather.map(d=>{const dt=new Date(d.date+'T12:00:00');return `<div class="${d.good?'g':'p'}" title="${esc(d.good?'Good day to paint':d.why)}"><b>${dt.toLocaleDateString('en-US',{weekday:'short'})}</b>${d.hiF}&deg; / ${d.loF}&deg;<br>${d.rain}% rain</div>`;}).join('');$('wxP').hidden=false;}
-  if(j.portal){$('portal').href=j.portal;$('portal').style.display='block';}
+  if(j.portal){$('portal').href=j.portal;$('portal').style.display='block';[['mPh','photos'],['mVid','video'],['mVo','voice'],['mNt','notes']].forEach(x=>{$(x[0]).href=j.portal+'#add-'+x[1];});$('moreP').hidden=false;}else{$('moreP').hidden=true;}
   if(fresh)say('Here is your range: '+fmt(j.lowCents)+' to '+fmt(j.highCents)+'. '+NAME+' will be in touch to set up a free visit.');
   else say('Welcome back. Here is the estimate you already sent. '+NAME+' has it.');
 }
@@ -247,8 +254,11 @@ let shown=false;
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Date.now()-s.at<86400000&&s.j){show(s,false);shown=true;}}catch{}
 // A service page opens its form with that service already picked (the visitor can go back and change it).
 if(!shown&&START){const b=document.querySelector('[data-s="'+START+'"]');if(b)b.click();}
+else if(!shown)ping(1);
 // Colors picked in the Color Studio arrive as ?colors=... and wait in the notes box for the painter.
 try{const cs=new URLSearchParams(location.search).get('colors');if(cs&&!$('details').value)$('details').value=('Colors I like: '+cs).slice(0,600);}catch{}
+document.addEventListener('click',e=>{const t=e.target;if(t.tagName==='IMG'&&t.closest('.thumbs')){const b=document.getElementById('big');b.querySelector('img').src=t.src;b.style.display='flex';document.getElementById('bigX').focus();}else if(t.id==='bigX'||t.id==='big'){document.getElementById('big').style.display='none';}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('big').style.display='none';});
 </script>
 </body>
 </html>

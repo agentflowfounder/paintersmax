@@ -3,6 +3,9 @@ import { adminActor, can, logAudit } from "./adminroles.ts";
 import { sendLeadEmail } from "./email.ts";
 import { blobsWithPrefix, newId, readBlob, str, updateBlob, writeBlob } from "./kv.ts";
 import { loadDoor } from "./sitebuilder.ts";
+import { consume, refund } from "./usage.ts";
+import { visionAsk } from "./vision.ts";
+import { isLifeHelp, LIFE_ANSWER } from "./helplib.ts";
 import type { Env } from "./types.ts";
 
 /**
@@ -69,8 +72,46 @@ export interface CallRequest {
   doneAt: string;
   doneBy: string;
   note: string;
+  files: CallFile[];
+  /** True once the files were deleted after KEEP_DAYS. */
+  filesGone: boolean;
 }
 export const reqKey = (c: number, id: string) => `callreq:${c}:${id}`;
+
+/** What a painter can add to a call request (Rogelio 12/15/2026): photos, one short video, one voice note. Kept KEEP_DAYS, then deleted. */
+const MB = 1024 * 1024;
+export const ATTACH = {
+  photo: { max: 4, bytes: 8 * MB, mimes: { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as Record<string, string> },
+  video: { max: 1, bytes: 80 * MB, seconds: 60, mimes: { "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm" } as Record<string, string> },
+  voice: { max: 1, bytes: 6 * MB, seconds: 120, mimes: { "audio/webm": "webm", "audio/mp4": "m4a", "audio/mpeg": "mp3", "audio/ogg": "ogg", "audio/x-m4a": "m4a", "audio/aac": "aac" } as Record<string, string> },
+} as const;
+export type AttachKind = keyof typeof ATTACH;
+export const KEEP_DAYS = 90;
+export interface CallFile {
+  n: number;
+  kind: AttachKind;
+  mime: string;
+  size: number;
+}
+export const fileKey = (c: number, id: string, n: number, ext: string) => `callus/${c}/${id}/${n}.${ext}`;
+/** The browser's type for a file, without extras like ";codecs=opus". */
+export const baseMime = (t: string) => String(t || "").split(";")[0].trim().toLowerCase();
+export const extOf = (kind: AttachKind, mime: string) => ATTACH[kind].mimes[baseMime(mime)] ?? null;
+
+/** Checks the files sent with a request before anything is saved. Returns the list to save, or what is wrong in plain words. */
+export function checkFiles(files: { kind: AttachKind; type: string; size: number }[]): { ok: true } | { error: string } {
+  for (const k of Object.keys(ATTACH) as AttachKind[]) {
+    const mine = files.filter((f) => f.kind === k);
+    const rule = ATTACH[k];
+    if (mine.length > rule.max) return { error: k === "photo" ? `Add up to ${rule.max} photos.` : k === "video" ? "Add one video." : "Add one voice note." };
+    for (const f of mine) {
+      if (!extOf(k, f.type)) return { error: k === "photo" ? "Photos must be JPG, PNG or WebP." : k === "video" ? "The video must be MP4, MOV or WebM." : "That voice note can't be played. Record it again." };
+      if (f.size <= 0) return { error: "One of the files is empty." };
+      if (f.size > rule.bytes) return { error: k === "photo" ? "A photo is too big (8 MB at most)." : k === "video" ? "The video is too big. Keep it under 60 seconds." : "The voice note is too long. Keep it under 2 minutes." };
+    }
+  }
+  return { ok: true };
+}
 const ID_RE = /^[a-z0-9]{6,30}$/;
 
 /** A US phone number written the way people type it. Returns digits only (10), or "" when it is not a phone number. */
@@ -101,6 +142,13 @@ export function readRequest(raw: unknown): CallRequest | null {
     doneAt: str(r.doneAt, 30),
     doneBy: str(r.doneBy, 200),
     note: str(r.note, 1000),
+    files: Array.isArray(r.files)
+      ? r.files
+          .filter((f: any) => Number.isInteger(f?.n) && f.n >= 0 && f.n < 10 && (f.kind === "photo" || f.kind === "video" || f.kind === "voice") && extOf(f.kind, f.mime))
+          .map((f: any) => ({ n: f.n, kind: f.kind, mime: baseMime(f.mime), size: Number(f.size) || 0 }))
+          .slice(0, 6)
+      : [],
+    filesGone: r.filesGone === true,
   };
 }
 
@@ -125,7 +173,31 @@ async function companyRequests(env: Env, c: number): Promise<CallRequest[]> {
   return rows.map((r) => readRequest(r.value)).filter((x): x is CallRequest => !!x).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 }
 
-const forClient = (r: CallRequest) => ({ id: r.id, topic: r.topic, question: r.question, phone: showPhone(r.phone), bestTime: r.bestTime, status: r.status, createdAt: r.createdAt, doneAt: r.doneAt });
+const forClient = (r: CallRequest) => ({ id: r.id, topic: r.topic, question: r.question, phone: showPhone(r.phone), bestTime: r.bestTime, status: r.status, createdAt: r.createdAt, doneAt: r.doneAt, attached: { photo: r.files.filter((f) => f.kind === "photo").length, video: r.files.filter((f) => f.kind === "video").length, voice: r.files.filter((f) => f.kind === "voice").length } });
+
+const LOOK_PROMPT = [
+  "You help a painting company owner with a question about painting, estimating or the PaintersMax app. They sent a photo.",
+  "Look at the photo and answer in plain words, in short steps. Say what you see first, then what to do.",
+  "Never set or quote a price. Never give legal, tax or medical advice. If you are not sure, say so and suggest asking Rogelio on a call.",
+  "Keep it under 180 words.",
+].join("\n");
+
+/** Reads a multipart "Call me" or "look" form into plain fields and files. */
+async function readForm(request: Request): Promise<{ fields: Record<string, string>; files: { kind: AttachKind; file: File }[] } | null> {
+  let fd: FormData;
+  try {
+    fd = await request.formData();
+  } catch {
+    return null;
+  }
+  const fields: Record<string, string> = {};
+  const files: { kind: AttachKind; file: File }[] = [];
+  for (const [k, v] of fd.entries()) {
+    if (typeof v === "string") fields[k] = v.slice(0, 2000);
+    else if (k === "photo" || k === "video" || k === "voice") files.push({ kind: k, file: v as File });
+  }
+  return { fields, files };
+}
 
 /** A tap on a Life help line is counted for the whole platform. Only the line and the month are kept: no company, no person, no words. */
 async function countLifeTap(env: Env, line: LifeLine, month: string) {
@@ -172,13 +244,42 @@ export async function handleCallUs(request: Request, env: Env): Promise<Response
     });
   }
   if (request.method !== "POST") return json({ error: "Not found." }, 404);
-  let b: any;
-  try {
-    b = await request.json();
-  } catch {
-    return json({ error: "Invalid JSON." }, 400);
-  }
   const now = new Date().toISOString();
+  let b: any;
+  let upload: { kind: AttachKind; file: File }[] = [];
+  if ((request.headers.get("content-type") ?? "").includes("multipart/form-data")) {
+    const f = await readForm(request);
+    if (!f) return json({ error: "The files could not be read. Try again." }, 400);
+    b = f.fields;
+    upload = f.files;
+  } else {
+    try {
+      b = await request.json();
+    } catch {
+      return json({ error: "Invalid JSON." }, 400);
+    }
+  }
+  if (b?.action === "look") {
+    // The AI helper looks at one photo with the question. Uses one help question, like the help chat.
+    const question = str(b?.question, 1000);
+    const lang = b?.lang === "es" ? "es" : "en";
+    if (question.length < 5) return json({ error: "Write a few words about what you need." }, 400);
+    if (isLifeHelp(question)) return json({ ok: true, answer: LIFE_ANSWER[lang], lifeHelp: true });
+    const photo = upload.find((u) => u.kind === "photo")?.file;
+    if (!photo || !extOf("photo", photo.type) || photo.size > ATTACH.photo.bytes) return json({ error: "Add a JPG, PNG or WebP photo (8 MB at most)." }, 400);
+    const full = (await env.DB.prepare("SELECT id, plan, created_at AS createdAt FROM companies WHERE id = ?").bind(co.id).first<{ id: number; plan: string; createdAt: string }>()) ?? { id: co.id, plan: co.plan, createdAt: null };
+    const used = await consume(env, full, "help_chat");
+    if (!used.allowed) return json({ error: used.reason === "kill_switch" ? "The AI helper is paused right now. Ask for a call instead." : "You have used this month's help questions. Ask for a call instead." }, 429);
+    const bytes = new Uint8Array(await photo.arrayBuffer());
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    const out = await visionAsk(env, { system: LOOK_PROMPT + (lang === "es" ? "\nAnswer in Spanish, using usted." : ""), user: question, mime: baseMime(photo.type), data: btoa(bin), maxTokens: 600 }, { json: false });
+    if (!out.ok) {
+      await refund(env, full, "help_chat");
+      return json({ error: "The AI helper could not look at the photo right now. Nothing was used. Ask for a call instead." }, 503);
+    }
+    return json({ ok: true, answer: out.text.trim() });
+  }
   if (b?.action === "lifehelp") {
     const line = LIFE_LINES.find((l) => l.id === b?.line)?.id;
     if (line) await countLifeTap(env, line, now.slice(0, 7)).catch(() => {});
@@ -191,7 +292,15 @@ export async function handleCallUs(request: Request, env: Env): Promise<Response
     if ("error" in i) return json({ error: i.error }, 400);
     const open = (await companyRequests(env, co.id)).filter((r) => r.status === "open");
     if (open.length >= settings.maxOpen) return json({ error: `You already have ${open.length} call requests waiting. Rogelio will call you ${settings.promise}.` }, 429);
-    const r: CallRequest = { id: newId(), companyId: co.id, ...i, status: "open", by: user.email, createdAt: now, doneAt: "", doneBy: "", note: "" };
+    const check = checkFiles(upload.map((u) => ({ kind: u.kind, type: u.file.type, size: u.file.size })));
+    if ("error" in check) return json({ error: check.error }, 400);
+    if (upload.length && !env.FILES) return json({ error: "Files can't be saved right now. Send the request without them, and Rogelio will ask on the call." }, 503);
+    const r: CallRequest = { id: newId(), companyId: co.id, ...i, status: "open", by: user.email, createdAt: now, doneAt: "", doneBy: "", note: "", files: [], filesGone: false };
+    for (const [n, u] of upload.entries()) {
+      const mime = baseMime(u.file.type);
+      await env.FILES!.put(fileKey(co.id, r.id, n, extOf(u.kind, mime)!), u.file.stream(), { httpMetadata: { contentType: mime } });
+      r.files.push({ n, kind: u.kind, mime, size: u.file.size });
+    }
     await writeBlob(env, reqKey(co.id, r.id), r);
     const body = [
       `${user.companyName} asked for a call.`,
@@ -201,6 +310,7 @@ export async function handleCallUs(request: Request, env: Env): Promise<Response
       `Phone: ${showPhone(r.phone)}`,
       `Language: ${r.lang === "es" ? "Spanish" : "English"}`,
       `Signed in as: ${user.email}`,
+      ...(r.files.length ? [`Added: ${r.files.map((f) => f.kind).join(", ")}`] : []),
       ``,
       r.question,
       ``,
@@ -233,6 +343,30 @@ export async function handleCallUs(request: Request, env: Env): Promise<Response
 export async function handleCallUsAdmin(request: Request, env: Env): Promise<Response> {
   const who = await adminActor(env, request).catch(() => null);
   if (!who || !can(who.role, "feedback", "see")) return json({ error: "Not found." }, 404);
+  if (request.method === "GET" && new URL(request.url).searchParams.get("file") === "1") {
+    // One attached photo, video or voice note, for staff only. Never cached by a browser or a proxy.
+    const q = new URL(request.url).searchParams;
+    const c = Number(q.get("c"));
+    const id = str(q.get("id"), 30);
+    const n = Number(q.get("n"));
+    if (!Number.isInteger(c) || !ID_RE.test(id) || !Number.isInteger(n) || !env.FILES) return json({ error: "Not found." }, 404);
+    const r = await readBlob(env, reqKey(c, id), readRequest);
+    const f = r?.files.find((x) => x.n === n);
+    if (!r || !f || r.filesGone) return json({ error: "Not found." }, 404);
+    const range = request.headers.get("range");
+    const obj = await env.FILES.get(fileKey(c, id, n, extOf(f.kind, f.mime)!), range ? { range: request.headers } : undefined);
+    if (!obj) return json({ error: "Not found." }, 404);
+    const h = new Headers({ "content-type": f.mime, "cache-control": "private, no-store", "accept-ranges": "bytes", "content-disposition": `inline; filename="call-${id}-${n}.${extOf(f.kind, f.mime)}"` });
+    const rr = (obj as any).range as { offset?: number; length?: number } | undefined;
+    if (range && rr && typeof rr.offset === "number") {
+      const len = rr.length ?? obj.size - rr.offset;
+      h.set("content-range", `bytes ${rr.offset}-${rr.offset + len - 1}/${obj.size}`);
+      h.set("content-length", String(len));
+      return new Response((obj as R2ObjectBody).body, { status: 206, headers: h });
+    }
+    h.set("content-length", String(obj.size));
+    return new Response((obj as R2ObjectBody).body, { headers: h });
+  }
   if (request.method === "GET") {
     const status = new URL(request.url).searchParams.get("status") || "open";
     const all = (await blobsWithPrefix(env, "callreq:", 5000)).map((r) => readRequest(r.value)).filter((x): x is CallRequest => !!x);
@@ -250,7 +384,7 @@ export async function handleCallUsAdmin(request: Request, env: Env): Promise<Res
       settings: await readBlob(env, SETTINGS_KEY, readSettings),
       defaults: DEFAULT_SETTINGS,
       counts: { open: all.filter((r) => r.status === "open").length, done: all.filter((r) => r.status === "done").length },
-      requests: list.slice(0, 300).map((r) => ({ ...r, phoneShown: showPhone(r.phone), topicLabel: TOPIC_LABELS[r.topic], bestTimeLabel: BEST_TIME_LABELS[r.bestTime], companyName: names.get(r.companyId) ?? `#${r.companyId}` })),
+      requests: list.slice(0, 300).map((r) => ({ ...r, files: r.filesGone ? [] : r.files.map((f) => ({ ...f, url: `/api/admin/callus?file=1&c=${r.companyId}&id=${r.id}&n=${f.n}` })), phoneShown: showPhone(r.phone), topicLabel: TOPIC_LABELS[r.topic], bestTimeLabel: BEST_TIME_LABELS[r.bestTime], companyName: names.get(r.companyId) ?? `#${r.companyId}` })),
       life,
       canChange: can(who.role, "feedback", "change"),
       canSettings: can(who.role, "settings", "change"),
@@ -286,4 +420,19 @@ export async function handleCallUsAdmin(request: Request, env: Env): Promise<Res
     return json({ ok: true, request: res.value });
   }
   return json({ error: "Unknown action." }, 400);
+}
+
+/** Files on call requests older than KEEP_DAYS are deleted (daily, from the scheduled run). The request and its note stay. */
+export async function purgeOldCallFiles(env: Env, nowMs = Date.now()): Promise<number> {
+  if (!env.FILES) return 0;
+  const cutoff = new Date(nowMs - KEEP_DAYS * 86400000).toISOString();
+  let gone = 0;
+  for (const row of await blobsWithPrefix(env, "callreq:", 5000)) {
+    const r = readRequest(row.value);
+    if (!r || r.filesGone || !r.files.length || r.createdAt > cutoff) continue;
+    await env.FILES.delete(r.files.map((f) => fileKey(r.companyId, r.id, f.n, extOf(f.kind, f.mime)!)));
+    await updateBlob(env, reqKey(r.companyId, r.id), readRequest, (cur) => (cur ? { value: { ...cur, files: [], filesGone: true } } : { error: "Not found." }));
+    gone++;
+  }
+  return gone;
 }

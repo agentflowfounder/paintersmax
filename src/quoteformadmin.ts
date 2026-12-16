@@ -1,6 +1,7 @@
 import { adminActor, can, logAudit } from "./adminroles.ts";
 import { cleanFormRec, companyCounts, DEFAULT_CAPS, formKey, QUOTE_LIMITS, readActivity, readFormRec, writeFormRec } from "./quoteguard.ts";
 import { blobsWithPrefix } from "./kv.ts";
+import { liveSummary, readLive, STEPS } from "./quotelive.ts";
 import type { Env } from "./types.ts";
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
@@ -30,7 +31,8 @@ export async function handleQuoteFormAdmin(request: Request, env: Env): Promise<
     return json({ ok: true, form: next });
   }
   const log = await readActivity(env);
-  const slugs = new Set(log.map((a) => a.company));
+  const live = liveSummary(await readLive(env).catch(() => []));
+  const slugs = new Set([...log.map((a) => a.company), ...live.sessions.map((x) => x.company)]);
   const recs = await blobsWithPrefix(env, "quoteform:", 2000).catch(() => []);
   const ids = new Set(recs.map((r) => Number(r.key.slice("quoteform:".length))).filter((n) => Number.isInteger(n)));
   // One read of every company (a D1 query takes at most 100 bound values, so no IN list), then keep those with activity or settings.
@@ -38,5 +40,5 @@ export async function handleQuoteFormAdmin(request: Request, env: Env): Promise<
   const rows = all.filter((c) => slugs.has(c.slug) || ids.has(c.id)).slice(0, 300);
   const companies = await Promise.all(rows.map(async (c) => ({ ...c, form: await readFormRec(env, c.id), counts: await companyCounts(env, c.id) })));
   // Every company name for the search box, so the admin can find and pause a form before it has any activity.
-  return json({ limits: QUOTE_LIMITS, defaultCaps: DEFAULT_CAPS, log: log.slice().reverse(), companies, all: all.map((c) => ({ id: c.id, slug: c.slug, name: c.name })), key: formKey(0).replace("0", "<id>") });
+  return json({ limits: QUOTE_LIMITS, defaultCaps: DEFAULT_CAPS, log: log.slice().reverse(), companies, live: live.active, sessions: live.sessions, steps: STEPS, all: all.map((c) => ({ id: c.id, slug: c.slug, name: c.name })), key: formKey(0).replace("0", "<id>") });
 }

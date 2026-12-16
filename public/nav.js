@@ -16,7 +16,7 @@
     { name: 'Estimates and prices', hint: 'Your prices, rate sheets and paint costs', links: [['/app', 'My prices'], ['/builders', 'Builder rates'], ['/materials', 'Materials and tools'], ['/vendors', 'Paint stores and prices']] },
     { name: 'Money', hint: 'Expenses, mileage and how the business is doing', links: [['/records', 'Records'], ['/pulse', 'Business health', ['/analysis']]] },
     { name: 'Marketing', hint: 'Get found and win more work', links: [['/site', 'My website', ['/device-preview']], ['/citypages', 'City pages'], ['/brand', 'Brand kit and campaigns'], ['/import', 'Import customers']] },
-    { name: 'Studio', hint: 'AI tools for colors, logos and pictures', links: [['/ai-studio', 'AI Studio'], ['/colors', 'Color preview'], ['/logo-studio', 'Logo studio']] },
+    { name: 'Studio', hint: 'Videos, pictures, colors and logos', links: [['/media-studio', 'Media Studio'], ['/ai-studio', 'AI Studio'], ['/colors', 'Color preview'], ['/logo-studio', 'Logo studio']] },
     { name: 'My business', hint: 'Your profile, insurance and plan', links: [['/profile', 'My profile'], ['/dashboard#settings', 'Business details'], ['/insurance', 'Insurance', ['/insurance-guide']], ['/grow', 'Grow your business'], ['/credits', 'Plan and AI credits']] },
   ];
   var HELP = [['/help', 'Help'], ['/callus', 'Call us'], ['/explain', 'Explain every screen'], ['/lessons', 'Lessons'], ['/feedback', 'Feedback']];
@@ -88,7 +88,7 @@
     // Phone first: "Add to Home Screen" from any app page makes a PaintersMax icon that opens straight into the app.
     if (!document.querySelector('link[rel="manifest"]')) { var mf = document.createElement('link'); mf.rel = 'manifest'; mf.href = '/manifest.webmanifest'; document.head.appendChild(mf); }
     if (!document.querySelector('link[rel="apple-touch-icon"]')) { var at = document.createElement('link'); at.rel = 'apple-touch-icon'; at.href = '/apple-touch-icon.png'; document.head.appendChild(at); }
-    ['/voice.js', '/speak.js', '/livevoice.js', '/ask.js', '/logo-apply.js', '/explain.js'].forEach(function (src) {
+    ['/voice.js', '/speak.js', '/livevoice.js', '/ask.js', '/logo-apply.js', '/explain.js', '/fold.js'].forEach(function (src) {
       if (document.querySelector('script[src="' + src + '"]')) return;
       var sc = document.createElement('script'); sc.src = src; sc.async = false; document.body.appendChild(sc);
     });

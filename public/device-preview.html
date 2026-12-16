@@ -35,7 +35,7 @@ h1{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:26px;margin:6p
 <script>
 var $=function(i){return document.getElementById(i)};
 var DEVICES=[['iphone','iPhone',390,844],['android','Android',412,915],['ipad','iPad',820,1180],['desktop','Desktop',1280,800]];
-var QUICK=[['/dashboard','Home'],['/jobs','Jobs'],['/app','Estimating Setup'],['/site','Website'],['/brand','Brand kit'],['/quote','My quote page'],['/ai-studio','AI Studio']];
+var QUICK=[['/dashboard','Home'],['/jobs','Jobs'],['/app','Estimating Setup'],['/site','Website'],['/brand','Brand kit'],['/quote','My quote page'],['/ai-studio','AI Studio'],['/calendar','Calendar'],['/records','Records'],['/login?stay=1','Sign-in page'],['/admin','Admin']];
 var cur='iphone',rotated=false,path='/dashboard';
 function clean(p){p=String(p||'').trim();if(!p)return '/dashboard';if(p.charAt(0)!=='/'||p.indexOf('//')===0||/[\s<>"']/.test(p))return '/dashboard';return p.slice(0,300);}
 function draw(){

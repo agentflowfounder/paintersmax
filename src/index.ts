@@ -1,5 +1,6 @@
 import { handleExplain } from "./explain.ts";
 import { handleQuoteFormAdmin } from "./quoteformadmin.ts";
+import { handleQuoteProgress } from "./quotelive.ts";
 import { BLOCK_TEXT, checkQuote, cleanAnswers, logActivity, sizeFlag, turnstileOk } from "./quoteguard.ts";
 import { driveFrom, driveText, homeBase } from "./drive.ts";
 import { showcaseAllows, SHOWCASE_BUSY } from "./showcase.ts";
@@ -35,6 +36,7 @@ import { clientIp, crossSiteWrite, visitorKey } from "./guard.ts";
 import { companyInbox, sendCustomerEmail, sendLeadEmail } from "./email.ts";
 import { priceRange } from "./pricing.ts";
 import { readSettings, renderQuotePage, sanitize, tenantFromHost } from "./settings.ts";
+import { serveColorStudioPage } from "./colorpage.ts";
 import { handleImport } from "./import.ts";
 import { handleSchedule, scheduledJobs } from "./schedule.ts";
 import { handleCalSettings, handleFeed } from "./calfeed.ts";
@@ -55,6 +57,7 @@ import { handleHelpVideos, handleHelpVideosAdmin, handleYoutubeSearch } from "./
 import { forecastFor, handleWeather } from "./weather.ts";
 import { handleLogoActive, handleLogoFile, handleLogoPublic, handleLogos } from "./logos.ts";
 import { handleLogoSettings, handleLandingAdmin, handleLandingPage, handleLpEvent } from "./landing.ts";
+import { handleMediaShare, handleMediaStudio } from "./mediastudio.ts";
 import { handlePublicMedia, handleSandbox, handleSandboxCatalog, handleSandboxFile, handleSandboxImport, handleSandboxItem, handleSandboxJob, handleSandboxLibrary, handleSandboxModel, handleSandboxModels, handleSandboxRun, sandboxCleanup } from "./sandbox.ts";
 import { handleTemplatePacks } from "./sitepacks.ts";
 import { handleImageAi, handleImageAiSettings, handleTemplateSlotImage, handleTemplateSlotImageGet, handleTemplateThumb, handleTemplateThumbGet, handleTemplatesAdmin } from "./sitetemplatesapi.ts";
@@ -84,7 +87,7 @@ import { sendStartNotices } from "./startnotice.ts";
 import { handlePulse } from "./pulse.ts";
 import { handleCredits } from "./creditsapi.ts";
 import { handleFeedback } from "./feedback.ts";
-import { handleCallUs, handleCallUsAdmin } from "./callus.ts";
+import { handleCallUs, handleCallUsAdmin, purgeOldCallFiles } from "./callus.ts";
 import { handleBroadcastsApi } from "./broadcasts.ts";
 import { handleNotices, sendOwnerDigests } from "./notices.ts";
 import { handleColors } from "./colors.ts";
@@ -542,6 +545,7 @@ export default {
     // Once a day (the 09:00 UTC run): AI sandbox items past their keep window.
     const at = new Date(_event.scheduledTime);
     if (at.getUTCHours() === 9 && at.getUTCMinutes() < 5) ctx.waitUntil(sandboxCleanup(env).catch((err) => console.error("sandbox cleanup failed", String(err))));
+    if (at.getUTCHours() === 9 && at.getUTCMinutes() < 5) ctx.waitUntil(purgeOldCallFiles(env).catch((err) => console.error("call file cleanup failed", String(err))));
     if (at.getUTCHours() === 9 && at.getUTCMinutes() < 5) ctx.waitUntil(syncTierDemos(env).catch((err) => console.error("tier demo sync failed", String(err))));
     // Once a day (the 12:00 UTC run, 6 AM in Texas): welcome credits that waited because yesterday's sign-ups were over the ceiling.
     // Once a day (the 15:00 UTC run, 9 AM in Texas): the day-3 welcome email, when the owner has switched it on.
@@ -598,6 +602,7 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
     if (pathname.startsWith("/logo-file/") && request.method === "GET") return handleLogoFile(env, pathname);
     if (pathname.startsWith("/l/") && request.method === "GET") return handleLandingPage(request, env);
     if (pathname.startsWith("/media/ai/") && request.method === "GET") return handlePublicMedia(request, env);
+    if (pathname.startsWith("/m/") && (request.method === "GET" || request.method === "HEAD")) return handleMediaShare(request, env, pathname);
     if (pathname.startsWith("/site-template-image/") && request.method === "GET") return handleTemplateSlotImageGet(env, pathname);
     // PainterSelect, the homeowner directory, lives on its own domain. Its form posts go to the /api/dir routes below.
     if (isDirHost(hostname) && !pathname.startsWith("/api/")) {
@@ -631,6 +636,11 @@ async function tenantAnswer(request: Request, env: Env, ctx: ExecutionContext, t
       if (pathname === "/check-project") {
         const co = await env.DB.prepare("SELECT name, settings FROM companies WHERE slug = ?").bind(tenant).first<{ name: string; settings: string }>();
         return co ? new Response(renderLookupPage(co.name, readSettings(co.settings).brandColor), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } }) : new Response("Not found.", { status: 404 });
+      }
+      // Every company's Color Studio on its own page, published website or not (test links land here too).
+      if (pathname === "/color-studio" && request.method === "GET") {
+        const cs = await safePage(() => serveColorStudioPage(env, tenant, new URL(request.url)));
+        if (cs) return cs;
       }
       if (pathname === "/api/portal/lookup") return handleProjectLookup(request, env, tenant);
       if (pathname === "/sitemap.xml" || pathname === "/sitemap-areas.xml") return citySitemap(env, tenant, visitorOrigin(request));
@@ -671,6 +681,7 @@ async function mainAnswer(request: Request, env: Env, ctx: ExecutionContext, pat
         },
       });
     }
+    if (pathname === "/api/quote/progress" && request.method === "POST") return await handleQuoteProgress(request, env).catch(() => new Response(null, { status: 204 }));
     if (pathname === "/api/quote") {
       if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
       try {
@@ -1248,6 +1259,14 @@ async function mainAnswer(request: Request, env: Env, ctx: ExecutionContext, pat
         return await handleProfileImage(request, env);
       } catch (err) {
         console.error("profile image failed", String(err));
+        return json({ error: "Something went wrong." }, 500);
+      }
+    }
+    if (pathname === "/api/media-studio") {
+      try {
+        return await handleMediaStudio(request, env);
+      } catch (err) {
+        console.error("media studio failed", String(err));
         return json({ error: "Something went wrong." }, 500);
       }
     }

@@ -38,12 +38,99 @@
   var dis = function (area) { return canChange(area) ? '' : ' disabled'; };
 
   // ------------------------------------------------------------- tabs and routing
-  function drawTabs(cur) {
-    $('tabs').innerHTML = TABS.filter(function (t) { return canSee(t[2]); }).map(function (t) {
-      var href = t[0] === 'sites' ? '/sites-admin' : '#' + t[0];
-      return '<a href="' + href + '"' + (t[0] === cur ? ' class="on" aria-current="page"' : '') + '>' + esc(T(t[1])) + '</a>';
-    }).join('');
+  // Top row of 6 icons (Rogelio 12/15/2026: "top row gets icons, below that is dashboard stuff that matters").
+  // Tap an icon, its pages show as small tabs under it. Pages someone's role cannot see are left out.
+  var NAV_ICON = {
+    clients: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14c2.2.6 3.5 2.8 3.5 6"/>',
+    money: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 9.5v5M18 9.5v5"/>',
+    inbox: '<path d="M3 13l2.5-8h13L21 13v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/>',
+    health: '<path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 1 0-7.1 7.1L12 21.5l8.8-8.8a5 5 0 0 0 0-7.1z"/><path d="M3.5 12h4l2-3 3 6 2-3h4"/>',
+    grow: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>'
+  };
+  // [key, label, [tab keys or [href, label, need]]]
+  var NAV_GROUPS = [
+    ['clients', 'Clients', ['clients', 'sites', 'domains']],
+    ['money', 'Money', ['subs', 'credits', 'promos', 'starter']],
+    ['inbox', 'Inbox', ['feedback', ['/callus-admin', 'Call requests', 'owner']]],
+    ['health', 'Health', ['aihealth', 'limits', 'launch']],
+    ['grow', 'Grow', ['research', ['/marketing-admin', 'Marketing', 'owner'], ['/media-studio', 'Media Studio', 'any'], 'content']],
+    ['settings', 'Settings', ['settings', 'security', ['/device-preview?url=/dashboard&device=iphone', 'Phone view', 'owner']]]
+  ];
+  function navSvg(k) { return '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + NAV_ICON[k] + '</svg>'; }
+  function navItems(g) {
+    return g[2].map(function (it) {
+      if (typeof it === 'string') { var t = TABS.filter(function (x) { return x[0] === it && canSee(x[2]); })[0]; return t ? { key: t[0], href: t[0] === 'sites' ? '/sites-admin' : '#' + t[0], label: t[1] } : null; }
+      return ME && (it[2] !== 'owner' || ME.role === 'owner') ? { key: '', href: it[0], label: it[1] } : null;
+    }).filter(Boolean);
   }
+  function drawTabs(cur) {
+    var groups = NAV_GROUPS.map(function (g) { return { g: g, items: navItems(g) }; }).filter(function (x) { return x.items.length; });
+    var on = groups.filter(function (x) { return x.items.some(function (i) { return i.key === cur; }); })[0] || groups[0];
+    $('tabs').innerHTML = '<div class="ig">' + groups.map(function (x) {
+      return '<a href="' + esc(x.items[0].href) + '"' + (x === on ? ' class="on" aria-current="true"' : '') + '>' + navSvg(x.g[0]) + '<span>' + esc(T(x.g[1])) + '</span></a>';
+    }).join('') + '</div>' + (on ? '<div class="sub">' + on.items.map(function (i) {
+      return '<a href="' + esc(i.href) + '"' + (i.key && i.key === cur ? ' class="on" aria-current="page"' : '') + '>' + esc(T(i.label)) + '</a>';
+    }).join('') + '</div>' : '');
+  }
+  // ------------------------------------------------------------- fold boxes (Rogelio 12/15/2026)
+  // "Each box needs a drop down of what it takes ... until I click it, it needs to be collapsed."
+  // Every titled box on a tab with two or more boxes starts closed, with one line on what is inside.
+  // A box you open stays open next time on this device.
+  var FOLD_HINT = {
+    'Sign-ups this week': 'New accounts in the last 7 days, where they came from and which plan they picked.',
+    'Needs attention': 'Clients and problems to look at soon: unpublished websites, failed payments, AI errors.',
+    'Clients': 'Every company with an account. Search, filter, open one to see or change it.',
+    'Add a client': 'Make a new account and email the owner a sign-in link. Needs a company name and an email.',
+    'Stripe check': 'Whether the Stripe keys and webhook are set up right. Read only.',
+    'Subscriptions and money': 'Who paid, who renews soon, who missed a renewal. Mark payments by hand here.',
+    'AI credits': 'How many AI credits each tool used and who ran out.',
+    'Add AI credits': 'Give a client extra credits. Needs the client, the amount and a reason.',
+    'Find a domain name': 'Search for a website address for a client.',
+    'Domains we hold': 'Addresses we bought, when they expire, and the reuse pool.',
+    'Client domains': 'Addresses connected to client websites.',
+    'Store logo permissions': 'Which paint store logos clients may show.',
+    'Sample content for new accounts': 'The example jobs and pictures a new account starts with.',
+    'Live stats ticker': 'The numbers that scroll on the public site.',
+    'Market price levels': 'Price ranges the estimate tools use as a starting point.',
+    'Materials list': 'Paint and supplies the estimate tools know about.',
+    'Reminders for every plan': 'Which reminders and morning emails each plan gets.',
+    'AI model for text tools': 'Which AI company writes text for the tools.',
+    'Team and roles': 'Who can open Admin and what each person may do.',
+    'Audit log': 'Every change anyone made in Admin. It cannot be edited.'
+  };
+  // Rogelio 12/15: "Keep forms alive. Keep relative information present." These never fold.
+  var FOLD_KEEP = { 'Sign-ups this week': 1, 'Needs attention': 1, 'Clients': 1, 'Add a client': 1, 'Add AI credits': 1, 'Find a domain name': 1 };
+  function foldOpen() { try { return JSON.parse(localStorage.getItem('pm_fold_open') || '{}'); } catch (e) { return {}; } }
+  function foldSection(sec) {
+    if (!sec || sec.getAttribute('data-folded')) return;
+    sec.setAttribute('data-folded', '1');
+    // The sign-ups box has no heading of its own: give it one so it folds like the rest.
+    var su = sec.querySelector(':scope > #su_box');
+    if (su) { var h = document.createElement('h2'); h.textContent = 'Sign-ups this week'; sec.insertBefore(h, su); }
+    var kids = [].slice.call(sec.children), groups = [], cur = null;
+    kids.forEach(function (k) { if (k.tagName === 'H2') { cur = { h: k, rest: [] }; groups.push(cur); } else if (cur) cur.rest.push(k); });
+    if (groups.length < 2) { if (su) sec.removeChild(sec.querySelector(':scope > h2')); return; }
+    var open = foldOpen();
+    groups.forEach(function (g) {
+      var title = g.h.textContent.trim();
+      if (FOLD_KEEP[title] || g.rest.some(function (n) { return n.querySelector && n.querySelector('form,input:not([type=hidden]),select,textarea'); })) return;
+      var det = document.createElement('details'); det.className = 'fold';
+      if (open[title]) det.open = true;
+      var sum = document.createElement('summary');
+      sum.innerHTML = '<span class="fold-t">' + esc(T(title)) + '</span>' + (FOLD_HINT[title] ? '<small class="fold-h">' + esc(T(FOLD_HINT[title])) + '</small>' : '');
+      det.appendChild(sum);
+      sec.insertBefore(det, g.h);
+      sec.removeChild(g.h);
+      g.rest.forEach(function (n) { det.appendChild(n); });
+      det.addEventListener('toggle', function () { var o = foldOpen(); if (det.open) o[title] = 1; else delete o[title]; try { localStorage.setItem('pm_fold_open', JSON.stringify(o)); } catch (e) {} });
+    });
+  }
+  (function () {
+    var st = document.createElement('style');
+    st.textContent = 'details.fold{background:#fff;border:1px solid #e3ded3;border-radius:10px;margin:10px 0;padding:0 14px}details.fold>summary{cursor:pointer;list-style:none;padding:14px 28px 14px 0;position:relative}details.fold>summary::-webkit-details-marker{display:none}details.fold>summary:after{content:"\\25BE";position:absolute;right:4px;top:14px;font-size:18px;color:#4A5568;transition:transform .15s}details.fold[open]>summary:after{transform:rotate(180deg)}.fold-t{display:block;font-family:Newsreader,Georgia,serif;font-size:21px;font-weight:500}.fold-h{display:block;color:#4A5568;margin-top:2px}details.fold[open]{padding-bottom:12px}details.fold>.card{border:0;box-shadow:none;padding:0}';
+    document.head.appendChild(st);
+  })();
   function route() {
     var h = (location.hash || '').slice(1) || 'clients';
     var parts = h.split('/');
@@ -52,7 +139,7 @@
     var allowedTab = TABS.filter(function (t) { return t[0] === tab && canSee(t[2]); })[0];
     if (tab !== 'client' && !allowedTab) tab = TABS.filter(function (t) { return canSee(t[2]) && t[0] !== 'sites'; })[0][0];
     drawTabs(tab === 'client' ? 'clients' : tab);
-    [].forEach.call(document.querySelectorAll('section.area'), function (s) { s.classList.toggle('on', s.getAttribute('data-area') === tab); });
+    [].forEach.call(document.querySelectorAll('section.area'), function (s) { s.classList.toggle('on', s.getAttribute('data-area') === tab); if (s.getAttribute('data-area') === tab) foldSection(s); });
     msg('');
     var f = LOAD[tab];
     if (f) f(parts[1]);
@@ -66,7 +153,7 @@
     api('/api/admin?signups=1').then(function (v) {
       var list = function (a, f) { return a.length ? a.map(function (x) { return '<tr><td>' + esc(f ? f(x.name) : x.name) + '</td><td>' + x.count + '</td></tr>'; }).join('') : '<tr><td><small>None yet.</small></td><td></td></tr>'; };
       var DN = { free: 'Free', launch: 'Local Pro', grow: 'Contractor', signature: 'Commercial' };
-      $('su_box').innerHTML = '<div class="card"><h3>Sign-ups this week</h3><div class="tiles"><div class="tile"><b>' + v.total + '</b><span>New accounts, last 7 days</span></div>' +
+      $('su_box').innerHTML = '<div class="card"><div class="tiles"><div class="tile"><b>' + v.total + '</b><span>New accounts, last 7 days</span></div>' +
         v.perDay.map(function (x) { return '<div class="tile"><b>' + x.count + '</b><span>' + esc(x.day.slice(5)) + '</span></div>'; }).join('') + '</div>' +
         '<div class="g3"><div><h4>By source</h4><table class="t"><tbody>' + list(v.bySource) + '</tbody></table></div><div><h4>By tier picked</h4><table class="t"><tbody>' + list(v.byDoor, function (n) { return DN[n] || n; }) + '</tbody></table></div><div><h4>How they heard</h4><table class="t"><tbody>' + list(v.byHeard) + '</tbody></table></div></div>' +
         (v.latest.length ? '<h4>Newest</h4><table class="t"><tbody>' + v.latest.map(function (r) {
@@ -529,14 +616,18 @@
     }).join('') + '</tbody></table></div>';
   }
   var ROLES = { owner: 'Master admin', support: 'Support', sales: 'Sales', billing: 'Billing', readonly: 'Read only' };
+  // Only God Mode can give or take away Master admin, so only God Mode sees that choice (the server refuses it too).
+  function roleChoices() { var r = Object.assign({}, ROLES); if (!ME || !ME.god) delete r.owner; return r; }
   function securityLoad() {
     api('/api/admin?team=1').then(function (v) {
       $('tm_box').innerHTML = '<div class="card"><small>God Mode: everything, and the final say. Only God Mode adds or removes master admins. Master admin: everything else. Support: clients, sites, credits (up to 200 at a time), feedback and the help guide. Sales: promotions (bonus credits up to 500) and marketing research. Billing: subscriptions, renewals and domains. Read only: sees, changes nothing. Everyone signs in with their own email; a changed role takes effect at their next sign-in.</small>' +
         '<div class="scroll"><table class="t"><thead><tr><th>Email</th><th>Role</th><th>Added</th><th>Last sign-in</th></tr></thead><tbody>' + v.team.map(function (m) {
-          return '<tr><td>' + esc(m.email) + (m.email === ME.email ? ' <small>(' + esc(T('you')) + ')</small>' : '') + '</td><td>' + (m.god ? '<b>' + esc(T('God Mode')) + '</b>' : m.email === ME.email ? esc(T(ROLES[m.role] || m.role)) : '<select data-tr="' + esc(m.email) + '">' + opts(Object.assign({}, ROLES, { removed: 'No access' }), m.role) + '</select>') + '</td><td>' + esc(d(m.addedOn)) + '</td><td>' + esc(d(m.lastSignIn)) + '</td></tr>';
+          var fixed = m.god || m.email === ME.email || (m.role === 'owner' && !ME.god);
+          return '<tr><td>' + esc(m.email) + (m.email === ME.email ? ' <small>(' + esc(T('you')) + ')</small>' : '') + '</td><td>' + (m.god ? '<b>' + esc(T('God Mode')) + '</b>' : fixed ? esc(T(ROLES[m.role] || m.role)) : '<select data-tr="' + esc(m.email) + '">' + opts(Object.assign({}, roleChoices(), { removed: 'No access' }), m.role) + '</select>') + '</td><td>' + esc(d(m.addedOn)) + '</td><td>' + esc(d(m.lastSignIn)) + '</td></tr>';
         }).join('') + '</tbody></table></div>' +
-        '<h3 style="margin-top:14px">Add a team member</h3><div class="g3"><div><label>Email</label><input id="tm_email" type="email"></div><div><label>Role</label><select id="tm_role">' + opts(ROLES, 'support') + '</select></div><div style="align-self:end"><button class="btn" id="tm_add" style="margin:0">Add and send a sign-in link</button></div></div>' +
+        '<h3 style="margin-top:14px">Add a team member</h3><div class="g3"><div><label>Email</label><input id="tm_email" type="email"></div><div><label>Role</label><select id="tm_role">' + opts(roleChoices(), 'support') + '</select></div><div style="align-self:end"><button class="btn" id="tm_add" style="margin:0">Add and send a sign-in link</button></div></div>' +
         '<small>Use a work email that is not a painter\'s client login. Two-step sign-in for admins comes in stage 2.</small></div>';
+      if (ME && ME.god) $('tm_box').insertAdjacentHTML('afterbegin', '<div class="card" style="margin-bottom:14px;border:2px solid #E8A33D"><h3>' + esc(T('God Mode')) + '</h3><p><small>' + esc(T('Only you see this box. Only God Mode can add, change or remove a Master admin, and nobody can change God Mode.')) + '</small></p><a class="btn" href="/device-preview?url=/dashboard&device=iphone">' + esc(T('Phone view')) + '</a></div>');
       if (ME && ME.role === 'owner') $('tm_box').insertAdjacentHTML('beforeend', '<div class="card" style="margin-top:14px"><h3>' + esc(T('Database backup')) + '</h3><p><small>' + esc(T('Downloads a copy of all client data as one file. Sign-in tables are left out. Do this before launch and every week after. Keep the file somewhere private, it holds client names and emails.')) + '</small></p><a class="btn" href="/api/admin?backup=1" download>' + esc(T('Download backup now')) + '</a></div>');
       $('tm_add').onclick = function () {
         var email = $('tm_email').value;
@@ -711,7 +802,8 @@
 
   api('/api/admin?me=1').then(function (me) {
     ME = me;
-    $('me_role').textContent = T(ROLES[me.role] || me.role);
+    $('me_role').textContent = me.god ? T('God Mode') : T(ROLES[me.role] || me.role);
+    // Phone view, Marketing and Call requests now live in the icon row (Settings, Grow, Inbox).
     window.addEventListener('hashchange', route);
     route();
   }).catch(function (x) {

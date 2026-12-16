@@ -202,3 +202,36 @@ test("God Mode: nobody changes the God Mode login; only God Mode adds or removes
   assert.equal(teamChangeBlock({ actorGod: true, targetGod: false, targetRole: "owner", newRole: "removed" }), null);
   assert.ok(teamChangeBlock({ actorGod: true, targetGod: true, targetRole: "owner", newRole: "removed" }));
 });
+
+test("God Mode box, Phone view link, and Master admin choice only for God Mode (Rogelio 12/15)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const js = readFileSync(new URL("../public/admincp.js", import.meta.url), "utf8");
+  const ts = readFileSync(new URL("../src/admincp.ts", import.meta.url), "utf8");
+  assert.match(ts, /god: !!actor\.god/);
+  assert.match(js, /if \(!ME \|\| !ME\.god\) delete r\.owner/);
+  assert.match(js, /if \(ME && ME\.god\) \$\('tm_box'\)\.insertAdjacentHTML\('afterbegin'/);
+  assert.match(js, /\['\/device-preview\?url=\/dashboard&device=iphone', 'Phone view', 'owner'\]/);
+  const dp = readFileSync(new URL("../public/device-preview.html", import.meta.url), "utf8");
+  for (const p of ["'iphone'", "'android'", "'ipad'", "'desktop'", "'/login?stay=1'"]) assert.ok(dp.includes(p), p);
+});
+
+test("Admin boxes start folded with a line on what is inside (Rogelio 12/15)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const js = readFileSync(new URL("../public/admincp.js", import.meta.url), "utf8");
+  assert.match(js, /function foldSection\(sec\)/);
+  assert.match(js, /if \(groups\.length < 2\)/);
+  assert.match(js, /pm_fold_open/);
+  assert.doesNotMatch(js, /content:"\\2/); // a CSS escape must be written \\25BE inside a JS string
+  new Function(js); // parses
+});
+
+test("Admin top row: 6 icons, each with its pages underneath (Rogelio 12/15)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const js = readFileSync(new URL("../public/admincp.js", import.meta.url), "utf8");
+  for (const k of ["clients", "money", "inbox", "health", "grow", "settings"]) assert.match(js, new RegExp("\\['" + k + "', '"));
+  // every old tab is in exactly one group
+  const tabs = [...js.matchAll(/\['(\w+)', '[^']+', '\w+'\]/g)].map((m) => m[1]).filter((k) => !["clients", "money", "inbox", "health", "grow", "settings"].includes(k) || k === "clients" || k === "settings");
+  const groups = js.slice(js.indexOf("var NAV_GROUPS"), js.indexOf("function navSvg"));
+  for (const t of ["clients", "subs", "credits", "starter", "aihealth", "limits", "promos", "research", "feedback", "domains", "sites", "content", "launch", "settings", "security"]) assert.match(groups, new RegExp("'" + t + "'"), t);
+  assert.ok(tabs.length > 0);
+});
