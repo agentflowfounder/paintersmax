@@ -19,6 +19,8 @@
     { name: 'Studio', hint: 'AI tools for colors, logos and pictures', links: [['/ai-studio', 'AI Studio'], ['/colors', 'Color preview'], ['/logo-studio', 'Logo studio']] },
     { name: 'My business', hint: 'Your profile, insurance and plan', links: [['/profile', 'My profile'], ['/dashboard#settings', 'Business details'], ['/insurance', 'Insurance', ['/insurance-guide']], ['/grow', 'Grow your business'], ['/credits', 'Plan and AI credits']] },
   ];
+  // New premium icons for the Menu groups (Rogelio 12/16/2026). Same for every plan, Free included.
+  var GPIC = { 'Home': 'site', 'Work': 'crew', 'Estimates and prices': 'estimates', 'Money': 'payments', 'Marketing': 'promote', 'Studio': 'tool-image', 'My business': 'profile' };
   var HELP = [['/help', 'Help'], ['/callus', 'Call us'], ['/explain', 'Explain every screen'], ['/lessons', 'Lessons'], ['/feedback', 'Feedback']];
   var ICON = {
     home: '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/>',
