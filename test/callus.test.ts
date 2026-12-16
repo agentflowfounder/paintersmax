@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ATTACH, baseMime, checkFiles, cleanNewRequest, cleanPhone, DEFAULT_SETTINGS, extOf, fileKey, isPaid, KEEP_DAYS, LIFE_LINES, readRequest, readSettings, showPhone } from "../src/callus.ts";
+import { ATTACH, baseMime, checkFiles, cleanNewRequest, cleanPhone, DEFAULT_SETTINGS, extOf, fileKey, hasCallUs, KEEP_DAYS, LIFE_LINES, readRequest, readSettings, showPhone } from "../src/callus.ts";
 import { isLifeHelp, LIFE_ANSWER } from "../src/helplib.ts";
 
 test("phone numbers are kept as 10 digits and shown the usual way", () => {
@@ -40,9 +40,16 @@ test("stored requests are checked when read back", () => {
   assert.equal(r?.bestTime, "any");
 });
 
-test("only Local Pro, Contractor and Commercial can ask for a call", () => {
-  assert.equal(isPaid("free"), false);
-  assert.ok(isPaid("launch") && isPaid("grow") && isPaid("signature"));
+test("Call us is a premium service: only Contractor and Commercial can ask for a call", () => {
+  assert.equal(hasCallUs("free"), false);
+  assert.equal(hasCallUs("launch"), false); // Local Pro
+  assert.ok(hasCallUs("grow") && hasCallUs("signature"));
+});
+
+test("the Call now number is empty by default and checked when saved", () => {
+  assert.equal(DEFAULT_SETTINGS.callNumber, "");
+  assert.equal(readSettings({ callNumber: "(903) 555-0123" }).callNumber, "9035550123");
+  assert.equal(readSettings({ callNumber: "12345" }).callNumber, "");
 });
 
 test("Life help lists 988, SAMHSA and 911 with the right numbers", () => {
@@ -107,4 +114,21 @@ test("the Call us page has the mic, photos, video and voice note; admin shows th
   const admin = readFileSync(new URL("../public/callus-admin.html", import.meta.url), "utf8");
   assert.match(admin, /<video controls/);
   assert.match(admin, /<audio controls/);
+});
+
+test("the Call us page shows progress, does not prefill a phone number, and says who it is for", () => {
+  const page = readFileSync(new URL("../public/callus.html", import.meta.url), "utf8");
+  assert.match(page, /class="spin"/);
+  assert.match(page, /Working on it/);
+  assert.doesNotMatch(page, /S\.phone/);
+  assert.match(page, /come with Contractor and Commercial/);
+  assert.doesNotMatch(page, /Local Pro, Contractor and Commercial can ask/);
+  // The busy label must not use a data-t attribute: the topic tiles listen for it, and the Ask button once turned into a tile.
+  const busy = page.match(/function busy\([^)]*\)\{[^\n]*/)?.[0] ?? "";
+  assert.ok(busy.length > 40 && !busy.includes("dataset"), "busy() must not use dataset");
+  assert.match(page, /b\._label/);
+  assert.match(page, /tel:\+1/);
+  // The global fold rule closes boxes without fields. Life help and the request list must stay open.
+  assert.match(page, /<h2 id="mine_h"[^>]*data-nofold/);
+  assert.match(page, /<div class="card life" id="life" data-nofold>/);
 });

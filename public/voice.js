@@ -67,9 +67,9 @@
     var box = document.createElement('div');
     box.id = 'pmv'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', T(o.title || 'Voice note'));
     box.innerHTML = '<h2>' + T(o.title || 'Talk now') + '</h2><div class="pmv-sub">' + T(o.sub || 'Speak naturally. Your words show up below as you talk. Tap Done when you finish.') + '</div>' +
-      '<div class="pmv-txt" aria-live="polite"><span class="pmv-ph">' + T('Listening...') + '</span></div>' +
+      '<div class="pmv-txt" aria-live="polite"><span class="pmv-ph">' + T('Getting the microphone ready...') + '</span></div>' +
       '<div class="pmv-warn">' + T('I cannot hear you. Keep talking, or tap Done if you are finished.') + '</div>' +
-      '<div class="pmv-row"><span class="pmv-dot"></span><span class="pmv-st">' + T('Listening') + '</span><span class="pmv-tm">0:00</span></div>' +
+      '<div class="pmv-row"><span class="pmv-dot"></span><span class="pmv-st">' + T('Getting ready') + '</span><span class="pmv-tm">0:00</span></div>' +
       '<div class="pmv-row"><button type="button" class="pmv-main" aria-label="' + T('Tap once to pause. Tap twice to stop.') + '">' + T('Tap to pause') + '</button></div><div class="pmv-hint">' + T('One tap pauses. Two quick taps stop and save.') + '</div>' +
       '<div class="pmv-row"><button type="button" class="pmv-cancel">' + T('Cancel') + '</button><button type="button" class="pmv-stop">' + T('Done') + '</button></div>';
     document.body.appendChild(box);
@@ -206,11 +206,11 @@
         });
       }
     }
-    if (o.engine === 'device') begin();
+    if (o.engine === 'device') { st.textContent = T('Listening'); draw(); begin(); }
     else fetch('/api/voice/session', { method: 'POST', credentials: 'same-origin' })
       .then(function (r) { return r.ok ? r.json() : { engine: 'device' }; })
       .catch(function () { return { engine: 'device' }; })
-      .then(function (info) { if (!want) return; if (info && info.engine === 'gemini' && info.token && window.WebSocket && navigator.mediaDevices) startGemini(info); else begin(); });
+      .then(function (info) { if (!want) return; st.textContent = T('Listening'); draw(); if (info && info.engine === 'gemini' && info.token && window.WebSocket && navigator.mediaDevices) startGemini(info); else begin(); });
     return cur;
   }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
