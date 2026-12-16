@@ -5,6 +5,9 @@ import { themeFor } from "./sitetemplates.ts";
 import { tokenCss, type Lang } from "./sitetheme.ts";
 import { blockState, visibleToVisitors } from "./siteblocks.ts";
 import { colorStudio } from "../templates/_shared/blocks.ts";
+import { HD_COMPANY_DAY } from "./colorstudio.ts";
+import { MENTOR_SITE_DAY, MENTOR_VISITOR_DAY } from "./colormentor.ts";
+import { VISITOR_DAILY } from "./usage.ts";
 import { sprite } from "../templates/_shared/icons.ts";
 import { activePass, TEST_SITES } from "./studiopass.ts";
 import type { ThemeRenderCtx } from "../templates/_shared/ctx.ts";
@@ -15,7 +18,7 @@ import type { Env } from "./types.ts";
  * <slug>.paintersmax.app/color-studio: the company's Color Studio on a page of its own, the way its plan shows it.
  * Works with or without a published website, so every painting company has it (Rogelio 12/14) and the
  * /studio-pass test links always land on the studio, not on the estimate form (Rogelio 12/15).
- * Free has no Color Studio: the page then exists only with a live test link, to show what a Free visitor gets.
+ * Every plan has it, Free included, each with its own daily limits (colorstudio.ts, colormentor.ts).
  */
 const TPL = "sunset-sand";
 
@@ -24,13 +27,10 @@ const PLAN_NAME: Record<Door, string> = { free: "Free", launch: "Local Pro", gro
 /** The short line at the top, shown only with a test link, so the owner knows which plan they are trying. */
 export function passBanner(door: Door, lang: Lang): string {
   const es = lang === "es";
-  const hd = visibleToVisitors(blockState("color_studio_ai", door, null));
-  const studio = door !== "free" && visibleToVisitors(blockState("color_studio", door, null));
-  const what = !studio
-    ? (es ? "Este plan no incluye el Estudio de color. Sus visitantes no lo ven." : "This plan has no Color Studio. Visitors don't see it.")
-    : hd
-      ? (es ? "Incluye el mentor de color y fotos HD de su propio cuarto." : "Includes the color mentor and HD pictures of your own room.")
-      : (es ? "Incluye el mentor de color y el cuarto de muestra. Las fotos HD empiezan en Contractor." : "Includes the color mentor and the sample room. HD pictures start at Contractor.");
+  const hd = HD_COMPANY_DAY[door], mt = MENTOR_SITE_DAY[door], v = VISITOR_DAILY.color_repaint ?? 3;
+  const what = es
+    ? `Cada visitante: ${v} fotos HD y ${MENTOR_VISITOR_DAY} mensajes al mentor por día. Esta empresa: ${hd} fotos HD y ${mt} mensajes por día.`
+    : `Each visitor: ${v} HD pictures and ${MENTOR_VISITOR_DAY} mentor messages a day. This company: ${hd} HD pictures and ${mt} mentor messages a day.`;
   return `<div class="pm-pass-bar" role="note"><strong>${e(es ? "Enlace de prueba" : "Test link")}: ${e(PLAN_NAME[door])}</strong> ${e(what)}</div>`;
 }
 
@@ -39,8 +39,8 @@ export async function serveColorStudioPage(env: Env, slug: string, url: URL): Pr
   if (!co) return null;
   const { door } = await loadDoor(env, co.id, co.plan);
   const pass = TEST_SITES.includes(co.slug) ? await activePass(env, url.searchParams.get("pass") ?? "").catch(() => null) : null;
-  // Free has no public website (D33), so no Color Studio either; its mentor limit is 0 (colormentor.ts).
-  const studioOn = door !== "free" && visibleToVisitors(blockState("color_studio", door, null));
+  // Every plan has the Color Studio with its own daily limits (Rogelio 12/15), Free too: this page is not a website (D33 stays).
+  const studioOn = visibleToVisitors(blockState("color_studio", door, null));
   if (!studioOn && !pass) return null;
   const live = await loadLive(env, co.id);
   const site = live?.site ?? (await loadDraft(env, co, "en")).site;

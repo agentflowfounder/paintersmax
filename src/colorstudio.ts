@@ -1,3 +1,4 @@
+import type { Door } from "./sitecore.ts";
 import { cleanColorRequest, repaint } from "./colors.ts";
 import { visitorKey } from "./guard.ts";
 import { showcaseAllows, SHOWCASE_BUSY } from "./showcase.ts";
@@ -20,7 +21,8 @@ import type { Env } from "./types.ts";
  *  - per company per day: HD_COMPANY_DAY below, so one busy day cannot drain a painter's credits
  *  - the painter's monthly allowance, then AI credits
  */
-export const HD_COMPANY_DAY = 25; // ⚠ Claude's starting number 2026-12-14
+/** HD pictures per company per day, by plan. Every plan has HD (Rogelio 12/15: "everyone uses it, we keep limits"). ⚠ Free/Local Pro/Commercial numbers are Claude's; Contractor 25 approved 12/14. */
+export const HD_COMPANY_DAY: Record<Door, number> = { free: 3, launch: 10, grow: 25, signature: 50 };
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
@@ -68,7 +70,7 @@ export async function handleStudioHd(request: Request, env: Env): Promise<Respon
   }
   const u = await consume(env, co, "color_repaint", pass ? undefined : visitor);
   if (!u.allowed) return json({ error: u.reason === "visitor_limit" ? T.visitor_limit : T.busy, reason: u.reason }, 429);
-  if (!(await dailyCap(env, co.id, "color_repaint:site:day", HD_COMPANY_DAY))) {
+  if (!(await dailyCap(env, co.id, "color_repaint:site:day", HD_COMPANY_DAY[door]))) {
     await refund(env, co, "color_repaint", pass ? undefined : visitor);
     return json({ error: T.busy, reason: "company_day" }, 429);
   }

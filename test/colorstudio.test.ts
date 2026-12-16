@@ -77,10 +77,10 @@ const site = () => {
   s.template = "sunset-sand";
   return s;
 };
-const home = (door: Door, uiLang: "en" | "es" = "en") => {
+const home = (door: Door, uiLang: "en" | "es" = "en", balance: number | null = null) => {
   const s = site();
   const page = s.pages.find((p) => p.kind === "home")!;
-  return renderWithTemplate({ site: s, page, company: { id: 7, slug: "rivera", name: "Rivera Painting" }, origin: "https://rivera.paintersmax.app", link: (p) => p, quoteHref: "/quote", photoSrc: (id) => `/site-photo/7/${id}`, cityPages: [], reviews: [] }, { reg: {}, door, balance: null, langHref: "/", uiLang });
+  return renderWithTemplate({ site: s, page, company: { id: 7, slug: "rivera", name: "Rivera Painting" }, origin: "https://rivera.paintersmax.app", link: (p) => p, quoteHref: "/quote", photoSrc: (id) => `/site-photo/7/${id}`, cityPages: [], reviews: [] }, { reg: {}, door, balance, langHref: "/", uiLang });
 };
 
 test("Color Studio: the HD picture on your own photo comes first, the quick sketch last", () => {
@@ -100,8 +100,9 @@ test("Color Studio: the HD picture on your own photo comes first, the quick sket
   assert.doesNotMatch(h, /Sherwin|Benjamin Moore|Behr|Valspar/);
 });
 
-test("Color Studio: a door without HD pictures gets the compact grid and the sample room, open", () => {
-  const h = home("launch");
+test("Color Studio: every door has HD; with no credits left it falls back to the compact grid and the sample room", () => {
+  for (const d of ["free", "launch", "grow", "signature"] as Door[]) assert.match(home(d), /data-hd="1"/, d);
+  const h = home("launch", "en", 0);
   assert.doesNotMatch(h, /data-hd="1"/);
   assert.doesNotMatch(h, /data-cs-file/);
   assert.doesNotMatch(h, /<details class="pm-cs-sketch">/);
