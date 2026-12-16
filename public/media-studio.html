@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en"><head><link rel="icon" type="image/svg+xml" href="/favicon.svg"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Media Studio - PaintersMax</title><script src="/i18n.js" data-app></script>
+<link rel="stylesheet" href="/colorcode.css"><style>
+*{box-sizing:border-box}
+body{font-family:Inter,system-ui,sans-serif;background:#F7F5F1;color:#0F1B2D;margin:0}
+header{background:#0F1B2D;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+header b{font-family:Newsreader,Georgia,serif;font-size:19px;font-weight:500}
+main{max-width:1100px;margin:0 auto;padding:12px 12px 90px}
+h1{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:26px;margin:6px 0}
+h2{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:19px;margin:0 0 8px}
+p.lead{color:#4A5568;margin-top:0}
+.muted{color:#4A5568;font-size:13px;margin:4px 0}
+.card{background:#fff;border:1px solid rgba(15,27,45,.1);border-radius:10px;padding:14px;margin:10px 0}
+button,.btn{font:inherit;font-weight:700;border:0;border-radius:8px;padding:10px 14px;background:#E8A33D;color:#0F1B2D;cursor:pointer;text-decoration:none;display:inline-block;min-height:42px}
+button.s,.btn.s{background:#eceae4}
+button.d{background:#fde8e6;color:#b42318}
+button:disabled{opacity:.5;cursor:default}
+button.sm{padding:6px 10px;min-height:34px;font-size:13px}
+input[type=text],input[type=number],select,textarea{font:inherit;padding:9px 10px;border:1px solid #cfd4dc;border-radius:8px;width:100%;background:#fff}
+textarea{min-height:60px}
+label{font-size:13px;font-weight:600;display:block;margin:8px 0 3px}
+input[type=range]{width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:0 0 auto}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.hide{display:none!important}
+.lock{border-left:4px solid #E8A33D}
+.note{background:#fff8e6;border-left:4px solid #E8A33D;padding:8px 10px;border-radius:6px;font-size:13px}
+/* start screen */
+.projects{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.proj{background:#fff;border:1px solid rgba(15,27,45,.12);border-radius:10px;padding:12px;cursor:pointer;text-align:left;font-weight:600;min-height:84px}
+.proj small{display:block;color:#4A5568;font-weight:400;margin-top:4px}
+.tpls{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.tpl{background:#0F1B2D;color:#fff;border-radius:10px;padding:12px;text-align:left;min-height:76px}
+.tpl small{display:block;color:#cbd5e1;font-weight:400;margin-top:4px}
+/* editor */
+.ed{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.ed>*{min-width:0}
+@media(min-width:900px){.ed{grid-template-columns:minmax(320px,440px) 1fr;align-items:start}.stage{position:sticky;top:8px}}
+.stage{background:#0F1B2D;border-radius:12px;padding:10px;position:sticky;top:0;z-index:5}
+@media(max-width:899px){.stage{margin:0 -12px;border-radius:0}}
+.cv{display:flex;justify-content:center}
+#cv{max-width:100%;max-height:34vh;background:#000;border-radius:6px;display:block}
+@media(min-width:900px){#cv{max-height:70vh}}
+.ctl{display:flex;gap:8px;align-items:center;margin-top:6px;color:#fff}
+.ctl button{min-height:36px;padding:6px 12px}
+[data-pane] button,[data-pane] select,[data-pane] input{scroll-margin-top:45vh}
+.ctl input{flex:1}
+.ctl button{min-width:48px}
+#tm{font-variant-numeric:tabular-nums;font-size:13px;min-width:86px;text-align:right}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;-webkit-overflow-scrolling:touch}
+.tabs button{background:#eceae4;white-space:nowrap}
+.tabs button[aria-selected=true]{background:#0F1B2D;color:#fff}
+.strip{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px}
+.th{flex:0 0 auto;border:2px solid transparent;border-radius:8px;background:#ddd;padding:0;position:relative;min-height:0;cursor:pointer}
+.th canvas{display:block;border-radius:6px}
+.th.on{border-color:#E8A33D}
+.th span{position:absolute;left:4px;bottom:3px;background:rgba(15,27,45,.8);color:#fff;font-size:11px;padding:1px 5px;border-radius:4px}
+.addth{flex:0 0 auto;width:64px;border-radius:8px;background:#fff;border:2px dashed #cfd4dc;font-size:26px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{background:#eceae4;border-radius:999px;padding:7px 12px;font-weight:600;font-size:13px;min-height:36px}
+.chip[aria-pressed=true]{background:#0F1B2D;color:#fff}
+.sty{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.sty button{padding:0;background:#fff;border:2px solid #e2e2e2;border-radius:10px;overflow:hidden;text-align:center;font-size:12px;min-height:0}
+.sty button canvas{display:block;width:100%}
+.sty button[aria-pressed=true]{border-color:#E8A33D}
+.sty button b{display:block;padding:5px 2px}
+/* picker */
+.modal{position:fixed;inset:0;background:rgba(15,27,45,.6);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+@media(min-width:700px){.modal{align-items:center}}
+.sheet{background:#fff;width:100%;max-width:760px;max-height:88vh;overflow:auto;border-radius:14px 14px 0 0;padding:14px}
+@media(min-width:700px){.sheet{border-radius:14px}}
+.media{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:8px}
+.mi{position:relative;background:#eceae4;border-radius:8px;overflow:hidden;aspect-ratio:1;padding:0;min-height:0;border:2px solid transparent}
+.mi img,.mi video{width:100%;height:100%;object-fit:cover;display:block}
+.mi .ty{position:absolute;left:4px;top:4px;background:rgba(15,27,45,.85);color:#fff;font-size:11px;padding:1px 6px;border-radius:4px}
+.mi .nm{position:absolute;left:0;right:0;bottom:0;background:rgba(15,27,45,.7);color:#fff;font-size:11px;padding:2px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mi.aud{aspect-ratio:auto;min-height:60px;display:flex;align-items:center;justify-content:center;font-size:12px;padding:6px}
+.bar{height:8px;background:#eceae4;border-radius:999px;overflow:hidden}
+.bar i{display:block;height:100%;background:#E8A33D;width:0}
+#out video,#out img{width:100%;max-height:60vh;object-fit:contain;background:#000;border-radius:8px}
+.status{font-size:12px;color:#cbd5e1}
+.rec{background:#b42318;color:#fff}
+</style></head>
+<body>
+<header><div><b>PaintersMax</b> Media Studio</div><div class="status" id="saveSt" role="status"></div></header>
+<main data-nofold>
+<div data-help="media-studio" style="margin:6px 0"></div>
+
+<section id="locked" class="card lock hide">
+ <h2>Media Studio is part of the paid plans</h2>
+ <p class="muted">Make videos and pictures for Facebook, Instagram, TikTok, your website and your customers: your photos and job videos, words, styles, music and your own voice. Local Pro, Contractor and Commercial include it.</p>
+ <a class="btn" href="/credits">See plans</a>
+</section>
+
+<section id="home" class="hide">
+ <h1>Media Studio</h1>
+ <p class="lead">Start, edit, produce and publish your own videos and pictures. Everything is made on your phone or computer, so it uses no AI credits.</p>
+ <div class="card">
+  <h2>Start something new</h2>
+  <label for="nf">Shape</label>
+  <div class="chips" id="nf" role="group" aria-label="Shape">
+   <button class="chip" data-f="reel" aria-pressed="true">Tall (Reels, TikTok, Stories)</button>
+   <button class="chip" data-f="square" aria-pressed="false">Square (Facebook, Instagram post)</button>
+   <button class="chip" data-f="wide" aria-pressed="false">Wide (YouTube, website)</button>
+  </div>
+  <div class="tpls" id="tpls" style="margin-top:10px"></div>
+ </div>
+ <div class="card">
+  <h2>My projects</h2>
+  <div class="projects" id="projects"></div>
+  <p class="muted" id="projMsg"></p>
+  <div class="row" style="margin-top:8px"><button class="s sm" id="openFile">Open a project file</button><input type="file" id="projFile" accept="application/json,.json" class="hide" aria-label="Project file"></div>
+ </div>
+ <div class="card">
+  <h2>My media</h2>
+  <p class="muted">Your Studio pictures, videos and sounds, plus finished videos. Add from your phone any time.</p>
+  <div class="row"><button id="homeUpload">Add from my phone</button><button class="s" id="homeLib">See everything</button></div>
+  <p class="muted" id="storage"></p>
+ </div>
+ <div class="card">
+  <h2>Published links</h2>
+  <p class="muted">Links anyone can open to watch a video you published. Turn a link off any time.</p>
+  <div id="links"></div>
+ </div>
+</section>
+
+<section id="editor" class="hide">
+ <div class="row" style="justify-content:space-between;margin-bottom:6px">
+  <div class="row"><button class="s sm" id="back" aria-label="Back to my projects">← Projects</button><input type="text" id="pname" aria-label="Project name" style="width:auto;min-width:160px;max-width:260px"></div>
+  <div class="row"><button class="s sm" id="undo" aria-label="Undo">↶ Undo</button><button class="s sm" id="redo" aria-label="Redo">↷ Redo</button></div>
+ </div>
+ <div class="ed">
+  <div class="stage">
+   <div class="cv"><canvas id="cv" width="720" height="1280" aria-label="Preview"></canvas></div>
+   <div class="ctl"><button id="play" aria-label="Play">▶</button><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Time"><span id="tm">0:00 / 0:00</span></div>
+  </div>
+  <div>
+   <div class="tabs" role="tablist">
+    <button role="tab" data-tab="scenes" aria-selected="true">Scenes</button>
+    <button role="tab" data-tab="text" aria-selected="false">Words</button>
+    <button role="tab" data-tab="style" aria-selected="false">Style</button>
+    <button role="tab" data-tab="audio" aria-selected="false">Sound</button>
+    <button role="tab" data-tab="brand" aria-selected="false">Brand</button>
+    <button role="tab" data-tab="export" aria-selected="false">Finish and share</button>
+   </div>
+
+   <div class="card" data-pane="scenes">
+    <div class="strip" id="strip"></div>
+    <div id="sceneBox">
+     <div class="row"><button class="sm" id="change">Change picture or video</button><button class="s sm" id="toColor">Use a color</button><input type="color" id="bgcol" aria-label="Background color" value="#0F1B2D"></div>
+     <div class="grid2">
+      <div><label for="dur">Seconds on screen</label><input type="number" id="dur" min="0.5" max="60" step="0.5"></div>
+      <div id="trimWrap"><label for="trim">Start the video at (seconds)</label><input type="number" id="trim" min="0" step="0.5"></div>
+     </div>
+     <label for="fit">Fit</label>
+     <select id="fit"><option value="cover">Fill the screen (crop edges)</option><option value="contain">Show it all (soft background)</option></select>
+     <div class="grid2">
+      <div><label for="zoom">Zoom</label><input type="range" id="zoom" min="1" max="3" step="0.05"></div>
+      <div><label for="motion">Movement</label><select id="motion"><option value="none">Still</option><option value="in">Slow zoom in</option><option value="out">Slow zoom out</option><option value="left">Slide left</option><option value="right">Slide right</option></select></div>
+      <div><label for="panX">Move left or right</label><input type="range" id="panX" min="-1" max="1" step="0.05"></div>
+      <div><label for="panY">Move up or down</label><input type="range" id="panY" min="-1" max="1" step="0.05"></div>
+     </div>
+     <label for="trans">Change from the scene before</label>
+     <select id="trans"><option value="cut">Cut</option><option value="fade">Fade</option><option value="slide">Slide</option><option value="zoom">Zoom</option><option value="wipe">Wipe (great for before and after)</option></select>
+     <label><input type="checkbox" id="mute"> Turn off this video's own sound</label>
+     <label><input type="checkbox" id="label"> Show "Sample photo" on this scene (AI or stock picture)</label>
+     <div class="row" style="margin-top:10px">
+      <button class="s sm" id="left" aria-label="Move scene earlier">◀ Earlier</button><button class="s sm" id="right" aria-label="Move scene later">Later ▶</button>
+      <button class="s sm" id="dup">Copy scene</button><button class="d sm" id="del">Delete scene</button>
+     </div>
+    </div>
+   </div>
+
+   <div class="card hide" data-pane="text">
+    <p class="muted">Words for the scene you picked. Keep it short and true.</p>
+    <label for="txt">Big words</label><textarea id="txt" maxlength="200"></textarea>
+    <label for="sub">Small words</label><input type="text" id="sub" maxlength="200">
+    <div class="grid2">
+     <div><label for="pos">Where</label><select id="pos"><option value="top">Top</option><option value="middle">Middle</option><option value="bottom">Bottom</option></select></div>
+     <div><label for="anim">How they appear</label><select id="anim"><option value="none">Just there</option><option value="fade">Fade in</option><option value="rise">Rise up</option><option value="pop">Pop</option><option value="type">Typewriter</option></select></div>
+    </div>
+    <label>Text look</label>
+    <div class="chips" id="tstyles"></div>
+    <label for="font">Letters</label>
+    <select id="font"></select>
+   </div>
+
+   <div class="card hide" data-pane="style">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">Styles</h2><button id="surprise">Try a new style</button></div>
+    <p class="muted">A style changes the colors, the words' look and the changes between scenes for the whole video. Your pictures and words stay.</p>
+    <div class="sty" id="styles"></div>
+    <h2 style="margin-top:14px">Fine-tune this scene</h2>
+    <div class="grid2">
+     <div><label for="lb">Brightness</label><input type="range" id="lb" min="50" max="150"></div>
+     <div><label for="lc">Contrast</label><input type="range" id="lc" min="50" max="150"></div>
+     <div><label for="ls">Color strength</label><input type="range" id="ls" min="0" max="200"></div>
+     <div><label for="lw">Cool ↔ Warm</label><input type="range" id="lw" min="-50" max="50"></div>
+     <div><label for="lbl">Soft focus</label><input type="range" id="lbl" min="0" max="10" step="0.5"></div>
+     <div><label><input type="checkbox" id="lbw"> Black and white</label></div>
+    </div>
+    <div class="row" style="margin-top:8px"><button class="s sm" id="lookAll">Use this look on every scene</button><button class="s sm" id="lookReset">Reset this scene</button></div>
+   </div>
+
+   <div class="card hide" data-pane="audio">
+    <h2>Music</h2>
+    <p class="muted">Pick a beat made by PaintersMax (free to use anywhere), or a song or sound you own.</p>
+    <div class="chips" id="beats"></div>
+    <div class="row" style="margin-top:8px"><button class="s sm" id="pickSong">Use my own song or sound</button><button class="s sm" id="noMusic">No music</button></div>
+    <p class="muted" id="musicName"></p>
+    <label for="mv">Music volume</label><input type="range" id="mv" min="0" max="1" step="0.05">
+    <h2 style="margin-top:14px">Your voice</h2>
+    <p class="muted">Record yourself talking over the video, or add a voice recording you already have. Music gets quieter while you talk.</p>
+    <div class="row"><button id="recBtn">● Record my voice</button><span id="recTime" class="muted"></span><button class="s sm" id="pickVoice">Use a recording I have</button><button class="s sm" id="noVoice">No voice</button></div>
+    <p class="muted" id="voiceName"></p>
+    <div class="grid2">
+     <div><label for="va">Voice starts at (seconds)</label><input type="number" id="va" min="0" step="0.5"></div>
+     <div><label for="vv">Voice volume</label><input type="range" id="vv" min="0" max="1" step="0.05"></div>
+    </div>
+    <h2 style="margin-top:14px">Video sound</h2>
+    <label for="cvv">Sound from your video clips</label><input type="range" id="cvv" min="0" max="1" step="0.05">
+    <label><input type="checkbox" id="duck"> Lower the music while someone talks</label>
+    <label><input type="checkbox" id="fade"> Fade the sound out at the end</label>
+   </div>
+
+   <div class="card hide" data-pane="brand">
+    <h2>Your logo</h2>
+    <p class="muted" id="logoMsg">Uses the logo you picked in Logo studio.</p>
+    <label><input type="checkbox" id="logoOn"> Show my logo in a corner</label>
+    <select id="corner" aria-label="Logo corner"><option value="tl">Top left</option><option value="tr">Top right</option><option value="bl">Bottom left</option><option value="br">Bottom right</option></select>
+    <h2 style="margin-top:14px">Last scene</h2>
+    <label><input type="checkbox" id="endOn"> Add a closing scene with my name and how to reach me (3 seconds)</label>
+    <label for="endT">Big words</label><input type="text" id="endT" maxlength="120">
+    <label for="endS">Small words (phone or website)</label><input type="text" id="endS" maxlength="120">
+    <div class="grid2">
+     <div><label for="bc">Main color</label><input type="color" id="bc"></div>
+     <div><label for="ac">Accent color</label><input type="color" id="ac"></div>
+    </div>
+   </div>
+
+   <div class="card hide" data-pane="export">
+    <h2>Finish and share</h2>
+    <p class="muted" id="lenMsg"></p>
+    <label for="q">Quality</label>
+    <select id="q"><option value="1">Standard (720p): smaller file, faster</option><option value="1.5">High (1080p)</option></select>
+    <div class="row" style="margin-top:10px"><button id="make">Make my video</button><button class="s" id="still">Save this frame as a picture</button></div>
+    <p class="muted">Keep this screen open while the video is made. It takes as long as the video plays.</p>
+    <div id="prog" class="hide"><div class="bar"><i id="progBar"></i></div><p class="muted" id="progTxt"></p><button class="s sm" id="cancel">Stop</button></div>
+    <div id="out" class="hide" style="margin-top:10px">
+     <div id="outMedia"></div>
+     <p class="muted" id="outInfo"></p>
+     <div class="row" style="margin-top:8px">
+      <button id="dl">Download</button><button class="s" id="share">Share</button><button class="s" id="saveOut">Save to my Studio</button><button class="s" id="pub">Publish a link</button>
+     </div>
+     <div id="pubBox" class="hide" style="margin-top:8px"><label for="pubUrl">Your link</label><div class="row"><input type="text" id="pubUrl" readonly style="flex:1"><button class="sm" id="copy">Copy</button></div></div>
+    </div>
+    <h2 style="margin-top:16px">Project file</h2>
+    <div class="row"><button class="s sm" id="saveFile">Download project file</button><button class="s sm" id="dupProj">Make a copy of this project</button><button class="d sm" id="delProj">Delete this project</button></div>
+    <p class="note" style="margin-top:12px">Only post photos of a customer's home when they say yes, and never show their address. AI or stock pictures always show "Sample photo".</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<div class="modal hide" id="picker" role="dialog" aria-modal="true" aria-labelledby="pkT">
+ <div class="sheet">
+  <div class="row" style="justify-content:space-between"><h2 id="pkT" style="margin:0">Pick media</h2><button class="s sm" id="pkClose" aria-label="Close">✕ Close</button></div>
+  <div class="tabs" id="pkTabs" role="tablist" style="margin-top:8px">
+   <button role="tab" data-src="studio" aria-selected="true">My Studio</button>
+   <button role="tab" data-src="photo" aria-selected="false">Job photos</button>
+   <button role="tab" data-src="marketing" aria-selected="false">My files</button>
+  </div>
+  <div class="row"><button class="sm" id="pkUpload">Add from my phone</button><label style="margin:0;font-weight:400"><input type="checkbox" id="pkAi"> These are AI or stock pictures</label></div>
+  <input type="file" id="upFile" multiple accept="image/*,video/*,audio/*" class="hide" aria-label="Files to add">
+  <div id="upProg" class="hide" style="margin-top:8px"><div class="bar"><i id="upBar"></i></div><p class="muted" id="upTxt"></p></div>
+  <div class="media" id="pkList"></div>
+  <p class="muted" id="pkMsg"></p>
+ </div>
+</div>
+
+</main>
+<script src="/mediastudio.js"></script>
+<script src="/nav.js"></script><script src="/logo-apply.js"></script><script src="/pmhelp.js"></script></body></html>

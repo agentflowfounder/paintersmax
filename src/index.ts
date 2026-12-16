@@ -56,6 +56,7 @@ import { handleHelpVideos, handleHelpVideosAdmin, handleYoutubeSearch } from "./
 import { forecastFor, handleWeather } from "./weather.ts";
 import { handleLogoActive, handleLogoFile, handleLogoPublic, handleLogos } from "./logos.ts";
 import { handleLogoSettings, handleLandingAdmin, handleLandingPage, handleLpEvent } from "./landing.ts";
+import { handleMediaShare, handleMediaStudio } from "./mediastudio.ts";
 import { handlePublicMedia, handleSandbox, handleSandboxCatalog, handleSandboxFile, handleSandboxImport, handleSandboxItem, handleSandboxJob, handleSandboxLibrary, handleSandboxModel, handleSandboxModels, handleSandboxRun, sandboxCleanup } from "./sandbox.ts";
 import { handleTemplatePacks } from "./sitepacks.ts";
 import { handleImageAi, handleImageAiSettings, handleTemplateSlotImage, handleTemplateSlotImageGet, handleTemplateThumb, handleTemplateThumbGet, handleTemplatesAdmin } from "./sitetemplatesapi.ts";
@@ -598,6 +599,7 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
     if (pathname.startsWith("/logo-file/") && request.method === "GET") return handleLogoFile(env, pathname);
     if (pathname.startsWith("/l/") && request.method === "GET") return handleLandingPage(request, env);
     if (pathname.startsWith("/media/ai/") && request.method === "GET") return handlePublicMedia(request, env);
+    if (pathname.startsWith("/m/") && (request.method === "GET" || request.method === "HEAD")) return handleMediaShare(request, env, pathname);
     if (pathname.startsWith("/site-template-image/") && request.method === "GET") return handleTemplateSlotImageGet(env, pathname);
     // PainterSelect, the homeowner directory, lives on its own domain. Its form posts go to the /api/dir routes below.
     if (isDirHost(hostname) && !pathname.startsWith("/api/")) {
@@ -1253,6 +1255,14 @@ async function mainAnswer(request: Request, env: Env, ctx: ExecutionContext, pat
         return await handleProfileImage(request, env);
       } catch (err) {
         console.error("profile image failed", String(err));
+        return json({ error: "Something went wrong." }, 500);
+      }
+    }
+    if (pathname === "/api/media-studio") {
+      try {
+        return await handleMediaStudio(request, env);
+      } catch (err) {
+        console.error("media studio failed", String(err));
         return json({ error: "Something went wrong." }, 500);
       }
     }
