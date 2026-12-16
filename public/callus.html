@@ -50,11 +50,19 @@ input,select,textarea{width:100%;padding:11px;border:1px solid #cfd5dc;border-ra
 .okcard{border-color:#b9dfc6;background:#f1faf4}
 .tile .go{display:block;margin-top:6px;font-weight:700;font-size:13px;color:#8a5a00}
 .flowhead{margin:0 0 4px;font-family:Newsreader,Georgia,serif;font-weight:500;font-size:20px}
+.prem{font:700 12px system-ui,sans-serif;background:#0F1B2D;color:#E8A33D;border-radius:999px;padding:3px 9px;vertical-align:middle;letter-spacing:.3px}
+.betapill{font:700 12px system-ui,sans-serif;background:#FFF1D6;color:#8a5a00;border:1px solid #E8A33D;border-radius:999px;padding:2px 8px;vertical-align:middle}
+.premline{margin:0 0 6px;font-size:14.5px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.chips button{font:600 13.5px system-ui,sans-serif;background:#fff;border:1px solid #E8A33D;border-radius:999px;padding:7px 11px;cursor:pointer;text-align:left}
+.chips button:hover{background:#fff8e6}
+.tlinks{font-size:13.5px;margin:0 0 8px}.tlinks a{margin-right:12px;font-weight:600}
 .phonenote{margin:6px 0 0;padding:8px 10px;background:#FFF7E6;border-radius:8px;font-size:15px;font-weight:600}
 </style></head><body>
 <header><div><b>PaintersMax</b> Call us</div><div></div></header>
 <main>
-<h1>Call us</h1>
+<h1>Call us <span class="prem">Premium</span> <span class="betapill">Beta</span></h1>
+<p class="premline"><b>A premium service for Contractor and Commercial.</b> It is in beta: we are still testing it.</p>
 <p class="muted" style="margin-top:0">Get help from a real painter. Ask our AI helper first. If you still need a person, request a call from Rogelio, a 20-year painter.</p>
 <ol class="steps muted">
   <li><b>Pick a topic</b> below.</li>
@@ -81,6 +89,11 @@ const $=id=>document.getElementById(id);
 const ES=()=>window.PM_LANG==='es';
 const HINT={painting:'Prep, products, problem walls, job questions',estimates:'Rate cards, a stuck estimate, how to price a job',app:'Sign-in, your site, forms, photos, billing'};
 const EXAMPLE={painting:'Example: The paint is peeling on a bathroom ceiling. What primer should I use?',estimates:'Example: A customer wants a price for a 2,000 sq ft house. Where do I start in my rate card?',app:'Example: My website will not publish. What am I missing?'};
+// Rogelio 12/16: a topic tap must visibly do something. Each topic brings its own starter questions and shortcuts.
+const CHIPS={painting:['What primer should I use on this surface?','How do I fix peeling or bubbling paint?','How many coats does this need?'],
+  estimates:['How do I start a bid from these photos?','What should I include in this bid?','My estimate looks too low or too high. Why?'],
+  app:['My website will not publish.','A customer did not get my estimate.','How do I add my crew?']};
+const LINKS={painting:[['/materials','Materials and tools'],['/colors','Color preview']],estimates:[['/app','My prices'],['/jobs','Jobs']],app:[['/explain','Explain every screen'],['/help','Help guide']]};
 const STATUS={open:'Waiting for a call',done:'Called',cancelled:'Cancelled'};
 const when=s=>window.pmDate?pmDate(String(s).slice(0,10)):String(s).slice(0,10);
 let S=null,topic='';
@@ -110,6 +123,13 @@ function callNow(){if(!S.callNumber)return '';return `<div class="card" style="b
   ${ON_PHONE?'':`<p class="phonenote">${esc(T('If nothing opened, call this number from any phone:'))} ${esc(S.callNumberShown)}</p>`}</div>`;}
 
 function render(){
+  if(!S.eligible&&S.reason==='beta'){
+    $('box').innerHTML=`<div class="card lock"><b>${esc(T('Call us is coming soon'))}</b>
+      <p class="muted">${esc(T('It will be a premium service for Contractor and Commercial: send photos, get an AI answer, and ask Rogelio, a 20-year painter, for a call. We are still testing it.'))}</p>
+      <a class="btn" style="display:inline-block;text-decoration:none" href="/help">${esc(T('Open Help'))}</a></div>`;
+    document.querySelector('.steps').hidden=true;
+    return;
+  }
   if(!S.eligible){
     $('box').innerHTML=`<div class="card lock"><b>${esc(T('Calls with Rogelio come with Contractor and Commercial'))}</b>
       <p class="muted">${esc(T('Contractor and Commercial can ask for a call about painting, estimates or the app. You can still use the Help guide and its AI helper.'))}</p>
@@ -130,8 +150,11 @@ function resetAdds(){ADD.photo=[];ADD.video=null;ADD.voice=null;}
 function flow(){
   const tl=(S.topics.find(t=>t.id===topic)||{}).label||'';
   $('flow').innerHTML=`<div class="card" id="flowcard" style="margin-top:12px">
-    <h2 class="flowhead">${esc(T(tl))}</h2>
+    <h2 class="flowhead" id="fhead">${esc(T(tl))}</h2>
     <p class="muted" style="margin:0 0 6px">${esc(T('2. Type or say your question'))}. <a href="/help">${esc(T('Browse the Help guide'))}</a></p>
+    <div class="tlinks" id="tlinks"></div>
+    <p class="muted" style="margin:0;font-size:13.5px">${esc(T('Tap a common question to start, or write your own:'))}</p>
+    <div class="chips" id="chips"></div>
     <label for="q">${esc(T('Your question'))}</label>
     <textarea id="q" rows="3" maxlength="1000" data-voice="${esc(T('Tell us what you need'))}" placeholder="${esc(T(EXAMPLE[topic]||EXAMPLE.painting))}"></textarea>
     <p class="muted" style="margin:8px 0 0"><b>${esc(T('Show us the problem'))}</b> ${esc(T('(optional)'))}</p>
@@ -163,7 +186,23 @@ function flow(){
   $('f_photo').onchange=e=>{addPhotos([...e.target.files]);e.target.value='';};
   $('f_video').onchange=e=>{addVideo(e.target.files[0]);e.target.value='';};
   $('b_voice').onclick=recordVoice;
-  drawGot();
+  drawGot();topicBits();
+}
+// Fills the parts of the form that change with the topic. Never touches the question, the photos or the answer.
+function topicBits(){
+  const tl=(S.topics.find(t=>t.id===topic)||{}).label||'';
+  $('fhead').textContent=T(tl);
+  $('q').placeholder=T(EXAMPLE[topic]||EXAMPLE.painting);
+  $('chips').innerHTML=(CHIPS[topic]||[]).map(c=>`<button type="button" data-chip="${esc(c)}">${esc(T(c))}</button>`).join('');
+  $('tlinks').innerHTML=esc(T('Shortcuts'))+': '+(LINKS[topic]||[]).map(l=>`<a href="${esc(l[0])}">${esc(T(l[1]))}</a>`).join('');
+}
+// A topic tap switches the topic in place: what you typed, your photos and the AI answer stay (Rogelio, 12/16/2026).
+function pickTopic(id){
+  topic=id;
+  document.querySelectorAll('.tile[data-t]').forEach(b=>{const on=b.dataset.t===id;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);
+    const g=b.querySelector('.go');if(g)g.textContent=T(on?'Selected. Ask your question below.':'Tap to ask a question');});
+  if($('flowcard'))topicBits();else flow();
+  const fc=$('flowcard');if(fc)fc.scrollIntoView({behavior:'smooth',block:'start'});
 }
 function showCall(){$('callme').hidden=false;$('call').onclick=callMe;$('skip').parentNode.hidden=true;$('ph').focus();}
 const amsg=t=>{$('amsg').textContent=t?T(t):'';};
@@ -200,9 +239,9 @@ async function post(fd){const r=await fetch('/api/callus',{method:'POST',body:fd
 const fmt=t=>esc(t).replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/(^|\n)#{1,3}\s*/g,'$1');
 async function ask(){const q=$('q').value.trim();if(q.length<5){$('ans').innerHTML='<p class="bad">'+esc(T('Write a few words about what you need.'))+'</p>';return;}
   const btn=$('ask');busy(btn,true,'Working on it...');
-  $('ans').innerHTML='<div class="working" role="status"><span class="spin" aria-hidden="true"></span>'+esc(T(ADD.photo.length?'Looking at your photo. This can take up to 20 seconds.':'Looking through the guide. This can take a few seconds.'))+'</div>';
+  $('ans').innerHTML='<div class="working" role="status"><span class="spin" aria-hidden="true"></span>'+esc(ADD.photo.length>1?T('Looking at your photos')+' ('+ADD.photo.length+'). '+T('This can take up to 30 seconds.'):T(ADD.photo.length?'Looking at your photo. This can take up to 20 seconds.':'Looking through the guide. This can take a few seconds.'))+'</div>';
   try{let r;
-    if(ADD.photo.length){const fd=new FormData();fd.append('action','look');fd.append('question',q);fd.append('lang',ES()?'es':'en');fd.append('photo',ADD.photo[0]);r=await post(fd);}
+    if(ADD.photo.length){const fd=new FormData();fd.append('action','look');fd.append('question',q);fd.append('lang',ES()?'es':'en');ADD.photo.forEach(f=>fd.append('photo',f));r=await post(fd);}
     else r=await api('/api/help',{action:'ask',question:q,language:ES()?'es':'en'});
     $('ans').innerHTML='<div class="answer">'+fmt(r.answer)+'</div>'+(r.lifeHelp?'<p><a href="#life">'+esc(T('Open Life help'))+'</a></p>':'')+(ADD.video||ADD.voice?'<p class="muted" style="font-size:13px">'+esc(T('The AI only looks at photos. Rogelio gets your video and voice note with the call request.'))+'</p>':'');
   }catch(x){if(!x){busy(btn,false);return;}$('ans').innerHTML='<p class="muted">'+esc(x.message)+'</p>';}
@@ -223,11 +262,12 @@ function mine(){const list=S.requests||[];$('mine_h').hidden=!list.length;
   $('mine').innerHTML=list.map(r=>`<div class="card"><div><span class="pill">${esc(T((S.topics.find(t=>t.id===r.topic)||{}).label||''))}</span><span class="pill ${r.status==='open'?'gold':r.status==='done'?'green':''}">${esc(T(STATUS[r.status]))}</span><small class="muted">${esc(when(r.createdAt))} &middot; ${esc(r.phone)}</small></div>
     <p style="white-space:pre-wrap;margin:8px 0">${esc(r.question)}</p>${r.attached&&(r.attached.photo||r.attached.video||r.attached.voice)?'<p class="muted" style="font-size:13px;margin:0 0 6px">'+esc(T('Added'))+': '+[r.attached.photo?r.attached.photo+' '+T(r.attached.photo===1?'photo':'photos'):'',r.attached.video?T('video'):'',r.attached.voice?T('voice note'):''].filter(Boolean).map(esc).join(', ')+'</p>':''}${r.status==='open'?`<button class="btn quiet" data-cancel="${esc(r.id)}">${esc(T('Cancel this request'))}</button>`:''}</div>`).join('');}
 document.addEventListener('click',async e=>{
-  const t=e.target.closest&&e.target.closest('[data-t]');if(t){topic=t.dataset.t;render();const fc=$('flowcard');if(fc)fc.scrollIntoView({behavior:'smooth',block:'start'});const q=$('q');if(q)q.focus({preventScroll:true});return;}
+  const t=e.target.closest&&e.target.closest('.tile[data-t]');if(t){pickTopic(t.dataset.t);return;}
+  const ch=e.target.closest&&e.target.closest('[data-chip]');if(ch){const q=$('q');if(q){q.value=T(ch.dataset.chip);q.focus();}return;}
   const c=e.target.closest&&e.target.closest('[data-cancel]');if(c){try{await api('/api/callus',{action:'cancel',id:c.dataset.cancel});await load();}catch(x){if(x)alert(x.message);}}
 });
 
-async function load(){try{S=await api('/api/callus');lines();render();mine();if(location.hash==='#life')$('life').scrollIntoView();}catch(x){if(x)$('box').innerHTML='<p class="bad">'+esc(x.message)+'</p>';}}
+async function load(){try{S=await api('/api/callus');try{if(S.eligible)localStorage.setItem('pm_callus_ok','1');else localStorage.removeItem('pm_callus_ok');}catch(e){}lines();render();mine();if(location.hash==='#life')$('life').scrollIntoView();}catch(x){if(x)$('box').innerHTML='<p class="bad">'+esc(x.message)+'</p>';}}
 load();
 </script>
 <script src="/nav.js"></script>

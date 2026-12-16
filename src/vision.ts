@@ -14,8 +14,11 @@ export interface VisionIn {
   user: string;
   mime: string;
   data: string; // base64
+  /** More photos to look at with the first one (same question). Up to 3 more. */
+  more?: { mime: string; data: string }[];
   maxTokens?: number;
 }
+const allFiles = (i: VisionIn) => [{ mime: i.mime, data: i.data }, ...(i.more ?? []).slice(0, 3)];
 export type VisionOut = { ok: true; text: string; provider: VisionProvider; tried: string[] } | { ok: false; why: string; tried: string[] };
 
 const hasKey = (env: Env, p: VisionProvider) => !!(p === "gemini" ? env.GEMINI_API_KEY : p === "openai" ? env.OPENAI_API_KEY : env.ANTHROPIC_API_KEY);
@@ -41,7 +44,7 @@ async function viaGemini(env: Env, i: VisionIn, json: boolean): Promise<{ text: 
       headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY! },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: i.system }] },
-        contents: [{ role: "user", parts: [{ inline_data: { mime_type: i.mime, data: i.data } }, { text: i.user }] }],
+        contents: [{ role: "user", parts: [...allFiles(i).map((f) => ({ inline_data: { mime_type: f.mime, data: f.data } })), { text: i.user }] }],
         generationConfig: { ...(json ? { responseMimeType: "application/json" } : {}), maxOutputTokens: i.maxTokens ?? 1200, ...(thinkingOff ? thinkingCfg(model) : {}) },
       }),
     });
@@ -64,7 +67,7 @@ async function viaOpenAI(env: Env, i: VisionIn, json: boolean): Promise<{ text: 
       ...(json ? { response_format: { type: "json_object" } } : {}),
       messages: [
         { role: "system", content: i.system },
-        { role: "user", content: [{ type: "text", text: i.user }, i.mime === "application/pdf" ? { type: "file", file: { filename: "document.pdf", file_data: `data:application/pdf;base64,${i.data}` } } : { type: "image_url", image_url: { url: `data:${i.mime};base64,${i.data}` } }] },
+        { role: "user", content: [{ type: "text", text: i.user }, ...allFiles(i).map((f) => (f.mime === "application/pdf" ? { type: "file", file: { filename: "document.pdf", file_data: `data:application/pdf;base64,${f.data}` } } : { type: "image_url", image_url: { url: `data:${f.mime};base64,${f.data}` } }))] },
       ],
     }),
   });
@@ -82,7 +85,7 @@ async function viaAnthropic(env: Env, i: VisionIn): Promise<{ text: string } | {
       model: env.MODEL_ANTHROPIC ?? "claude-sonnet-5-5",
       max_tokens: i.maxTokens ?? 1200,
       system: i.system,
-      messages: [{ role: "user", content: [{ type: i.mime === "application/pdf" ? "document" : "image", source: { type: "base64", media_type: i.mime, data: i.data } }, { type: "text", text: i.user }] }],
+      messages: [{ role: "user", content: [...allFiles(i).map((f) => ({ type: f.mime === "application/pdf" ? "document" : "image", source: { type: "base64", media_type: f.mime, data: f.data } })), { type: "text", text: i.user }] }],
     }),
   });
   if (!r.ok) return { fail: await failure("anthropic", r) };

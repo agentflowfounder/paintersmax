@@ -41,8 +41,30 @@ export interface CallSettings {
   notifyEmail: string;
   /** A public number for the "Call now" button (10 digits). Empty in month 1: nobody sees a number (D62). */
   callNumber: string;
+  /** Beta mode (Rogelio 12/16/2026): only the master company and the tester companies below can use Call us. On by default. */
+  beta: boolean;
+  /** Company slugs (web addresses) that test Call us during the beta. */
+  testers: string[];
 }
-export const DEFAULT_SETTINGS: CallSettings = { on: true, days: "Monday to Saturday", hours: "7 AM to 5 PM Central", promise: "within 1 business day", maxOpen: 3, notifyEmail: "", callNumber: "" };
+export const DEFAULT_SETTINGS: CallSettings = { on: true, days: "Monday to Saturday", hours: "7 AM to 5 PM Central", promise: "within 1 business day", maxOpen: 3, notifyEmail: "", callNumber: "", beta: true, testers: [] };
+/** The master admin's own company always sees Call us, so Rogelio can test it. */
+export const MASTER_SLUG = "paintersmax-master";
+export function cleanTesters(v: unknown): string[] {
+  const raw = Array.isArray(v) ? v.map(String) : String(v ?? "").split(/[\s,]+/);
+  const out: string[] = [];
+  for (const x of raw) {
+    const slug = x.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\.paintersmax\.app.*$/, "");
+    if (/^[a-z0-9][a-z0-9-]{0,62}$/.test(slug) && !out.includes(slug)) out.push(slug);
+    if (out.length >= 25) break;
+  }
+  return out;
+}
+/** Can this company use Call us? Premium plans only, and during the beta only the testers (plus the master company). */
+export function callUsAccess(door: string, slug: string, s: CallSettings): { eligible: boolean; reason: "" | "beta" | "not_in_plan" } {
+  if (slug === MASTER_SLUG) return { eligible: true, reason: "" };
+  if (s.beta && !s.testers.includes(slug)) return { eligible: false, reason: "beta" };
+  return hasCallUs(door) ? { eligible: true, reason: "" } : { eligible: false, reason: "not_in_plan" };
+}
 export const SETTINGS_KEY = "callus:settings";
 
 export function readSettings(raw: unknown): CallSettings {
@@ -57,6 +79,8 @@ export function readSettings(raw: unknown): CallSettings {
     maxOpen: Number.isInteger(n) && n >= 1 && n <= 10 ? n : DEFAULT_SETTINGS.maxOpen,
     notifyEmail: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : "",
     callNumber: cleanPhone(r.callNumber),
+    beta: typeof r.beta === "boolean" ? r.beta : DEFAULT_SETTINGS.beta,
+    testers: cleanTesters(r.testers),
   };
 }
 
@@ -180,11 +204,11 @@ async function companyRequests(env: Env, c: number): Promise<CallRequest[]> {
 const forClient = (r: CallRequest) => ({ id: r.id, topic: r.topic, question: r.question, phone: showPhone(r.phone), bestTime: r.bestTime, status: r.status, createdAt: r.createdAt, doneAt: r.doneAt, attached: { photo: r.files.filter((f) => f.kind === "photo").length, video: r.files.filter((f) => f.kind === "video").length, voice: r.files.filter((f) => f.kind === "voice").length } });
 
 const LOOK_PROMPT = [
-  "You help a painting company owner with a question about painting, estimating or the PaintersMax app. They sent a photo.",
-  "Look at the photo and answer in plain words, in short steps. Say what you see first, then what to do.",
+  "You help a painting company owner with a question about painting, estimating or the PaintersMax app. They sent up to 4 photos of the same job.",
+  "Look at every photo. Say briefly what you see across them (mention a photo by its number when it matters), then what to do. Answer in plain words, in short steps. Say what you see first, then what to do.",
   "Never set or quote a price. Never give legal, tax or medical advice. If you are not sure, say so and suggest asking Rogelio on a call.",
   "Write plain text only: no asterisks, no markdown, no headings. Use short numbered steps like \"1. \".",
-  "Keep it under 180 words.",
+  "Keep it under 220 words.",
 ].join("\n");
 
 /** Reads a multipart "Call me" or "look" form into plain fields and files. */
@@ -224,15 +248,17 @@ async function countLifeTap(env: Env, line: LifeLine, month: string) {
 export async function handleCallUs(request: Request, env: Env): Promise<Response> {
   const user = await getSessionUser(env, request);
   if (!user) return json({ error: "Not signed in." }, 401);
-  const co = await env.DB.prepare("SELECT id, plan FROM companies WHERE id = ?").bind(user.companyId).first<{ id: number; plan: string }>();
+  const co = await env.DB.prepare("SELECT id, plan, slug FROM companies WHERE id = ?").bind(user.companyId).first<{ id: number; plan: string; slug: string }>();
   if (!co) return json({ error: "Not found." }, 404);
   const { door } = await loadDoor(env, co.id, co.plan);
-  const eligible = hasCallUs(door);
   const settings = await readBlob(env, SETTINGS_KEY, readSettings);
+  const { eligible, reason } = callUsAccess(door, String(co.slug ?? ""), settings);
   if (request.method === "GET") {
 const list = eligible ? await companyRequests(env, co.id) : [];
     return json({
       eligible,
+      reason,
+      beta: settings.beta,
       on: settings.on,
       callNumber: eligible && settings.on ? settings.callNumber : "",
       callNumberShown: eligible && settings.on && settings.callNumber ? showPhone(settings.callNumber) : "",
@@ -263,24 +289,28 @@ const list = eligible ? await companyRequests(env, co.id) : [];
     }
   }
   if (b?.action === "look") {
-    // The AI helper looks at one photo with the question. Uses one help question, like the help chat.
+    // The AI helper looks at every photo (up to 4) with the question. Uses one help question, like the help chat.
     const question = str(b?.question, 1000);
     const lang = b?.lang === "es" ? "es" : "en";
     if (question.length < 5) return json({ error: "Write a few words about what you need." }, 400);
     if (isLifeHelp(question)) return json({ ok: true, answer: LIFE_ANSWER[lang], lifeHelp: true });
-    if (!eligible) return json({ error: "The photo helper comes with Contractor and Commercial. The Help guide is open to everyone.", reason: "not_in_plan" }, 403);
-    const photo = upload.find((u) => u.kind === "photo")?.file;
-    if (!photo || !extOf("photo", photo.type) || photo.size > ATTACH.photo.bytes) return json({ error: "Add a JPG, PNG or WebP photo (8 MB at most)." }, 400);
+    if (!eligible) return json({ error: reason === "beta" ? "Call us is still being tested. The Help guide is open to everyone." : "The photo helper comes with Contractor and Commercial. The Help guide is open to everyone.", reason }, 403);
+    const photos = upload.filter((u) => u.kind === "photo").map((u) => u.file).slice(0, ATTACH.photo.max);
+    if (!photos.length || photos.some((p) => !extOf("photo", p.type) || p.size > ATTACH.photo.bytes)) return json({ error: "Add JPG, PNG or WebP photos (8 MB each at most)." }, 400);
     const full = (await env.DB.prepare("SELECT id, plan, created_at AS createdAt FROM companies WHERE id = ?").bind(co.id).first<{ id: number; plan: string; createdAt: string }>()) ?? { id: co.id, plan: co.plan, createdAt: null };
     const used = await consume(env, full, "help_chat");
     if (!used.allowed) return json({ error: used.reason === "kill_switch" ? "The AI helper is paused right now. Ask for a call instead." : "You have used this month's help questions. Ask for a call instead." }, 429);
-    const bytes = new Uint8Array(await photo.arrayBuffer());
-    let bin = "";
-    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    const out = await visionAsk(env, { system: LOOK_PROMPT + (lang === "es" ? "\nAnswer in Spanish, using usted." : ""), user: question, mime: baseMime(photo.type), data: btoa(bin), maxTokens: 600 }, { json: false });
+    const files: { mime: string; data: string }[] = [];
+    for (const p of photos) {
+      const bytes = new Uint8Array(await p.arrayBuffer());
+      let bin = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      files.push({ mime: baseMime(p.type), data: btoa(bin) });
+    }
+    const out = await visionAsk(env, { system: LOOK_PROMPT + (lang === "es" ? "\nAnswer in Spanish, using usted." : ""), user: `${question}\n\n(${files.length} photo${files.length > 1 ? "s" : ""} of the same job.)`, mime: files[0].mime, data: files[0].data, more: files.slice(1), maxTokens: 700 }, { json: false });
     if (!out.ok) {
       await refund(env, full, "help_chat");
-      return json({ error: "The AI helper could not look at the photo right now. Nothing was used. Ask for a call instead." }, 503);
+      return json({ error: "The AI helper could not look at the photos right now. Nothing was used. Ask for a call instead." }, 503);
     }
     return json({ ok: true, answer: out.text.trim() });
   }
@@ -290,7 +320,7 @@ const list = eligible ? await companyRequests(env, co.id) : [];
     return json({ ok: true });
   }
   if (b?.action === "request") {
-    if (!eligible) return json({ error: "Calls with Rogelio come with Contractor and Commercial.", reason: "not_in_plan" }, 403);
+    if (!eligible) return json({ error: reason === "beta" ? "Call us is still being tested and is not open yet." : "Calls with Rogelio come with Contractor and Commercial.", reason }, 403);
     if (!settings.on) return json({ error: "Call requests are paused right now. Please use Feedback, and we will write back." }, 503);
     const i = cleanNewRequest(b);
     if ("error" in i) return json({ error: i.error }, 400);
