@@ -1,5 +1,9 @@
 import type { Env, JobType, Provider, QuoteRequest } from "./types.ts";
 import { geminiModel, thinkingOff as thinkingCfg } from "./gemini.ts";
+import { aiOff, isDown, markDown, markUp, within } from "./aiguard.ts";
+
+/** How long the customer waits for the AI wording before the code text is used. */
+export const SUMMARY_WAIT_MS = 6000;
 
 /** Which provider handles which kind of job. Edit here, or later move to per-company settings. */
 export function pickProviders(req: QuoteRequest): Provider[] {
@@ -82,23 +86,38 @@ export async function writeSummary(
   lowCents: number,
   highCents: number,
 ): Promise<{ provider: Provider | "demo"; summary: string }> {
+  // Code first: this text is always ready, so the customer always gets an answer.
+  const fallback = codeSummary(req, lowCents, highCents);
+  if (aiOff(env)) return { provider: "demo", summary: fallback };
   const text = prompt(req, Number(dollars(lowCents).replace(/,/g, "")), Number(dollars(highCents).replace(/,/g, "")));
+  const deadline = Date.now() + SUMMARY_WAIT_MS; // one wait for all providers together
   for (const p of pickProviders(req)) {
-    if (!keyFor(env, p)) continue;
+    if (!keyFor(env, p) || isDown(p)) continue;
+    const left = deadline - Date.now();
+    if (left < 500) break;
     try {
-      const out = (await CALLERS[p](env, text)).trim();
-      if (out) return { provider: p, summary: out };
+      const out = (await within(CALLERS[p](env, text), left)).trim();
+      if (out) {
+        markUp(p);
+        return { provider: p, summary: out };
+      }
     } catch (err) {
+      markDown(p, err);
       console.error("AI provider failed", p, String(err));
     }
   }
-  return {
-    provider: "demo",
-    summary:
-      `Based on ${req.sqft.toLocaleString("en-US")} sq ft of ${labelFor(req.jobType)} work, your estimated range is ` +
-      `$${dollars(lowCents)} to $${dollars(highCents)}. Final price depends on surface condition, prep work and paint choice. ` +
-      "Book a free on-site estimate to lock in an exact price.",
-  };
+  return { provider: "demo", summary: fallback };
+}
+
+/** The estimate wording written by code alone (no AI). Used whenever the AI is off, slow or failing. */
+export function codeSummary(req: QuoteRequest, lowCents: number, highCents: number): string {
+  const photos = req.photos?.length ?? 0;
+  return (
+    `Based on ${req.sqft.toLocaleString("en-US")} sq ft of ${labelFor(req.jobType)} work, your estimated range is ` +
+    `$${dollars(lowCents)} to $${dollars(highCents)}. Final price depends on surface condition, prep work and paint choice. ` +
+    (photos ? `Your ${photos === 1 ? "photo was" : `${photos} photos were`} sent with your request, so the painter can look before the visit. ` : "") +
+    "Book a free on-site estimate to lock in an exact price."
+  );
 }
 
 function labelFor(j: JobType) {
