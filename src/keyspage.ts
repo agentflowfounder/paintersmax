@@ -41,6 +41,7 @@ export const KEYS: KeyInfo[] = [
   { name: "OPENAI_API_KEY", kind: "secret", group: "AI", what: "ChatGPT for some text tools and the Color Studio color mentor.", plans: AI_ALL, billed: "OpenAI, per use.", where: CF_SECRET, needed: false },
   { name: "GEMINI_API_KEY", kind: "secret", group: "AI", what: "Google Gemini: reads documents and photos, color preview pictures, live talk.", plans: AI_ALL, billed: "Google AI, per use.", where: CF_SECRET, needed: true },
   { name: "FAL_KEY", kind: "secret", group: "AI", what: "fal.ai: website pictures, AI voices (ElevenLabs voices through fal).", plans: AI_ALL, billed: "fal credits, per picture, second of video or letters of voice.", where: CF_SECRET, needed: false },
+  { name: "AI", kind: "storage", group: "AI", what: "Cloudflare Workers AI: the natural AI voice for Local Pro.", plans: "Local Pro (natural voice)", billed: "Cloudflare Workers AI, per use on the Cloudflare account.", where: "wrangler.jsonc ai (already set)", needed: false },
   { name: "MODEL_ANTHROPIC", kind: "variable", group: "AI", what: "Which Claude model writes the bigger texts.", plans: AI_ALL, billed: "Changes the per-use price.", where: CF_VAR, needed: false, showValue: true },
   { name: "MODEL_ANTHROPIC_FAST", kind: "variable", group: "AI", what: "The small Claude model for everyday text tools.", plans: AI_ALL, billed: "Changes the per-use price.", where: CF_VAR, needed: false, showValue: true },
   { name: "MODEL_OPENAI", kind: "variable", group: "AI", what: "Which ChatGPT model the text tools use. gpt-4.1-mini retires 01/14/2027 and must be replaced.", plans: AI_ALL, billed: "Changes the per-use price.", where: CF_VAR, needed: false, showValue: true },
@@ -64,6 +65,7 @@ export const KEYS: KeyInfo[] = [
   { name: "DB", kind: "storage", group: "Storage and tools", what: "Cloudflare D1: the database with every account, job and setting.", plans: ALL, billed: "Included in Workers Paid up to 5 GB.", where: "wrangler.jsonc d1_databases (already set)", needed: true },
   { name: "BROWSER", kind: "storage", group: "Storage and tools", what: "Turns estimates, invoices and contracts into real PDF files.", plans: ALL, billed: "Cloudflare Browser Rendering, part of Workers Paid.", where: "wrangler.jsonc browser (already set)", needed: false },
   { name: "AI_KILL_SWITCH", kind: "variable", group: "Safety switches", what: "\"1\" stops every AI call at once (if a bill runs away).", plans: ALL, billed: "Free (it stops cost).", where: CF_VAR + ", or Cloudflare Variables for a fast stop", needed: false, showValue: true },
+  { name: "VOICE_OFF", kind: "variable", group: "Safety switches", what: "\"1\" turns every paid AI voice off. The phone's own voice keeps working.", plans: PAID, billed: "Free (it stops cost).", where: CF_VAR + ", or Cloudflare Variables for a fast stop", needed: false, showValue: true },
 ];
 
 /** What the page may send for one key. Secrets: only whether they are set. */
