@@ -43,7 +43,7 @@ test("app pages offer a home-screen icon that opens the app", () => {
   assert.match(nav, /apple-touch-icon\.png/);
 });
 
-import { refreshSession, signInLinkPage, slideDays } from "../src/auth.ts";
+import { signInLinkPage } from "../src/auth.ts";
 
 test("opening the link in the same browser signs in by itself; a scanner still needs the tap", async () => {
   const t = "b".repeat(64);
@@ -58,32 +58,7 @@ test("opening the link in the same browser signs in by itself; a scanner still n
   assert.match(login, /localStorage\.setItem\('pm_link_at'/);
 });
 
-test("using the app keeps you signed in (sliding 90 days, 14 for short sessions)", async () => {
-  const day = 86_400_000;
-  assert.equal(slideDays(80 * day), 90);
-  assert.equal(slideDays(20 * day), 90);
-  assert.equal(slideDays(10 * day), 14);
-  let updated: unknown[] | null = null;
-  const db = (expires: string) => ({
-    prepare: (sql: string) => ({
-      bind: (...a: unknown[]) => ({
-        first: async () => ({ expires_at: expires }),
-        run: async () => { if (/UPDATE sessions/.test(sql)) updated = a; return {}; },
-      }),
-    }),
-  });
-  const req = new Request("https://paintersmax.app/api/me", { headers: { cookie: "pm_session=" + "c".repeat(64) } });
-  const fresh = await refreshSession({ DB: db(new Date(Date.now() + 60 * day).toISOString()) } as any, req);
-  assert.ok(fresh && /Max-Age=7776000/.test(fresh), String(fresh));
-  assert.ok(updated);
-  updated = null;
-  const same = await refreshSession({ DB: db(new Date(Date.now() + 89.9 * day).toISOString()) } as any, req);
-  assert.equal(same, null);
-  assert.equal(updated, null);
-  assert.equal(await refreshSession({} as any, new Request("https://x/")), null);
-});
-
 test("the sign-in page sends a signed-in browser to Home from the server too", () => {
   assert.match(index, /pathname === "\/login" && request\.method === "GET" && hasSessionCookie\(request\)/);
-  assert.match(index, /refreshSession\(env, request\)/);
+  assert.doesNotMatch(index, /refreshSession/);
 });

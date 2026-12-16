@@ -86,16 +86,16 @@ test("keep me signed in (D66): checked box on the sign-in page, in the page's la
   const t = "a".repeat(64);
   const en = await signInLinkPage(t, "ready", "en").text();
   assert.match(en, /name="keep" value="1" checked/);
-  assert.match(en, /Keep me signed in on this device \(90 days\)/);
+  assert.match(en, /Keep me signed in on this device \(up to 90 days\)/);
   const es = await signInLinkPage(t, "ready", "es").text();
-  assert.match(es, /Mantener mi sesión abierta en este dispositivo \(90 días\)/);
+  assert.match(es, /Mantener mi sesión abierta en este dispositivo \(hasta 90 días\)/);
   assert.doesNotMatch(es, /Keep me/);
 });
 
-test("keep me signed in lasts 90 days for painters; admin logins and unchecked stay 14", async () => {
+test("keep me signed in lasts the plan time (Local Pro 90); admin logins and unchecked stay 14", async () => {
   const fakeEnv = (slug: string) => {
     const inserts: unknown[][] = [];
-    const env: any = { DB: { prepare: (sql: string) => ({ bind: (...a: unknown[]) => ({ first: async () => ({ slug }), run: async () => { if (sql.startsWith("INSERT")) inserts.push(a); } }) }) } };
+    const env: any = { DB: { prepare: (sql: string) => ({ bind: (...a: unknown[]) => ({ first: async () => ({ slug, plan: "starter", createdAt: "2020-01-01T00:00:00.000Z" }), run: async () => { if (sql.startsWith("INSERT")) inserts.push(a); } }) }) } };
     return { env, inserts };
   };
   assert.equal(KEEP_DAYS, 90);

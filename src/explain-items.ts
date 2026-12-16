@@ -1293,6 +1293,15 @@ export const EXPLAIN_ITEMS: Record<string, [ItemKind, string][]> = {
     ["box","Example: How do I send an estimate to a customer?"],
     ["box","Search the guide (free, no AI)"],
   ],
+  "your-signin": [
+    ["section","Your sign-in"],
+    ["section","Devices signed in"],
+    ["section","Sign-in history"],
+    ["button","Sign out all devices"],
+    ["button","Sign out"],
+    ["link","How we protect your business"],
+    ["link","See plans"],
+  ],
   "callus": [
     ["section","Call us"],
     ["section","Your call requests"],

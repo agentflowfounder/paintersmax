@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><link rel="icon" type="image/svg+xml" href="/favicon.svg"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Your sign-in - PaintersMax</title><script src="/i18n.js" data-app></script>
+<link rel="stylesheet" href="/colorcode.css"><style>
+*{box-sizing:border-box}
+body{font-family:Inter,system-ui,sans-serif;background:#F7F5F1;color:#0F1B2D;margin:0}
+header{background:#0F1B2D;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+header b{font-family:Newsreader,Georgia,serif;font-size:19px;font-weight:500}
+main{max-width:760px;margin:0 auto;padding:16px 16px 60px}
+h1{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:28px;margin:8px 0}
+h2{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:21px;margin:22px 0 8px}
+.card{background:#fff;border:1px solid rgba(15,27,45,.1);border-radius:10px;padding:14px;margin:0 0 14px}
+.muted{color:#4A5568;font-size:14px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid #eee9de}
+.row:first-of-type{border-top:0}.row b{display:block}.row small{color:#4A5568}
+.btn{font:inherit;font-weight:700;border:0;border-radius:8px;padding:10px 14px;background:#E8A33D;color:#0F1B2D;cursor:pointer}
+.btn.quiet{background:#eee9de}.btn.red{background:#b42318;color:#fff}
+.pill{display:inline-block;font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px;background:#e3f4e8;color:#0a7a3d;margin-left:6px}
+</style></head><body>
+<header><div><b>PaintersMax</b> Your sign-in</div><div></div></header>
+<main>
+<h1>Your sign-in</h1>
+<p class="muted" style="margin-top:0" id="lead">Loading...</p>
+<div class="card" id="devs"></div>
+<div class="card" id="hist"></div>
+<div class="card">
+  <b>Not you, or lost a phone?</b>
+  <p class="muted">This signs out every device, including this one. You can sign back in with an email link.</p>
+  <button type="button" class="btn red" id="all">Sign out all devices</button>
+</div>
+<p class="muted"><a href="https://paintersmax.app/security">How we protect your business</a></p>
+</main>
+<script>
+const T=window.pmT||(s=>s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const when=s=>{try{return new Date(s).toLocaleString();}catch(e){return String(s);}};
+async function api(b){const r=await fetch('/api/signin',b?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b),credentials:'same-origin'}:{credentials:'same-origin'});if(r.status===401){location.href='/login';throw 0;}return r.json().catch(()=>({}));}
+function draw(d){
+  $('lead').textContent=window.PM_LANG==='es'?'Su plan es '+d.planName+'. Su sesión se mantiene abierta '+d.days+' días en cada dispositivo. Después le pedimos un nuevo enlace de acceso, una revisión rápida de que el teléfono sigue siendo suyo.':'You are on the '+d.planName+' plan. You stay signed in on a device for '+d.days+' days. After that we ask for a new sign-in link, a quick check that the phone is still yours.';
+  $('devs').innerHTML='<h2 style="margin-top:0">'+esc(T('Devices signed in'))+'</h2>'+(d.devices.length?d.devices.map(x=>'<div class="row"><div><b>'+esc(x.device)+(x.current?'<span class="pill">'+esc(T('This device'))+'</span>':'')+'</b><small>'+esc(x.city||'')+' · '+esc(when(x.at))+'</small></div><button type="button" class="btn quiet" data-out="'+esc(x.h)+'">'+esc(T('Sign out'))+'</button></div>').join(''):'<p class="muted">'+esc(T('No other devices are signed in.'))+'</p>');
+  if(d.historyMode==='none'){$('hist').innerHTML='<b>'+esc(T('Sign-in history'))+'</b><p class="muted">'+esc(T('Sign-in history and "New sign-in" emails come with paid plans.'))+' <a href="/credits">'+esc(T('See plans'))+'</a></p>';}
+  else{$('hist').innerHTML='<h2 style="margin-top:0">'+esc(T('Sign-in history'))+'</h2>'+(d.history.length?d.history.map(x=>'<div class="row"><div><b>'+esc(x.device)+'</b><small>'+esc(x.city||'')+' · '+esc(when(x.at))+' · '+esc(x.method==='google'?'Google':T('Email link'))+'</small></div></div>').join(''):'<p class="muted">'+esc(T('Nothing yet.'))+'</p>');}
+}
+async function load(){draw(await api());}
+document.addEventListener('click',async e=>{
+  const o=e.target.closest&&e.target.closest('[data-out]');
+  if(o){const r=await api({action:'signout',id:o.dataset.out});if(r.signedOut==='this'){location.href='/login';return;}load();return;}
+  if(e.target.id==='all'){if(!confirm(T('Sign out every device, including this one?')))return;await api({action:'signout_all'});location.href='/login';}
+});
+load();
+</script>
+</body></html>
