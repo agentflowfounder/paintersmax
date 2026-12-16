@@ -50,7 +50,8 @@
   .opts{display:flex;flex-wrap:wrap;gap:8px}
   .opt{border:1px solid #cfd5dc;border-radius:22px;padding:9px 14px;background:#fff;font:inherit;font-size:15px;cursor:pointer}
   .opt[aria-pressed="true"]{background:#0F1B2D;color:#fff;border-color:#0F1B2D}
-  .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.thumbs img{width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid #e3e6ea}
+  .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.thumbs img{width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid #e3e6ea;cursor:zoom-in}
+  #big{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}#big img{max-width:100%;max-height:88vh;border-radius:8px}#big button{position:absolute;top:12px;right:12px;background:#fff;border:0;border-radius:22px;padding:10px 16px;font:inherit;font-size:16px;cursor:pointer}
   #err{color:#b42318;margin-top:12px;display:none}
   /* result */
   #result{display:none}
@@ -136,13 +137,14 @@
   <div id="result" aria-live="polite">
     <div class="price"><div class="range" id="range"></div><p id="summary" style="margin:8px 0 0"></p></div>
     <div class="panel" id="notesP" hidden><h3>What our AI noticed in your photos</h3><p id="notes" style="margin:0"></p></div>
-    <div class="panel" id="photosP" hidden><h3>Your photos</h3><div class="thumbs" id="rthumbs"></div></div>
+    <div class="panel" id="photosP" hidden><h3>Your photos</h3><small>Tap a photo to see it bigger.</small><div class="thumbs" id="rthumbs"></div></div>
     <div class="panel" id="wxP" hidden><h3>Painting weather near you</h3><div class="wx" id="wx"></div><small>Outside paint needs dry, mild days. Green means a good day to paint.</small></div>
     <div class="panel"><h3>What happens next</h3><ol class="next"><li>{{NAME}} reviews your project and photos.</li><li>They contact you to confirm the details and set up a free on-site visit.</li><li>You get a firm written quote.</li></ol></div>
     <a class="btn" id="portal" href="#" style="display:none;text-align:center;text-decoration:none">Follow your project</a>
     <button type="button" class="btn sec" id="again">Start a different project</button>
   </div>
 </main>
+<div id="big" role="dialog" aria-modal="true" aria-label="Your photo"><button type="button" id="bigX">Close</button><img alt="Your photo"></div>
 </div>
 <script src="/speak.js"></script>
 <script>
@@ -253,6 +255,8 @@ if(!shown&&START){const b=document.querySelector('[data-s="'+START+'"]');if(b)b.
 else if(!shown)ping(1);
 // Colors picked in the Color Studio arrive as ?colors=... and wait in the notes box for the painter.
 try{const cs=new URLSearchParams(location.search).get('colors');if(cs&&!$('details').value)$('details').value=('Colors I like: '+cs).slice(0,600);}catch{}
+document.addEventListener('click',e=>{const t=e.target;if(t.tagName==='IMG'&&t.closest('.thumbs')){const b=document.getElementById('big');b.querySelector('img').src=t.src;b.style.display='flex';document.getElementById('bigX').focus();}else if(t.id==='bigX'||t.id==='big'){document.getElementById('big').style.display='none';}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('big').style.display='none';});
 </script>
 </body>
 </html>
