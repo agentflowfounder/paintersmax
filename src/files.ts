@@ -15,9 +15,13 @@ const GB = 1024 * MB;
 export const STORAGE_LIMIT: Record<Plan, number> = { free: Math.round(0.5 * GB), starter: 2 * GB, basic: 10 * GB, pro: 50 * GB };
 export const MAX_FILE_BYTES = 8 * MB;
 export const CUSTOMER_MAX_FILES = 12; // photos a customer may add to one job through their portal link
-export const KINDS = ["photo", "receipt", "document", "worker_photo", "w9", "marketing"] as const;
+export const KINDS = ["photo", "receipt", "document", "worker_photo", "w9", "marketing", "video", "voice"] as const;
 export type FileKind = (typeof KINDS)[number];
 const MIMES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" };
+/** Customer voice notes (recorded in the browser) and short videos (sent from the project page). */
+export const MEDIA_MIMES: Record<string, string> = { "audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/mpeg": "mp3", "audio/aac": "aac", "audio/wav": "wav", "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm" };
+/** "audio/webm;codecs=opus" -> "audio/webm". */
+export const baseMime = (t: string) => String(t ?? "").split(";")[0]!.trim().toLowerCase();
 
 export const storageLimitFor = (plan: Plan) => STORAGE_LIMIT[plan];
 
@@ -53,6 +57,8 @@ export function toBase64(bytes: Uint8Array): string {
   return btoa(s);
 }
 export const extFor = (mime: string) => MIMES[mime] ?? null;
+/** Extension for a customer file: photos and PDFs, plus voice and video. */
+export const customerExt = (mime: string) => MIMES[baseMime(mime)] ?? MEDIA_MIMES[baseMime(mime)] ?? null;
 export const cleanName = (n: unknown) => String(n ?? "file").replace(/[^\w.\- ]+/g, "_").slice(0, 80) || "file";
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -73,9 +79,38 @@ export async function storageUsed(env: Env, companyId: number): Promise<number> 
 }
 
 /** Saves one file to R2 and records it. Returns an error text when it cannot. */
+/** Adds the row for a file already put in R2 (a video sent in parts). Returns the new file id. */
+export async function recordFile(env: Env, o: { companyId: number; jobId: number; kind: FileKind; key: string; name: string; mime: string; bytes: number; by: "painter" | "customer"; note?: string }): Promise<number> {
+  const r = await env.DB.prepare("INSERT INTO job_files (company_id, job_id, worker_id, kind, r2_key, name, mime, bytes, uploaded_by, note) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)")
+    .bind(o.companyId, o.jobId, o.kind, o.key, cleanName(o.name), baseMime(o.mime), o.bytes, o.by, (o.note ?? "").slice(0, 300) || null).run();
+  return Number(r.meta.last_row_id);
+}
+
+/**
+ * Sends an R2 file, honoring a Range header so phones (iPhone Safari above all) can play video and audio.
+ */
+export async function serveFile(env: Env, request: Request, key: string, mime: string, headers: Record<string, string>): Promise<Response> {
+  if (!env.FILES) return new Response("Not found.", { status: 404 });
+  const m = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("range") ?? "");
+  if (m && (m[1] || m[2])) {
+    const head = await env.FILES.head(key);
+    if (!head) return new Response("Not found.", { status: 404 });
+    const size = head.size;
+    let start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+    let end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+    if (!(start >= 0 && start <= end && start < size)) return new Response(null, { status: 416, headers: { "content-range": `bytes */${size}` } });
+    const obj = await env.FILES.get(key, { range: { offset: start, length: end - start + 1 } });
+    if (!obj) return new Response("Not found.", { status: 404 });
+    return new Response(obj.body, { status: 206, headers: { ...headers, "content-type": mime, "accept-ranges": "bytes", "content-range": `bytes ${start}-${end}/${size}`, "content-length": String(end - start + 1) } });
+  }
+  const obj = await env.FILES.get(key);
+  if (!obj) return new Response("Not found.", { status: 404 });
+  return new Response(obj.body, { headers: { ...headers, "content-type": mime, "accept-ranges": "bytes", "content-length": String(obj.size) } });
+}
+
 export async function saveFile(env: Env, o: { companyId: number; jobId: number | null; workerId?: number | null; kind: FileKind; file: File; by: "painter" | "customer"; note?: string }): Promise<{ ok: true; id: number; notice: StorageNotice } | { ok: false; error: string; status: number }> {
   if (!env.FILES) return { ok: false, error: "File storage is not available yet.", status: 503 };
-  const ext = extFor(o.file.type);
+  const ext = o.by === "customer" ? customerExt(o.file.type) : extFor(o.file.type);
   if (!ext) return { ok: false, error: "Use a photo (JPG, PNG, WebP) or a PDF.", status: 400 };
   if (o.file.size < 1 || o.file.size > MAX_FILE_BYTES) return { ok: false, error: "That file is too large. Photos are shrunk automatically; for other files the limit is 8 MB.", status: 400 };
   const plan = await companyPlan(env, o.companyId);
@@ -85,7 +120,7 @@ export async function saveFile(env: Env, o: { companyId: number; jobId: number |
   const key = `co/${o.companyId}/${o.jobId ?? "company"}/${randomToken().slice(0, 24)}.${ext}`;
   await env.FILES.put(key, await o.file.arrayBuffer(), { httpMetadata: { contentType: o.file.type } });
   const r = await env.DB.prepare("INSERT INTO job_files (company_id, job_id, worker_id, kind, r2_key, name, mime, bytes, uploaded_by, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-    .bind(o.companyId, o.jobId, o.workerId ?? null, o.kind, key, cleanName(o.file.name), o.file.type, o.file.size, o.by, (o.note ?? "").slice(0, 300) || null).run();
+    .bind(o.companyId, o.jobId, o.workerId ?? null, o.kind, key, cleanName(o.file.name), baseMime(o.file.type), o.file.size, o.by, (o.note ?? "").slice(0, 300) || null).run();
   return { ok: true, id: Number(r.meta.last_row_id), notice: storageNotice(used + o.file.size, limit, plan) };
 }
 
@@ -116,9 +151,8 @@ export async function handleFiles(request: Request, env: Env): Promise<Response>
     const id = Number(u.searchParams.get("id"));
     if (u.searchParams.has("id")) {
       const row = Number.isInteger(id) ? await env.DB.prepare("SELECT r2_key, mime, name FROM job_files WHERE id = ? AND company_id = ?").bind(id, c).first<{ r2_key: string; mime: string; name: string }>() : null;
-      const obj = row && row.r2_key && env.FILES ? await env.FILES.get(row.r2_key) : null;
-      if (!row || !obj) return new Response(row && !row.r2_key ? "This file was removed from storage after you downloaded it." : "Not found.", { status: 404 });
-      return new Response(obj.body, { headers: { "content-type": row.mime, "cache-control": "private, max-age=3600", "content-disposition": `inline; filename="${row.name.replace(/"/g, "")}"`, "x-content-type-options": "nosniff" } });
+      if (!row || !row.r2_key) return new Response(row ? "This file was removed from storage after you downloaded it." : "Not found.", { status: 404 });
+      return serveFile(env, request, row.r2_key, row.mime, { "cache-control": "private, max-age=3600", "content-disposition": `inline; filename="${row.name.replace(/"/g, "")}"`, "x-content-type-options": "nosniff" });
     }
     // The painter's business file cabinet: designs from Canva or AI Studio, letterheads, business cards, fliers and so on.
     if (u.searchParams.get("kind") === "marketing") {

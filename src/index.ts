@@ -1,5 +1,6 @@
 import { handleExplain } from "./explain.ts";
 import { handleQuoteFormAdmin } from "./quoteformadmin.ts";
+import { handleQuoteProgress } from "./quotelive.ts";
 import { BLOCK_TEXT, checkQuote, cleanAnswers, logActivity, sizeFlag, turnstileOk } from "./quoteguard.ts";
 import { driveFrom, driveText, homeBase } from "./drive.ts";
 import { showcaseAllows, SHOWCASE_BUSY } from "./showcase.ts";
@@ -676,6 +677,7 @@ async function mainAnswer(request: Request, env: Env, ctx: ExecutionContext, pat
         },
       });
     }
+    if (pathname === "/api/quote/progress" && request.method === "POST") return await handleQuoteProgress(request, env).catch(() => new Response(null, { status: 204 }));
     if (pathname === "/api/quote") {
       if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
       try {
