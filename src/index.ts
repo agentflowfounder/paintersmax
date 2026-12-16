@@ -86,7 +86,7 @@ import { sendStartNotices } from "./startnotice.ts";
 import { handlePulse } from "./pulse.ts";
 import { handleCredits } from "./creditsapi.ts";
 import { handleFeedback } from "./feedback.ts";
-import { handleCallUs, handleCallUsAdmin } from "./callus.ts";
+import { handleCallUs, handleCallUsAdmin, purgeOldCallFiles } from "./callus.ts";
 import { handleNotices, sendOwnerDigests } from "./notices.ts";
 import { handleColors } from "./colors.ts";
 import { handleStudioHd } from "./colorstudio.ts";
@@ -543,6 +543,7 @@ export default {
     // Once a day (the 09:00 UTC run): AI sandbox items past their keep window.
     const at = new Date(_event.scheduledTime);
     if (at.getUTCHours() === 9 && at.getUTCMinutes() < 5) ctx.waitUntil(sandboxCleanup(env).catch((err) => console.error("sandbox cleanup failed", String(err))));
+    if (at.getUTCHours() === 9 && at.getUTCMinutes() < 5) ctx.waitUntil(purgeOldCallFiles(env).catch((err) => console.error("call file cleanup failed", String(err))));
     if (at.getUTCHours() === 9 && at.getUTCMinutes() < 5) ctx.waitUntil(syncTierDemos(env).catch((err) => console.error("tier demo sync failed", String(err))));
     // Once a day (the 12:00 UTC run, 6 AM in Texas): welcome credits that waited because yesterday's sign-ups were over the ceiling.
     // Once a day (the 15:00 UTC run, 9 AM in Texas): the day-3 welcome email, when the owner has switched it on.

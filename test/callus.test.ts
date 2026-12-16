@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { cleanNewRequest, cleanPhone, DEFAULT_SETTINGS, isPaid, LIFE_LINES, readRequest, readSettings, showPhone } from "../src/callus.ts";
+import { ATTACH, baseMime, checkFiles, cleanNewRequest, cleanPhone, DEFAULT_SETTINGS, extOf, fileKey, isPaid, KEEP_DAYS, LIFE_LINES, readRequest, readSettings, showPhone } from "../src/callus.ts";
 import { isLifeHelp, LIFE_ANSWER } from "../src/helplib.ts";
 
 test("phone numbers are kept as 10 digits and shown the usual way", () => {
@@ -65,4 +65,46 @@ test("the menu and the help page link to Call us and Life help", () => {
   const page = readFileSync(new URL("../public/callus.html", import.meta.url), "utf8");
   assert.match(page, /name="robots" content="noindex"/);
   assert.match(page, /id="life"/);
+});
+
+test("painters can add up to 4 photos, one video and one voice note", () => {
+  const MB = 1024 * 1024;
+  assert.deepEqual(checkFiles([]), { ok: true });
+  assert.deepEqual(checkFiles([{ kind: "photo", type: "image/jpeg", size: MB }, { kind: "video", type: "video/mp4", size: 40 * MB }, { kind: "voice", type: "audio/webm;codecs=opus", size: MB }]), { ok: true });
+  assert.ok("error" in checkFiles(Array.from({ length: 5 }, () => ({ kind: "photo" as const, type: "image/jpeg", size: MB }))));
+  assert.ok("error" in checkFiles([{ kind: "photo", type: "image/gif", size: MB }]));
+  assert.ok("error" in checkFiles([{ kind: "video", type: "video/mp4", size: 81 * MB }]));
+  assert.ok("error" in checkFiles([{ kind: "video", type: "video/mp4", size: MB }, { kind: "video", type: "video/mp4", size: MB }]));
+  assert.ok("error" in checkFiles([{ kind: "voice", type: "audio/webm", size: 7 * MB }]));
+  assert.ok("error" in checkFiles([{ kind: "photo", type: "image/png", size: 0 }]));
+  assert.equal(ATTACH.video.seconds, 60);
+  assert.equal(ATTACH.voice.seconds, 120);
+  assert.equal(KEEP_DAYS, 90);
+});
+
+test("file types and storage paths", () => {
+  assert.equal(baseMime("audio/webm;codecs=opus"), "audio/webm");
+  assert.equal(extOf("voice", "audio/mp4"), "m4a");
+  assert.equal(extOf("video", "video/quicktime"), "mov");
+  assert.equal(extOf("photo", "application/pdf"), null);
+  assert.equal(fileKey(7, "abc123def", 2, "jpg"), "callus/7/abc123def/2.jpg");
+});
+
+test("stored file lists are checked when read back", () => {
+  const r = readRequest({ id: "abc123def", companyId: 7, topic: "painting", question: "peeling ceiling", phone: "9035550123",
+    files: [{ n: 0, kind: "photo", mime: "image/jpeg", size: 10 }, { n: 1, kind: "exe", mime: "x/y", size: 1 }, { n: 2, kind: "voice", mime: "audio/webm;codecs=opus", size: 5 }] });
+  assert.deepEqual(r?.files.map((f) => f.kind), ["photo", "voice"]);
+  assert.equal(r?.files[1].mime, "audio/webm");
+  assert.equal(r?.filesGone, false);
+});
+
+test("the Call us page has the mic, photos, video and voice note; admin shows them", () => {
+  const page = readFileSync(new URL("../public/callus.html", import.meta.url), "utf8");
+  assert.match(page, /id="q"[^>]*data-voice=/);
+  assert.match(page, /id="f_photo" accept="image\/\*" multiple/);
+  assert.match(page, /id="f_video" accept="video\/\*"/);
+  assert.match(page, /MediaRecorder/);
+  const admin = readFileSync(new URL("../public/callus-admin.html", import.meta.url), "utf8");
+  assert.match(admin, /<video controls/);
+  assert.match(admin, /<audio controls/);
 });
