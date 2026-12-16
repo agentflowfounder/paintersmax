@@ -38,11 +38,40 @@
   var dis = function (area) { return canChange(area) ? '' : ' disabled'; };
 
   // ------------------------------------------------------------- tabs and routing
+  // Top row of 6 icons (Rogelio 12/15/2026: "top row gets icons, below that is dashboard stuff that matters").
+  // Tap an icon, its pages show as small tabs under it. Pages someone's role cannot see are left out.
+  var NAV_ICON = {
+    clients: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14c2.2.6 3.5 2.8 3.5 6"/>',
+    money: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 9.5v5M18 9.5v5"/>',
+    inbox: '<path d="M3 13l2.5-8h13L21 13v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/>',
+    health: '<path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 1 0-7.1 7.1L12 21.5l8.8-8.8a5 5 0 0 0 0-7.1z"/><path d="M3.5 12h4l2-3 3 6 2-3h4"/>',
+    grow: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>'
+  };
+  // [key, label, [tab keys or [href, label, need]]]
+  var NAV_GROUPS = [
+    ['clients', 'Clients', ['clients', 'sites', 'domains']],
+    ['money', 'Money', ['subs', 'credits', 'promos', 'starter']],
+    ['inbox', 'Inbox', ['feedback', ['/callus-admin', 'Call requests', 'owner']]],
+    ['health', 'Health', ['aihealth', 'limits', 'launch']],
+    ['grow', 'Grow', ['research', ['/marketing-admin', 'Marketing', 'owner'], 'content']],
+    ['settings', 'Settings', ['settings', 'security', ['/device-preview?url=/dashboard&device=iphone', 'Phone view', 'owner']]]
+  ];
+  function navSvg(k) { return '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + NAV_ICON[k] + '</svg>'; }
+  function navItems(g) {
+    return g[2].map(function (it) {
+      if (typeof it === 'string') { var t = TABS.filter(function (x) { return x[0] === it && canSee(x[2]); })[0]; return t ? { key: t[0], href: t[0] === 'sites' ? '/sites-admin' : '#' + t[0], label: t[1] } : null; }
+      return ME && (it[2] !== 'owner' || ME.role === 'owner') ? { key: '', href: it[0], label: it[1] } : null;
+    }).filter(Boolean);
+  }
   function drawTabs(cur) {
-    $('tabs').innerHTML = TABS.filter(function (t) { return canSee(t[2]); }).map(function (t) {
-      var href = t[0] === 'sites' ? '/sites-admin' : '#' + t[0];
-      return '<a href="' + href + '"' + (t[0] === cur ? ' class="on" aria-current="page"' : '') + '>' + esc(T(t[1])) + '</a>';
-    }).join('');
+    var groups = NAV_GROUPS.map(function (g) { return { g: g, items: navItems(g) }; }).filter(function (x) { return x.items.length; });
+    var on = groups.filter(function (x) { return x.items.some(function (i) { return i.key === cur; }); })[0] || groups[0];
+    $('tabs').innerHTML = '<div class="ig">' + groups.map(function (x) {
+      return '<a href="' + esc(x.items[0].href) + '"' + (x === on ? ' class="on" aria-current="true"' : '') + '>' + navSvg(x.g[0]) + '<span>' + esc(T(x.g[1])) + '</span></a>';
+    }).join('') + '</div>' + (on ? '<div class="sub">' + on.items.map(function (i) {
+      return '<a href="' + esc(i.href) + '"' + (i.key && i.key === cur ? ' class="on" aria-current="page"' : '') + '>' + esc(T(i.label)) + '</a>';
+    }).join('') + '</div>' : '');
   }
   // ------------------------------------------------------------- fold boxes (Rogelio 12/15/2026)
   // "Each box needs a drop down of what it takes ... until I click it, it needs to be collapsed."
@@ -703,11 +732,7 @@
   api('/api/admin?me=1').then(function (me) {
     ME = me;
     $('me_role').textContent = me.god ? T('God Mode') : T(ROLES[me.role] || me.role);
-    // Phone view (Rogelio 12/15/2026): master admins and God Mode see any app screen as an iPhone, Android, tablet or desktop.
-    if (me.role === 'owner') {
-      var hd = document.querySelector('header > div:last-child');
-      if (hd && !$('pv_link')) hd.insertAdjacentHTML('afterbegin', '<a id="pv_link" href="/device-preview?url=/dashboard&device=iphone">' + esc(T('Phone view')) + '</a>');
-    }
+    // Phone view, Marketing and Call requests now live in the icon row (Settings, Grow, Inbox).
     window.addEventListener('hashchange', route);
     route();
   }).catch(function (x) {

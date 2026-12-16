@@ -1305,8 +1305,6 @@ export const EXPLAIN_ITEMS: Record<string, [ItemKind, string][]> = {
     ["button","Dismiss"],
     ["link","Home"],
     ["link","Jobs"],
-    ["link","Marketing"],
-    ["link","Call requests"],
     ["field","Company name"],
     ["field","Owner email"],
     ["field","Plan"],
