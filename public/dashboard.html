@@ -80,6 +80,8 @@ details.acc .in{padding:0 12px 12px}
 <div style="display:flex;gap:10px;align-items:center"><select id="s_bg" style="flex:1"><option value="">No photo (plain background)</option></select><img id="s_bg_prev" alt="" style="height:48px;border-radius:6px;display:none"></div>
 <label for="s_video">Welcome video (YouTube link)</label><div class="hint">Film a 30-second hello on your phone, upload it to YouTube as "Unlisted", and paste the link. Customers can tap to play it on your form.</div>
 <input id="s_video" maxlength="200" placeholder="Example: https://youtu.be/abc123XYZ00">
+<h3 style="margin:18px 0 4px" id="voice">Your site's voice</h3><div class="hint">The voice that reads your estimate form out loud when a customer taps "Read it out loud". Press Play to hear any voice. Your pick is saved right away.</div>
+<div id="vcard" class="hint">Loading voices...</div>
 <label style="margin-top:18px">Instant quote prices (per square foot)</label>
 <div class="hint">These ranges power the instant quotes your customers see on your quote page. Open a type of work and enter your lowest and highest price per square foot. Leave it blank and PaintersMax uses local standard rates. Your detailed prices for written estimates and contracts are set separately in <a href="/app">Estimating Setup</a>.</div>
 <div id="rates"></div>
@@ -90,6 +92,27 @@ details.acc .in{padding:0 12px 12px}
 <script>
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const usd=c=>c==null?'':'$'+Math.round(c/100).toLocaleString('en-US');
+// ---------- Your site's voice (src/voice.ts): every level shown, locked ones say which plan opens them, start-up trial opens all.
+let curVoice='',vPlayer=null;
+async function loadVoices(){const box=document.getElementById('vcard');let p;try{const r=await fetch('/api/voice/plan');p=await r.json();if(!r.ok)throw new Error(p.error);}catch(e){box.textContent='Voices could not load. Refresh the page to try again.';return;}
+  const lvl=Object.fromEntries(p.levels.map(l=>[l.level,l]));
+  let h='';
+  if(p.voiceOff)h+='<p style="background:#fff3d6;padding:8px 10px;border-radius:8px">AI voices are paused right now, so your form uses the phone voice.</p>';
+  if(p.trial)h+='<p style="background:#eaf6ee;padding:8px 10px;border-radius:8px"><b>Start-up trial: every voice is on for '+p.trialDaysLeft+' more day'+(p.trialDaysLeft===1?'':'s')+'.</b> After that your form uses '+esc(lvl[p.planLevel].title)+' ('+esc(lvl[p.planLevel].plan)+' plan). <a href="/pricing">Upgrade to keep a better voice</a>.</p>';
+  h+='<div style="display:grid;gap:8px">'+p.levels.map(l=>{const vs=p.voices.filter(v=>v.level===l.level);
+    const tag=l.inPlan?'<span style="color:#1F5132;font-weight:700">In your plan</span>':l.open?'<span style="color:#1F5132">On during your trial</span>':'<a href="/pricing" style="font-weight:700">Upgrade to '+esc(l.plan)+'</a>';
+    const list=l.level==='device'?'<button type="button" class="btn sec sm" data-dev="1">&#9654; Play</button>':l.level==='own'?'<span>Record your voice live with your phone\'s mic (coming next).</span>':vs.map(v=>'<span style="display:inline-flex;gap:6px;align-items:center;margin:4px 10px 4px 0"><button type="button" class="btn sec sm" data-play="'+v.id+'">&#9654; '+esc(v.name)+'</button><label style="margin:0;font-weight:400"><input type="radio" name="vpick" value="'+v.id+'"'+(curVoice===v.id||(!curVoice&&p.chosen===v.id)?' checked':'')+(v.open?'':' disabled')+'> Use</label><small>'+esc(v.note)+'</small></span>').join('');
+    return '<div style="border:1px solid rgba(15,27,45,.12);border-radius:10px;padding:10px;'+(l.open?'':'opacity:.8')+'"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>'+esc(l.title)+' <small style="font-weight:400">'+esc(l.plan)+'</small></b>'+tag+'</div><div class="hint" style="margin:2px 0 6px">'+esc(l.what)+'</div><div>'+list+'</div></div>';}).join('')+'</div><div class="hint" id="vmsg"></div>';
+  box.innerHTML=h;
+  box.onclick=async e=>{const b=e.target.closest('[data-play],[data-dev]');if(!b)return;if(vPlayer){vPlayer.pause();vPlayer=null;}if(window.pmSpeak)pmSpeak.stop();
+    const line='Hi, thanks for stopping by. Picking colors can feel like a lot, so take your time. We\'re here to help.';
+    if(b.dataset.dev){if(window.pmSpeak)pmSpeak.say(line,{lang:'en'});return;}
+    const old=b.innerHTML;b.disabled=true;b.textContent='Loading...';
+    try{const r=await fetch('/api/voice/sample?v='+encodeURIComponent(b.dataset.play)+'&lang='+(window.PM_LANG==='es'?'es':'en'));if(r.status!==200)throw 0;vPlayer=new Audio(URL.createObjectURL(await r.blob()));vPlayer.play();}catch(_){document.getElementById('vmsg').textContent='That sample is not ready right now. Try again in a minute.';}
+    b.disabled=false;b.innerHTML=old;};
+  box.onchange=async e=>{if(e.target.name!=='vpick')return;const id=e.target.value;const m=document.getElementById('vmsg');m.textContent='Saving...';
+    try{const r=await fetch('/api/voice/plan',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({voice:id})});const j=await r.json();if(!r.ok)throw new Error(j.error);curVoice=id;m.textContent='Saved. Your form now uses this voice.';}catch(err){m.textContent=err.message||'Could not save. Try again.';}};
+}
 (async()=>{
   const r=await fetch('/api/leads');
   if(r.status===401){location.href='/login';return;}
@@ -113,7 +136,8 @@ const usd=c=>c==null?'':'$'+Math.round(c/100).toLocaleString('en-US');
   document.getElementById('schemes').onclick=e=>{const b=e.target.closest('.scheme');if(b)setColor(b.dataset.c);};
   document.getElementById('s_pick').oninput=e=>setColor(e.target.value);
   document.getElementById('s_clr').onclick=()=>setColor('');
-  const st=await (await fetch('/api/settings')).json(); const S=st.settings||{};
+  const st=await (await fetch('/api/settings')).json(); const S=st.settings||{}; curVoice=S.voice||'';
+  loadVoices();
   const url=location.origin+'/q/'+st.slug;
   document.getElementById('lnk').textContent=url;
   document.getElementById('emb').value='<iframe src="'+url+'" style="width:100%;max-width:560px;height:900px;border:0" title="Free estimate"></iframe>';
@@ -132,7 +156,7 @@ const usd=c=>c==null?'':'$'+Math.round(c/100).toLocaleString('en-US');
   document.getElementById('sf').onsubmit=async e=>{e.preventDefault();
     const rates={}; JT.forEach(([k])=>{const lo=document.getElementById('r_'+k+'_lo').value,hi=document.getElementById('r_'+k+'_hi').value; if(lo!==''&&hi!=='') rates[k]=[Number(lo),Number(hi)];});
     const v=id=>document.getElementById(id).value.trim();
-    const r=await fetch('/api/settings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:v('s_name'),notifyEmail:v('s_email'),settings:{brandColor:v('s_color'),logoUrl:v('s_logo'),tagline:v('s_tag'),formWelcome:v('s_welcome'),formBg:v('s_bg'),formVideo:v('s_video'),rates}})});
+    const r=await fetch('/api/settings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:v('s_name'),notifyEmail:v('s_email'),settings:{brandColor:v('s_color'),logoUrl:v('s_logo'),tagline:v('s_tag'),formWelcome:v('s_welcome'),formBg:v('s_bg'),formVideo:v('s_video'),voice:curVoice||undefined,rates}})});
     const j=await r.json(); const m=document.getElementById('msg'); m.textContent=r.ok?'Saved.':(j.error||'Could not save.'); m.style.color=r.ok?'#0a7a3d':'#b42318'; if(r.ok){const a=document.getElementById('after');a.style.display='block';a.scrollIntoView({behavior:'smooth',block:'nearest'});}};
   (async()=>{const el=document.getElementById('hm');try{
     const h=await (await fetch('/api/home')).json();const S=h.stats;

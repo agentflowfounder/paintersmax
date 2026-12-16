@@ -80,7 +80,7 @@
   <div class="bot" aria-live="polite">
     <div class="ava" id="ava" aria-hidden="true"></div>
     <div style="flex:1"><div class="say" id="say">{{WELCOME}}</div>
-      <div class="tools"><button type="button" class="chip" id="voice" aria-pressed="false">&#128264; Read it out loud</button><button type="button" class="chip" id="vidBtn" hidden>&#9654; Watch a hello from us</button></div></div>
+      <div class="tools"><button type="button" class="chip" id="voice" aria-pressed="false">&#128264; Read it out loud</button><button type="button" class="chip" id="vidBtn" hidden>&#9654; Watch a hello from us</button><small id="aiv" hidden style="align-self:center;color:#4A5568">AI voice</small></div></div>
   </div>
   <div class="video" id="video" hidden></div>
 
@@ -157,10 +157,18 @@ $('ava').textContent=(NAME.trim()[0]||'P').toUpperCase();
 
 // ---------- the assistant's voice (the phone's own speech, free, off until the customer turns it on)
 let voiceOn=false;
-// pmSpeak (public/speak.js) picks the most natural voice the device has, so it doesn't sound like a robot.
-function say(t){$('say').textContent=t;if(voiceOn&&window.pmSpeak)pmSpeak.say(t,{onstart:()=>$('ava').classList.add('talk'),onend:()=>$('ava').classList.remove('talk')});}
-if(!window.pmSpeak||!pmSpeak.available)$('voice').hidden=true;
-$('voice').onclick=()=>{voiceOn=!voiceOn;$('voice').setAttribute('aria-pressed',voiceOn);if(voiceOn)say($('say').textContent);else pmSpeak.stop();};
+// Paid plans (and every new account's start-up trial) get an AI voice: /api/voice/line answers with saved audio for the
+// form's own lines. Anything else (Free plan, a price range, a cap, no connection) falls back to pmSpeak (public/speak.js),
+// which picks the most natural voice the device has.
+let player=null,sayN=0;
+function stopVoice(){sayN++;if(player){player.pause();player=null;}if(window.pmSpeak)pmSpeak.stop();$('ava').classList.remove('talk');}
+function phoneSay(t){if(window.pmSpeak)pmSpeak.say(t,{onstart:()=>$('ava').classList.add('talk'),onend:()=>$('ava').classList.remove('talk')});}
+function say(t){$('say').textContent=t;if(!voiceOn)return;stopVoice();const n=sayN;
+  fetch('/api/voice/line?c='+encodeURIComponent(SLUG)+'&lang=en&t='+encodeURIComponent(t)).then(r=>r.status===200?r.blob():null).then(b=>{
+    if(n!==sayN||!voiceOn)return;if(!b){phoneSay(t);return;}
+    player=new Audio(URL.createObjectURL(b));$('aiv').hidden=false;player.onplay=()=>$('ava').classList.add('talk');player.onended=player.onerror=()=>$('ava').classList.remove('talk');player.play().catch(()=>phoneSay(t));
+  }).catch(()=>{if(n===sayN&&voiceOn)phoneSay(t);});}
+$('voice').onclick=()=>{voiceOn=!voiceOn;$('voice').setAttribute('aria-pressed',voiceOn);if(voiceOn)say($('say').textContent);else stopVoice();};
 if(VIDEO){$('vidBtn').hidden=false;$('vidBtn').onclick=()=>{$('video').hidden=false;$('video').innerHTML='<iframe src="https://www.youtube-nocookie.com/embed/'+encodeURIComponent(VIDEO)+'?autoplay=1&rel=0" title="A hello from '+esc(NAME)+'" allow="autoplay; encrypted-media" allowfullscreen></iframe>';$('vidBtn').hidden=true;};}
 
 // ---------- services and the questions each one asks
