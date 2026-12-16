@@ -53,6 +53,7 @@
   .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.thumbs img{width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid #e3e6ea;cursor:zoom-in}
   #big{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}#big img{max-width:100%;max-height:88vh;border-radius:8px}#big button{position:absolute;top:12px;right:12px;background:#fff;border:0;border-radius:22px;padding:10px 16px;font:inherit;font-size:16px;cursor:pointer}
   #err{color:#b42318;margin-top:12px;display:none}
+  .more{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.more a{display:block;text-align:center;padding:12px 8px;border:1px solid #cfd5dc;border-radius:10px;color:#0F1B2D;text-decoration:none;font-weight:600;background:#fff}
   /* result */
   #result{display:none}
   .contact{flex-wrap:wrap}.contact .btn{text-align:center;text-decoration:none;flex:1 1 220px}
@@ -140,6 +141,7 @@
     <div class="panel" id="photosP" hidden><h3>Your photos</h3><small>Tap a photo to see it bigger.</small><div class="thumbs" id="rthumbs"></div></div>
     <div class="panel" id="wxP" hidden><h3>Painting weather near you</h3><div class="wx" id="wx"></div><small>Outside paint needs dry, mild days. Green means a good day to paint.</small></div>
     <div class="panel"><h3>What happens next</h3><ol class="next"><li>{{NAME}} reviews your project and photos.</li><li>They contact you to confirm the details and set up a free on-site visit.</li><li>You get a firm written quote.</li></ol></div>
+    <div class="panel" id="moreP" hidden><h3>Add more to your project</h3><small>Show {{NAME}} more about the job. It goes straight to them.</small><div class="more"><a id="mPh" href="#">Photos</a><a id="mVid" href="#">Video</a><a id="mVo" href="#">Voice note</a><a id="mNt" href="#">Notes</a></div></div>
     <a class="btn" id="portal" href="#" style="display:none;text-align:center;text-decoration:none">Follow your project</a>
     <button type="button" class="btn sec" id="again">Start a different project</button>
   </div>
@@ -242,7 +244,7 @@ function show(s,fresh){
   if(j.photoNotes){$('notes').textContent=j.photoNotes;$('notesP').hidden=false;}
   if(s.thumbs&&s.thumbs.length){$('rthumbs').innerHTML=s.thumbs.map(p=>`<img src="${p}" alt="Your photo">`).join('');$('photosP').hidden=false;}
   if(j.weather&&j.weather.length){$('wx').innerHTML=j.weather.map(d=>{const dt=new Date(d.date+'T12:00:00');return `<div class="${d.good?'g':'p'}" title="${esc(d.good?'Good day to paint':d.why)}"><b>${dt.toLocaleDateString('en-US',{weekday:'short'})}</b>${d.hiF}&deg; / ${d.loF}&deg;<br>${d.rain}% rain</div>`;}).join('');$('wxP').hidden=false;}
-  if(j.portal){$('portal').href=j.portal;$('portal').style.display='block';}
+  if(j.portal){$('portal').href=j.portal;$('portal').style.display='block';[['mPh','photos'],['mVid','video'],['mVo','voice'],['mNt','notes']].forEach(x=>{$(x[0]).href=j.portal+'#add-'+x[1];});$('moreP').hidden=false;}else{$('moreP').hidden=true;}
   if(fresh)say('Here is your range: '+fmt(j.lowCents)+' to '+fmt(j.highCents)+'. '+NAME+' will be in touch to set up a free visit.');
   else say('Welcome back. Here is the estimate you already sent. '+NAME+' has it.');
 }
