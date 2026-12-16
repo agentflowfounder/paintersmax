@@ -2134,6 +2134,7 @@
     "Which AI company writes text for the tools.": "Qué empresa de IA escribe el texto de las herramientas.",
     "Who can open Admin and what each person may do.": "Quién puede abrir Admin y qué puede hacer cada persona.",
     "Every change anyone made in Admin. It cannot be edited.": "Cada cambio que alguien hizo en Admin. No se puede editar.",
+    "Inbox": "Bandeja", "Health": "Salud", "Grow": "Crecer",
     "Subscriptions and money": "Suscripciones y dinero", "Suggested door": "Puerta sugerida", "Support": "Soporte", "Team and audit log": "Equipo y registro de cambios", "Launch checklist": "Lista de lanzamiento", "Team and roles": "Equipo y roles", "Audit log": "Registro de cambios",
     "Team member added. A sign-in link was sent.": "Persona agregada al equipo. Se envió un enlace para entrar.", "Texted": "Mensaje enviado", "Thank you. We got your message.": "Gracias. Recibimos su mensaje.",
     "Thanks for all the feedback today. Please send more tomorrow.": "Gracias por todos los comentarios de hoy. Por favor envíe más mañana.", "That code already exists.": "Ese código ya existe.", "That code does not apply.": "Ese código no aplica.", "That code was not found.": "No se encontró ese código.",
