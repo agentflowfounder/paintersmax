@@ -1,3 +1,4 @@
+import { recordMedia } from "./mediatabs.ts";
 import { getSessionUser, randomToken } from "./auth.ts";
 import { sendCustomerEmail } from "./email.ts";
 import { effectivePlan, normalizePlan, type Plan } from "./usage.ts";
@@ -121,6 +122,7 @@ export async function saveFile(env: Env, o: { companyId: number; jobId: number |
   await env.FILES.put(key, await o.file.arrayBuffer(), { httpMetadata: { contentType: o.file.type } });
   const r = await env.DB.prepare("INSERT INTO job_files (company_id, job_id, worker_id, kind, r2_key, name, mime, bytes, uploaded_by, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
     .bind(o.companyId, o.jobId, o.workerId ?? null, o.kind, key, cleanName(o.file.name), baseMime(o.file.type), o.file.size, o.by, (o.note ?? "").slice(0, 300) || null).run();
+  await recordMedia(env, o.companyId, "job_photo", "ok");
   return { ok: true, id: Number(r.meta.last_row_id), notice: storageNotice(used + o.file.size, limit, plan) };
 }
 
