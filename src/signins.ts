@@ -30,7 +30,7 @@ export interface SignIn {
   h: string; // first 12 characters of the session hash
   device: string; // "iPhone, Safari"
   city: string;
-  method: "email" | "google";
+  method: "email" | "google" | "passkey";
 }
 interface Blob {
   entries: SignIn[];
@@ -41,7 +41,7 @@ const cleanBlob = (raw: unknown): Blob => {
   return {
     entries: list
       .filter((e: any) => e && typeof e.at === "string" && typeof e.h === "string")
-      .map((e: any) => ({ id: String(e.id ?? e.h).slice(0, 24), at: e.at, h: e.h.slice(0, 12), device: String(e.device ?? "").slice(0, 60), city: String(e.city ?? "").slice(0, 60), method: e.method === "google" ? "google" : "email" }))
+      .map((e: any) => ({ id: String(e.id ?? e.h).slice(0, 24), at: e.at, h: e.h.slice(0, 12), device: String(e.device ?? "").slice(0, 60), city: String(e.city ?? "").slice(0, 60), method: e.method === "google" ? "google" : e.method === "passkey" ? "passkey" : "email" }))
       .slice(0, MAX_ENTRIES),
   };
 };
@@ -62,7 +62,7 @@ export function cityLabel(request?: Request): string {
 }
 
 /** Saves one sign-in. Returns true when this device and place were not seen before for this login. */
-export async function recordSignIn(env: Env, userId: number, sessionHash: string, request: Request | undefined, method: "email" | "google"): Promise<{ isNew: boolean; entry: SignIn }> {
+export async function recordSignIn(env: Env, userId: number, sessionHash: string, request: Request | undefined, method: "email" | "google" | "passkey"): Promise<{ isNew: boolean; entry: SignIn }> {
   const entry: SignIn = {
     id: sessionHash.slice(0, 12),
     at: new Date().toISOString(),

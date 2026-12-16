@@ -2999,6 +2999,11 @@
     "Sign out all devices": "Cerrar sesión en todos los dispositivos",
     "How we protect your business": "Cómo protegemos su negocio",
     "See which devices are signed in to your account, sign one out, sign out all of them, and see your sign-in history.": "Vea qué dispositivos tienen la sesión abierta en su cuenta, cierre uno, cierre todos y vea su historial de accesos.",
+    "Passkey": "Llave de acceso",
+    "Sign in with Face ID, a fingerprint or your screen lock. Passkeys come with the Contractor and Commercial plans.": "Entre con Face ID, su huella o el bloqueo de pantalla. Las llaves de acceso vienen con los planes Contractor y Commercial.",
+    "Sign in with Face ID, a fingerprint or your screen lock. No email link needed on this phone.": "Entre con Face ID, su huella o el bloqueo de pantalla. En este teléfono no necesita un enlace por correo.",
+    "Remove": "Quitar",
+    "Add a passkey on this device": "Agregar una llave de acceso en este dispositivo",
     "Open Media Studio": "Abrir el Estudio de medios"
   });
   pmI18n.start();

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><link rel="icon" type="image/svg+xml" href="/favicon.svg"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>I can't get in - PaintersMax</title>
+<style>
+body{font-family:Inter,system-ui,sans-serif;background:#F7F5F1;color:#0F1B2D;margin:0;padding:32px 16px;line-height:1.55}
+main{max-width:560px;margin:0 auto;background:#fff;padding:24px;border-radius:8px;border:1px solid rgba(15,27,45,.1)}
+h1{font-family:Newsreader,Georgia,serif;font-weight:500;margin:0 0 6px}
+label{display:block;font-weight:600;margin:14px 0 4px}input,textarea{width:100%;box-sizing:border-box;padding:11px;border:1px solid #cfd5dc;border-radius:8px;font:inherit}
+button{font:inherit;font-weight:700;border:0;border-radius:8px;padding:12px 16px;background:#E8A33D;color:#0F1B2D;cursor:pointer;margin-top:14px;width:100%}
+.ok{background:#e3f4e8;border-radius:8px;padding:12px;margin-top:14px}.bad{color:#b42318;margin-top:10px}.lang{float:right;font-size:14px}.lang a{color:#0F1B2D;font-weight:700}
+[hidden]{display:none!important}
+</style></head><body><main>
+<div class="lang"><a href="#" id="sw"></a></div>
+<div data-l="en">
+<h1>I can't get in</h1>
+<p>Lost your phone, or the sign-in email never comes? Tell us. We check that it is really you, then send a sign-in link to the email already on your account.</p>
+<p><small>How it works: a person from PaintersMax calls the phone number on your account. A second person approves. Both steps are written down. We never send a link to a new email address.</small></p>
+</div>
+<div data-l="es" hidden>
+<h1>No puedo entrar</h1>
+<p>¿Perdió su teléfono, o el correo de acceso nunca llega? Avísenos. Revisamos que de verdad sea usted y enviamos un enlace de acceso al correo que ya está en su cuenta.</p>
+<p><small>Cómo funciona: una persona de PaintersMax llama al teléfono de su cuenta. Una segunda persona aprueba. Los dos pasos quedan anotados. Nunca enviamos un enlace a un correo nuevo.</small></p>
+</div>
+<form id="f">
+<label for="e" data-l="en">The email on your account</label><label for="e" data-l="es" hidden>El correo de su cuenta</label>
+<input id="e" type="email" required autocomplete="email">
+<label for="n" data-l="en">What happened? (optional)</label><label for="n" data-l="es" hidden>¿Qué pasó? (opcional)</label>
+<textarea id="n" rows="3" maxlength="500"></textarea>
+<button type="submit" data-l="en">Ask for help</button><button type="submit" data-l="es" hidden>Pedir ayuda</button>
+</form>
+<div class="ok" id="ok" hidden><span data-l="en">Thank you. If that email has an account, we will call the phone number on it. Nothing else is needed from you right now.</span><span data-l="es" hidden>Gracias. Si ese correo tiene una cuenta, llamaremos al teléfono registrado. Por ahora no necesita hacer nada más.</span></div>
+<div class="bad" id="bad" hidden></div>
+<p><small><a href="https://paintersmax.app/login" data-l="en">Back to sign in</a><a href="https://paintersmax.app/login" data-l="es" hidden>Volver a entrar</a></small></p>
+<script>
+(function(){var q=new URLSearchParams(location.search).get('lang'),s='';try{s=localStorage.getItem('pm_lang')||'';}catch(e){}
+var es=q?q==='es':(s?s==='es':/^es/i.test(navigator.language||''));
+function show(){[].forEach.call(document.querySelectorAll('[data-l]'),function(d){d.hidden=(d.dataset.l==='es')!==es;});document.documentElement.lang=es?'es':'en';document.getElementById('sw').textContent=es?'English':'Español';}
+document.getElementById('sw').addEventListener('click',function(e){e.preventDefault();es=!es;show();});show();
+document.getElementById('f').addEventListener('submit',function(e){e.preventDefault();var bad=document.getElementById('bad');bad.hidden=true;
+fetch('/api/recovery/request',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:document.getElementById('e').value,note:document.getElementById('n').value})}).then(function(r){return r.json().then(function(j){return[r.ok,j];});}).then(function(a){if(a[0]){document.getElementById('f').hidden=true;document.getElementById('ok').hidden=false;}else{bad.textContent=a[1].error||'Something went wrong.';bad.hidden=false;}}).catch(function(){bad.textContent='Something went wrong.';bad.hidden=false;});});})();
+</script>
+</main></body></html>

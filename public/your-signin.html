@@ -24,6 +24,7 @@ h2{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:21px;margin:22
 <p class="muted" style="margin-top:0" id="lead">Loading...</p>
 <div class="card" id="devs"></div>
 <div class="card" id="hist"></div>
+<div class="card" id="pkc" style="display:none"></div>
 <div class="card">
   <b>Not you, or lost a phone?</b>
   <p class="muted">This signs out every device, including this one. You can sign back in with an email link.</p>
@@ -31,22 +32,35 @@ h2{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:21px;margin:22
 </div>
 <p class="muted"><a href="https://paintersmax.app/security">How we protect your business</a></p>
 </main>
+<script src="/passkey.js"></script>
 <script>
 const T=window.pmT||(s=>s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
 const when=s=>{try{return new Date(s).toLocaleString();}catch(e){return String(s);}};
 async function api(b){const r=await fetch('/api/signin',b?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b),credentials:'same-origin'}:{credentials:'same-origin'});if(r.status===401){location.href='/login';throw 0;}return r.json().catch(()=>({}));}
+async function api2(b){return fetch('/api/passkey',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b),credentials:'same-origin'}).then(r=>r.json());}
 function draw(d){
   $('lead').textContent=window.PM_LANG==='es'?'Su plan es '+d.planName+'. Su sesión se mantiene abierta '+d.days+' días en cada dispositivo. Después le pedimos un nuevo enlace de acceso, una revisión rápida de que el teléfono sigue siendo suyo.':'You are on the '+d.planName+' plan. You stay signed in on a device for '+d.days+' days. After that we ask for a new sign-in link, a quick check that the phone is still yours.';
   $('devs').innerHTML='<h2 style="margin-top:0">'+esc(T('Devices signed in'))+'</h2>'+(d.devices.length?d.devices.map(x=>'<div class="row"><div><b>'+esc(x.device)+(x.current?'<span class="pill">'+esc(T('This device'))+'</span>':'')+'</b><small>'+esc(x.city||'')+' · '+esc(when(x.at))+'</small></div><button type="button" class="btn quiet" data-out="'+esc(x.h)+'">'+esc(T('Sign out'))+'</button></div>').join(''):'<p class="muted">'+esc(T('No other devices are signed in.'))+'</p>');
   if(d.historyMode==='none'){$('hist').innerHTML='<b>'+esc(T('Sign-in history'))+'</b><p class="muted">'+esc(T('Sign-in history and "New sign-in" emails come with paid plans.'))+' <a href="/credits">'+esc(T('See plans'))+'</a></p>';}
   else{$('hist').innerHTML='<h2 style="margin-top:0">'+esc(T('Sign-in history'))+'</h2>'+(d.history.length?d.history.map(x=>'<div class="row"><div><b>'+esc(x.device)+'</b><small>'+esc(x.city||'')+' · '+esc(when(x.at))+' · '+esc(x.method==='google'?'Google':T('Email link'))+'</small></div></div>').join(''):'<p class="muted">'+esc(T('Nothing yet.'))+'</p>');}
 }
-async function load(){draw(await api());}
+async function pk(){
+  const c=$('pkc');const r=await fetch('/api/passkey',{credentials:'same-origin'}).then(x=>x.json()).catch(()=>null);
+  if(!r){c.style.display='none';return;}c.style.display='block';
+  if(!r.allowed){c.innerHTML='<h2 style="margin-top:0">'+esc(T('Passkey'))+'</h2><p class="muted">'+esc(T('Sign in with Face ID, a fingerprint or your screen lock. Passkeys come with the Contractor and Commercial plans.'))+' <a href="/credits">'+esc(T('See plans'))+'</a></p>';return;}
+  c.innerHTML='<h2 style="margin-top:0">'+esc(T('Passkey'))+'</h2><p class="muted">'+esc(T('Sign in with Face ID, a fingerprint or your screen lock. No email link needed on this phone.'))+'</p>'+
+    r.items.map(k=>'<div class="row"><div><b>'+esc(k.name)+'</b><small>'+esc(when(k.created))+'</small></div><button type="button" class="btn quiet" data-rm="'+esc(k.id)+'">'+esc(T('Remove'))+'</button></div>').join('')+
+    (r.items.length<r.max&&window.pmPasskey&&pmPasskey.supported()?'<button type="button" class="btn" id="pkadd" style="margin-top:10px">'+esc(T('Add a passkey on this device'))+'</button>':'')+'<p id="pkm" class="muted"></p>';
+}
+async function load(){draw(await api());pk();}
 document.addEventListener('click',async e=>{
   const o=e.target.closest&&e.target.closest('[data-out]');
   if(o){const r=await api({action:'signout',id:o.dataset.out});if(r.signedOut==='this'){location.href='/login';return;}load();return;}
+  const rm=e.target.closest&&e.target.closest('[data-rm]');
+  if(rm){await api2({action:'remove',id:rm.dataset.rm});pk();return;}
+  if(e.target.id==='pkadd'){const m=$('pkm');m.textContent='';try{await pmPasskey.add((navigator.platform||'This device').slice(0,30));pk();}catch(x){if(!x||x.name!=='NotAllowedError')m.textContent=(x&&x.message)||'That passkey could not be saved.';}return;}
   if(e.target.id==='all'){if(!confirm(T('Sign out every device, including this one?')))return;await api({action:'signout_all'});location.href='/login';}
 });
 load();
