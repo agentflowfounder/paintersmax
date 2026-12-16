@@ -89,6 +89,8 @@ import { handlePulse } from "./pulse.ts";
 import { handleCredits } from "./creditsapi.ts";
 import { handleFeedback } from "./feedback.ts";
 import { handleSignIn } from "./signinapi.ts";
+import { handlePasskey } from "./passkeys.ts";
+import { handleAccess } from "./access.ts";
 import { handleCallUs, handleCallUsAdmin, purgeOldCallFiles } from "./callus.ts";
 import { handleBroadcastsApi } from "./broadcasts.ts";
 import { handleNotices, sendOwnerDigests } from "./notices.ts";
@@ -1379,6 +1381,22 @@ async function mainAnswer(request: Request, env: Env, ctx: ExecutionContext, pat
         return await handleFeedback(request, env);
       } catch (err) {
         console.error("handleFeedback failed", String(err));
+        return json({ error: "Something went wrong." }, 500);
+      }
+    }
+    if (pathname === "/api/passkey" || pathname.startsWith("/api/passkey/")) {
+      try {
+        return await handlePasskey(request, env);
+      } catch (err) {
+        console.error("passkey failed", String(err));
+        return json({ error: "Something went wrong." }, 500);
+      }
+    }
+    if (pathname === "/api/recovery/request" || pathname.startsWith("/api/claim/") || pathname === "/api/admin/access") {
+      try {
+        return await handleAccess(request, env);
+      } catch (err) {
+        console.error("access failed", String(err));
         return json({ error: "Something went wrong." }, 500);
       }
     }

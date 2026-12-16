@@ -51,3 +51,12 @@ test("sessions no longer slide forward (D78) and the new pages exist", () => {
   const index = readFileSync(new URL("../src/index.ts", import.meta.url), "utf8");
   assert.match(index, /pathname === "\/api\/signin"/);
 });
+
+test("pricing, privacy and terms carry the same security facts as D68", () => {
+  const pr = readFileSync(new URL("../public/pricing.html", import.meta.url), "utf8");
+  assert.match(pr, /Stay signed in on your phone<\/td><td>30 days<\/td><td>90 days<\/td><td>90 days<\/td><td>30 days<\/td>/);
+  assert.match(pr, /passkey[^<]*<\/td><td>&ndash;<\/td><td>&ndash;<\/td><td>Yes<\/td><td>Yes/);
+  for (const f of ["pricing", "privacy", "terms", "security", "cant-get-in", "claim", "your-signin"]) {
+    assert.doesNotMatch(readFileSync(new URL(`../public/${f}.html`, import.meta.url), "utf8"), /bank-level|100% secure|fully compliant|certified/i, f);
+  }
+});

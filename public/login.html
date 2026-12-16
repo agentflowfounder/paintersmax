@@ -14,13 +14,16 @@ button{margin-top:16px;width:100%;padding:12px;border:0;border-radius:6px;backgr
 <h1>Sign in</h1>
 <div id="already" style="display:none;background:#eef4ff;border-radius:6px;padding:10px;margin:8px 0;font-size:14px"><span id="alr"></span> <a href="/dashboard">Open Home</a> &middot; <a href="#" id="swc">Use another account</a></div>
 <div id="err" style="display:none;color:#b42318;background:#fdecea;border-radius:6px;padding:10px;margin:8px 0;font-size:14px"></div>
+<div id="pk" style="display:none"><button type="button" id="pkb" style="width:100%;font:inherit;font-weight:700;border:0;border-radius:8px;padding:12px;background:#0F1B2D;color:#fff;cursor:pointer">Sign in with a passkey</button><p id="pke" style="color:#b42318;display:none;margin:8px 0 0"></p><p style="text-align:center;margin:12px 0 0;color:#4A5568">or use an email link</p></div>
 <div id="g" style="display:none"><a class="gbtn" id="gl" href="/api/auth/google?keep=1">Sign in with Google</a><label style="display:flex;gap:8px;align-items:center;font-weight:400;margin:10px 0 0"><input type="checkbox" id="keep" checked style="width:18px;height:18px;margin:0"> <span>Keep me signed in on this device (up to 90 days)</span></label><p style="text-align:center;margin:14px 0 0;color:#4A5568">or use an email link</p></div>
 <form id="f"><p>Enter your email and we'll send you a one-click sign-in link.</p>
 <label for="email">Email</label><input id="email" type="email" required autocomplete="email">
 <button type="submit">Email me a link</button></form>
 <p id="chk" style="display:none;background:#FFF7E6;border-radius:8px;padding:10px 12px;font-size:15px">Time for your quick security check. After a set number of days we ask for a new sign-in link, to make sure this phone is still yours. It takes one tap. <a href="https://paintersmax.app/security">Why we do this</a></p>
+<p style="font-size:14px;margin:10px 0 0"><a href="https://paintersmax.app/cant-get-in">I can't get in</a> · <a href="https://paintersmax.app/security">How we protect your business</a></p>
 <p id="done">If that email has an account, a sign-in link is on its way. It works for 15 minutes.</p>
 </main>
+<script src="/passkey.js"></script>
 <script>
 const MSG={no_account:'That Google account is not linked to a PaintersMax account. Use the email you signed up with, or contact us.',google_failed:'Google sign-in did not work. Please try again, or use an email link.',google_cancelled:'Google sign-in was cancelled.',google_off:'Google sign-in is not available yet. Use an email link.'};
 const q=new URLSearchParams(location.search).get('error');if(q&&MSG[q]){const e=document.getElementById('err');e.textContent=MSG[q];e.style.display='block';}
@@ -35,6 +38,7 @@ fetch('/api/me',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(u=
 // Remember the last email typed on this device, so the next sign-in is one tap.
 try{var le=localStorage.getItem('pm_last_email');if(le)document.getElementById('email').value=le;}catch(e){}
 fetch('/api/auth/config').then(r=>r.json()).then(c=>{if(c.google)document.getElementById('g').style.display='block';}).catch(()=>{});
+try{if(window.pmPasskey&&pmPasskey.supported()&&localStorage.getItem('pm_has_passkey')){document.getElementById('pk').style.display='block';document.getElementById('pkb').addEventListener('click',function(){var e=document.getElementById('pke');e.style.display='none';pmPasskey.signIn().then(function(n){location.replace(n);},function(x){if(x&&x.name==='NotAllowedError')return;e.textContent=(x&&x.message)||'That passkey was not accepted.';e.style.display='block';});});}}catch(e){}
 document.getElementById('f').addEventListener('submit',async e=>{
   e.preventDefault();
   try{localStorage.setItem('pm_last_email',document.getElementById('email').value.trim().toLowerCase());localStorage.setItem('pm_link_at',String(Date.now()));}catch(e){}

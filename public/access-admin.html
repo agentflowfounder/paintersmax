@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><link rel="icon" type="image/svg+xml" href="/favicon.svg"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Access help - PaintersMax admin</title>
+<style>
+*{box-sizing:border-box}body{font-family:Inter,system-ui,sans-serif;background:#F7F5F1;color:#0F1B2D;margin:0}
+header{background:#0F1B2D;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}header a{color:#fff}
+main{max-width:820px;margin:0 auto;padding:16px 16px 60px}h1{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:28px}h2{font-size:19px;margin:22px 0 8px}
+.card{background:#fff;border:1px solid rgba(15,27,45,.1);border-radius:10px;padding:14px;margin:0 0 12px}.muted{color:#4A5568;font-size:14px}
+.btn{font:inherit;font-weight:700;border:0;border-radius:8px;padding:9px 13px;background:#E8A33D;color:#0F1B2D;cursor:pointer;margin:6px 6px 0 0}.btn.q{background:#eee9de}.btn.r{background:#b42318;color:#fff}
+input,textarea{width:100%;padding:10px;border:1px solid #cfd5dc;border-radius:8px;font:inherit;margin:4px 0}
+.pill{display:inline-block;font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px;background:#eceae4}.pill.go{background:#e3f4e8;color:#0a7a3d}.pill.no{background:#fde8e6;color:#b42318}
+.log{font-size:13px;color:#4A5568;margin:6px 0 0;padding-left:16px}
+</style></head><body>
+<header><b>PaintersMax admin</b><a href="/admin">Back to Admin</a></header>
+<main>
+<h1>Access help</h1>
+<p class="muted">Locked-out requests and demo claim links. One person checks, a different person approves. Every step is logged.</p>
+<h2>Locked-out requests</h2><div id="req"><p class="muted">Loading...</p></div>
+<h2>Demo claim links</h2>
+<div class="card"><b>Make a claim link</b><p class="muted">For a demo site that has no owner yet. The owner gets a private link, then a 6-digit code by email. The link lasts 30 days.</p>
+<input id="cid" inputmode="numeric" placeholder="Site number (company id)"><input id="cem" type="email" placeholder="Business email"><input id="cph" placeholder="Business phone (to read the code aloud)">
+<button class="btn" id="mk" type="button">Make link</button><p id="mkout" class="muted"></p></div>
+<div id="cl"></div>
+</main>
+<script src="/fold.js"></script>
+<script>
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const $=id=>document.getElementById(id);
+let D=null;
+async function api(b){const r=await fetch('/api/admin/access',b?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b),credentials:'same-origin'}:{credentials:'same-origin'});if(r.status===404){location.href='/admin';throw 0;}return r.json();}
+function draw(){
+  $('req').innerHTML=D.requests.length?D.requests.map(r=>{
+    const mine=r.checkedBy===D.me.email;
+    return '<div class="card"><b>'+esc(r.company)+'</b> <span class="pill '+(r.status==='approved'?'go':r.status==='denied'?'no':'')+'">'+esc(r.status)+'</span><div class="muted">'+esc(r.email)+' · phone on file: <b>'+esc(r.phone||'none saved')+'</b> · '+esc(r.at.slice(0,10))+'</div>'+(r.note?'<p>'+esc(r.note)+'</p>':'')+
+    (r.status==='new'&&D.me.canChange?'<input data-note="'+r.id+'" placeholder="What you checked (for example: called, spoke to the owner)"><button class="btn" data-a="check" data-id="'+r.id+'">I checked by phone</button><button class="btn r" data-a="deny" data-id="'+r.id+'">Deny</button>':'')+
+    (r.status==='checked'&&D.me.canChange?(mine?'<p class="muted">You did the check. A different person approves.</p>':'<button class="btn" data-a="approve" data-id="'+r.id+'">Approve: send link to the email on file</button>')+'<button class="btn r" data-a="deny" data-id="'+r.id+'">Deny</button>':'')+
+    '<ul class="log">'+r.log.map(l=>'<li>'+esc(l.at.slice(0,16).replace('T',' '))+' · '+esc(l.by)+' · '+esc(l.what)+'</li>').join('')+'</ul></div>';}).join(''):'<p class="muted">No requests.</p>';
+  $('cl').innerHTML=D.claims.map(c=>'<div class="card"><b>'+esc(c.company)+'</b> <span class="muted">(site '+c.companyId+') · '+esc(c.email)+' · phone: '+esc(c.phone||'none')+' · until '+esc(c.expiresAt.slice(0,10))+'</span>'+(c.locked?' <span class="pill no">locked 24 h</span>':'')+'<br><button class="btn q" data-code="'+c.companyId+'">Get a code to read aloud</button><span class="muted" id="code'+c.companyId+'"></span></div>').join('');
+}
+async function load(){D=await api();draw();}
+document.addEventListener('click',async e=>{
+  const a=e.target.closest('[data-a]');
+  if(a){const n=document.querySelector('[data-note="'+a.dataset.id+'"]');const r=await api({action:a.dataset.a,id:a.dataset.id,note:n?n.value:''});if(r.error)alert(r.error);load();return;}
+  const c=e.target.closest('[data-code]');
+  if(c){const r=await api({action:'claim_code',companyId:Number(c.dataset.code)});$('code'+c.dataset.code).textContent=r.code?' Code '+r.code+' (works '+r.minutes+' minutes). Read it only to the number on file.':(r.error||'');return;}
+  if(e.target.id==='mk'){const r=await api({action:'claim_create',companyId:Number($('cid').value),email:$('cem').value,phone:$('cph').value});$('mkout').textContent=r.link?'Private link (send only to the business email): '+r.link:(r.error||'');load();}
+});
+load();
+</script></body></html>

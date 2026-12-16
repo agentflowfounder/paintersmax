@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><link rel="icon" type="image/svg+xml" href="/favicon.svg"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Claim your site - PaintersMax</title>
+<style>
+body{font-family:Inter,system-ui,sans-serif;background:#F7F5F1;color:#0F1B2D;margin:0;padding:32px 16px;line-height:1.55}
+main{max-width:520px;margin:0 auto;background:#fff;padding:24px;border-radius:8px;border:1px solid rgba(15,27,45,.1)}
+h1{font-family:Newsreader,Georgia,serif;font-weight:500;margin:0 0 6px}
+input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #cfd5dc;border-radius:8px;font:inherit;font-size:22px;letter-spacing:6px;text-align:center}
+button{font:inherit;font-weight:700;border:0;border-radius:8px;padding:12px 16px;background:#E8A33D;color:#0F1B2D;cursor:pointer;margin-top:12px;width:100%}button.q{background:#eee9de}
+.bad{color:#b42318;margin-top:10px}[hidden]{display:none!important}
+</style></head><body><main>
+<h1 id="h">Claim your site</h1>
+<p id="p">Loading...</p>
+<div id="s1" hidden><button id="send" type="button">Email me my code</button></div>
+<div id="s2" hidden><p>Type the 6-digit code we sent. It works for 10 minutes.</p><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••"><button id="go" type="button">Claim it</button><button id="again" class="q" type="button">Send a new code</button></div>
+<div class="bad" id="bad" hidden></div>
+<p><small>No email? Agent Flow can read you a code on a call to your business phone. Write to <a href="mailto:leo@agentflowllc.com">leo@agentflowllc.com</a>.</small></p>
+<script>
+(function(){var t=new URLSearchParams(location.search).get('c')||'';var $=function(i){return document.getElementById(i)};
+function api(u,b){return fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({t:t},b||{}))}).then(function(r){return r.json().then(function(j){return[r.ok,j];});});}
+function err(m){$('bad').textContent=m;$('bad').hidden=false;}
+api('/api/claim/info').then(function(a){if(!a[0]){$('p').textContent='';err(a[1].error||'This claim link is not valid.');return;}
+$('h').textContent='Claim '+a[1].company;$('p').textContent='We will send a 6-digit code to '+a[1].email+'. That proves the site is yours.';$('s1').hidden=false;});
+function send(){$('bad').hidden=true;api('/api/claim/send').then(function(a){if(!a[0]){err(a[1].error||'Something went wrong.');return;}$('s1').hidden=true;$('s2').hidden=false;$('code').focus();});}
+$('send').onclick=send;$('again').onclick=send;
+$('go').onclick=function(){$('bad').hidden=true;api('/api/claim/verify',{code:$('code').value}).then(function(a){if(!a[0]){err(a[1].error||'Something went wrong.');return;}location.replace(a[1].next||'/dashboard');});};})();
+</script>
+</main></body></html>

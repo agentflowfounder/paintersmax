@@ -142,7 +142,7 @@ export async function peekLoginLink(env: Env, token: string | null): Promise<{ e
 }
 
 /** Opens a signed-in session for a user and returns the cookie that carries it. */
-export async function startSession(env: Env, userId: number, keep = false, request?: Request, method: "email" | "google" = "email"): Promise<{ cookie: string }> {
+export async function startSession(env: Env, userId: number, keep = false, request?: Request, method: "email" | "google" | "passkey" = "email"): Promise<{ cookie: string }> {
   const session = randomToken();
   const days = await sessionDays(env, userId, keep);
   const hash = await sha256Hex(session);

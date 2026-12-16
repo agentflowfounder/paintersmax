@@ -52,7 +52,7 @@
   var NAV_GROUPS = [
     ['clients', 'Clients', ['clients', 'sites', 'domains']],
     ['money', 'Money', ['subs', 'credits', 'promos', 'starter']],
-    ['inbox', 'Inbox', ['feedback', ['/callus-admin', 'Call requests', 'owner']]],
+    ['inbox', 'Inbox', ['feedback', ['/callus-admin', 'Call requests', 'owner'], ['/access-admin', 'Access help', 'owner']]],
     ['health', 'Health', ['platform', 'aihealth', 'limits', 'media', 'launch']],
     ['grow', 'Grow', ['research', ['/marketing-admin', 'Marketing', 'owner'], ['/media-studio', 'Media Studio', 'any'], 'content']],
     ['settings', 'Settings', ['settings', 'security', ['/keys-admin', 'Keys and settings', 'owner'], ['/device-preview?url=/dashboard&device=iphone', 'Phone view', 'owner']]]
