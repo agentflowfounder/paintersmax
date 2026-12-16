@@ -6,7 +6,8 @@
  *     "what it takes"; the rest opens on tap.
  *  2. A page section: an h2 that sits directly in <main> and everything after it, up to the next h2.
  *     The first section of a page (its title and the numbers that matter) never folds.
- * Never folded: a page with only one box (folding it would only add a tap), anything inside
+ * Never folded: a box with anything to fill in (form, field, list) or about what needs you now
+ * (attention, today, leads, sign-ups, waiting, next step), a page with only one box (folding it would only add a tap), anything inside
  * [data-nofold], and boxes inside Admin's own folds. A box you open stays open on this device.
  * A form field that needs fixing opens its box so the browser can show the message.
  */
@@ -27,6 +28,12 @@
     '.pmf-hide{display:none!important}';
   (document.head || document.documentElement).appendChild(css);
 
+  // Rogelio 12/15: "Keep forms alive. Keep relative information present." Boxes with something to fill in,
+  // and boxes about what needs you now, never fold.
+  var FIELDS = 'form,input:not([type=hidden]),select,textarea';
+  var KEEP = /attention|needs you|today|coming up|leads|sign-?ups|waiting|next step|getting started|alert|problem/i;
+  function hasFields(el) { return !!(el && el.querySelector && (el.matches && el.matches(FIELDS) || el.querySelector(FIELDS))); }
+  function keepOpen(h, parts) { return KEEP.test(h.textContent || '') || parts.some(hasFields); }
   function key(h) { return (h.textContent || '').trim().slice(0, 80); }
   function wire(h, toggle) {
     h.classList.add('pmf-h');
@@ -34,8 +41,8 @@
     h.setAttribute('tabindex', '0');
     if (h.__pmf) return;
     h.__pmf = 1;
-    h.addEventListener('click', function (e) { if (e.target.closest('a,button,input,select,textarea,label') && e.target !== h) return; toggle(); });
-    h.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+    h.addEventListener('click', function (e) { if (!h.classList.contains('pmf-h') || (e.target.closest('a,button,input,select,textarea,label') && e.target !== h)) return; toggle(); });
+    h.addEventListener('keydown', function (e) { if (h.classList.contains('pmf-h') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(); } });
   }
 
   // 1. Cards that start with a heading.
@@ -43,11 +50,17 @@
     return [].slice.call(document.querySelectorAll('main .card, section.area .card')).filter(function (c) {
       var f = c.firstElementChild;
       return f && /^H[23]$/.test(f.tagName) && c.children.length > 1 && !c.closest('[data-nofold]') && !c.closest('details.fold') &&
-        !(c.parentElement && c.parentElement.closest('.card')) && c.offsetParent !== null || c.classList.contains('pmf');
+        !(c.parentElement && c.parentElement.closest('.card')) && (c.offsetParent !== null || c.classList.contains('pmf'));
     });
+  }
+  function unfoldCard(c) {
+    c.classList.remove('pmf', 'pmf-open');
+    var h = c.firstElementChild;
+    if (h && h.classList) { h.classList.remove('pmf-h'); h.removeAttribute('role'); h.removeAttribute('tabindex'); h.removeAttribute('aria-expanded'); }
   }
   function foldCard(c, open) {
     var h = c.firstElementChild;
+    if (keepOpen(h, [c])) { if (c.classList.contains('pmf')) unfoldCard(c); return; }
     c.classList.add('pmf');
     var n = h.nextElementSibling;
     if (n && /^(P|SMALL)$/.test(n.tagName) && (n.textContent || '').length < 220) n.classList.add('pmf-hint');
@@ -72,6 +85,10 @@
   }
   function foldSection(g, open) {
     var h = g.h;
+    if (keepOpen(h, g.rest)) {
+      if (h.classList.contains('pmf-h')) { h.classList.remove('pmf-h', 'pmf-open'); h.removeAttribute('role'); h.removeAttribute('tabindex'); h.removeAttribute('aria-expanded'); g.rest.forEach(function (n) { n.classList.remove('pmf-hide'); }); }
+      return;
+    }
     function set(on) {
       h.classList.toggle('pmf-open', on);
       h.setAttribute('aria-expanded', on ? 'true' : 'false');
