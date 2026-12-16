@@ -53,6 +53,8 @@ function row(r){return `<div class="card"><div><b>${esc(r.companyName)}</b> <spa
 function settings(){const s=D.settings;const dis=D.canSettings?'':' disabled';
  $('set').innerHTML=`<div class="grid">
   <label><input type="checkbox" id="s_on" style="width:auto"${s.on?' checked':''}${dis}> Call requests on</label><span></span>
+  <label><input type="checkbox" id="s_beta" style="width:auto"${s.beta?' checked':''}${dis}> Beta mode (only testers see Call us)</label><span></span>
+  <div style="grid-column:1/-1"><label for="s_testers">Beta testers: company web names, one per line</label><textarea id="s_testers" rows="3" placeholder="tyler-painters"${dis}>${esc((s.testers||[]).join('\n'))}</textarea><div class="muted" style="font-size:12.5px">The master company always sees Call us. Testers also need Contractor or Commercial. Turn beta mode off only when Call us is ready for every Contractor and Commercial painter.</div></div>
   <div><label for="s_days">Days shown</label><input id="s_days" value="${esc(s.days)}" maxlength="60"${dis}></div>
   <div><label for="s_hours">Hours shown</label><input id="s_hours" value="${esc(s.hours)}" maxlength="60"${dis}></div>
   <div><label for="s_promise">Callback promise</label><input id="s_promise" value="${esc(s.promise)}" maxlength="60"${dis}></div>
@@ -63,7 +65,7 @@ function settings(){const s=D.settings;const dis=D.canSettings?'':' disabled';
  <p class="muted" style="margin-bottom:0">Life help is always on for every account and can't be turned off here.</p>`;
  if(!D.canSettings)return;
  const save=async b=>{try{await api(Object.assign({action:'settings'},b));$('s_msg').className='ok';$('s_msg').textContent='Saved.';load();}catch(x){if(x){$('s_msg').className='bad';$('s_msg').textContent=x.message;}}};
- $('s_save').onclick=()=>save({on:$('s_on').checked,days:$('s_days').value,hours:$('s_hours').value,promise:$('s_promise').value,maxOpen:Number($('s_max').value),notifyEmail:$('s_email').value,callNumber:$('s_num').value});
+ $('s_save').onclick=()=>save({on:$('s_on').checked,days:$('s_days').value,hours:$('s_hours').value,promise:$('s_promise').value,maxOpen:Number($('s_max').value),notifyEmail:$('s_email').value,callNumber:$('s_num').value,beta:$('s_beta').checked,testers:$('s_testers').value});
  $('s_def').onclick=()=>save(D.defaults);}
 function life(){const L=D.life||[];$('life').innerHTML=L.length?`<table><tr><th>Month</th><th>988</th><th>SAMHSA</th><th>911</th></tr>${L.map(m=>{const [y,mo]=m.month.split('-');return `<tr><td>${esc(mo+'/'+y)}</td><td>${+m.counts['988']||0}</td><td>${+m.counts.samhsa||0}</td><td>${+m.counts['911']||0}</td></tr>`;}).join('')}</table>`:'<p class="muted">No taps yet.</p>';}
 async function load(){try{D=await api();$('tabs').querySelector('[data-s="open"]').textContent='Waiting ('+D.counts.open+')';

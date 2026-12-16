@@ -22,6 +22,9 @@
   // New premium icons for the Menu groups (Rogelio 12/16/2026). Same for every plan, Free included.
   var GPIC = { 'Home': 'site', 'Work': 'crew', 'Estimates and prices': 'estimates', 'Money': 'payments', 'Marketing': 'promote', 'Studio': 'tool-image', 'My business': 'profile' };
   var HELP = [['/help', 'Help'], ['/callus', 'Call us'], ['/explain', 'Explain every screen'], ['/lessons', 'Lessons'], ['/feedback', 'Feedback']];
+  // Call us is premium and in beta (Rogelio 12/16/2026): the link shows only for companies that can use it.
+  // The dashboard, Help and Call us pages set pm_callus_ok after asking the server.
+  try { if (localStorage.getItem('pm_callus_ok') !== '1') HELP = HELP.filter(function (l) { return l[0] !== '/callus'; }); } catch (e) { HELP = HELP.filter(function (l) { return l[0] !== '/callus'; }); }
   var ICON = {
     home: '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/>',
     jobs: '<rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V5h6v2"/>',

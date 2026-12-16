@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ATTACH, baseMime, checkFiles, cleanNewRequest, cleanPhone, DEFAULT_SETTINGS, extOf, fileKey, hasCallUs, KEEP_DAYS, LIFE_LINES, readRequest, readSettings, showPhone } from "../src/callus.ts";
+import { ATTACH, baseMime, callUsAccess, checkFiles, cleanTesters, cleanNewRequest, cleanPhone, DEFAULT_SETTINGS, extOf, fileKey, hasCallUs, KEEP_DAYS, LIFE_LINES, readRequest, readSettings, showPhone } from "../src/callus.ts";
 import { isLifeHelp, LIFE_ANSWER } from "../src/helplib.ts";
 
 test("phone numbers are kept as 10 digits and shown the usual way", () => {
@@ -131,4 +131,33 @@ test("the Call us page shows progress, does not prefill a phone number, and says
   // The global fold rule closes boxes without fields. Life help and the request list must stay open.
   assert.match(page, /<h2 id="mine_h"[^>]*data-nofold/);
   assert.match(page, /<div class="card life" id="life" data-nofold>/);
+});
+
+test("beta mode: only the master company and testers on Contractor or Commercial get Call us", () => {
+  const beta = readSettings({});
+  assert.equal(beta.beta, true, "beta is on by default");
+  assert.deepEqual(callUsAccess("signature", "paintersmax-master", beta), { eligible: true, reason: "" });
+  assert.deepEqual(callUsAccess("grow", "tyler-painters", beta), { eligible: false, reason: "beta" });
+  const testing = readSettings({ testers: "tyler-painters\nhttps://east-texas.paintersmax.app" });
+  assert.deepEqual(testing.testers, ["tyler-painters", "east-texas"]);
+  assert.equal(callUsAccess("grow", "tyler-painters", testing).eligible, true);
+  assert.deepEqual(callUsAccess("launch", "east-texas", testing), { eligible: false, reason: "not_in_plan" });
+  const open = readSettings({ beta: false });
+  assert.equal(callUsAccess("grow", "anyone", open).eligible, true);
+  assert.equal(callUsAccess("free", "anyone", open).reason, "not_in_plan");
+  assert.deepEqual(cleanTesters("bad_slug!, ok-one, ok-one"), ["ok-one"]);
+});
+
+test("topic taps switch in place and the AI gets every photo", () => {
+  const page = readFileSync(new URL("../public/callus.html", import.meta.url), "utf8");
+  assert.match(page, /function pickTopic\(id\)/);
+  assert.doesNotMatch(page, /topic=t\.dataset\.t;render\(\)/, "a topic tap must not redraw the page (it wiped the AI answer)");
+  assert.match(page, /ADD\.photo\.forEach\(f=>fd\.append\('photo',f\)\);r=await post/);
+  assert.match(page, /data-chip/);
+  assert.match(page, /Call us is coming soon/);
+  assert.match(page, /class="prem">Premium/);
+  const nav = readFileSync(new URL("../public/nav.js", import.meta.url), "utf8");
+  assert.match(nav, /pm_callus_ok/);
+  const src = readFileSync(new URL("../src/callus.ts", import.meta.url), "utf8");
+  assert.match(src, /more: files\.slice\(1\)/);
 });
