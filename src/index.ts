@@ -88,6 +88,7 @@ import { handlePulse } from "./pulse.ts";
 import { handleCredits } from "./creditsapi.ts";
 import { handleFeedback } from "./feedback.ts";
 import { handleCallUs, handleCallUsAdmin, purgeOldCallFiles } from "./callus.ts";
+import { handleBroadcastsApi } from "./broadcasts.ts";
 import { handleNotices, sendOwnerDigests } from "./notices.ts";
 import { handleColors } from "./colors.ts";
 import { handleStudioHd } from "./colorstudio.ts";
@@ -1377,6 +1378,14 @@ async function mainAnswer(request: Request, env: Env, ctx: ExecutionContext, pat
         return await handleQuoteFormAdmin(request, env);
       } catch (err) {
         console.error("quote form admin failed", String(err));
+        return json({ error: "Something went wrong." }, 500);
+      }
+    }
+    if (pathname === "/api/broadcasts" || pathname === "/api/unsubscribe") {
+      try {
+        return await handleBroadcastsApi(request, env, pathname);
+      } catch (err) {
+        console.error("handleBroadcastsApi failed", String(err));
         return json({ error: "Something went wrong." }, 500);
       }
     }

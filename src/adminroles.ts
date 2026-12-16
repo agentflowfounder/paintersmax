@@ -19,8 +19,9 @@ export type AdminRole = "owner" | "support" | "sales" | "billing" | "readonly";
 export const ADMIN_ROLES: AdminRole[] = ["owner", "support", "sales", "billing", "readonly"];
 export const isAdminRole = (v: unknown): v is AdminRole => typeof v === "string" && (ADMIN_ROLES as string[]).includes(v);
 
-export type Area = "clients" | "subscriptions" | "credits" | "promos" | "research" | "feedback" | "domains" | "sites" | "content" | "settings" | "security";
-export const AREAS: Area[] = ["clients", "subscriptions", "credits", "promos", "research", "feedback", "domains", "sites", "content", "settings", "security"];
+export type Area = "clients" | "subscriptions" | "credits" | "promos" | "research" | "feedback" | "domains" | "sites" | "content" | "broadcasts" | "settings" | "security";
+/** "broadcasts" (messages to many clients) is for master admins and God Mode only: no team role has it. */
+export const AREAS: Area[] = ["clients", "subscriptions", "credits", "promos", "research", "feedback", "domains", "sites", "content", "broadcasts", "settings", "security"];
 
 /** What each role sees and changes (the blueprint approved 2026-11-14). */
 export const PERMS: Record<AdminRole, { see: Area[]; change: Area[] }> = {
