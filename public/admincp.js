@@ -57,7 +57,9 @@
     ['grow', 'Grow', ['research', ['/marketing-admin', 'Marketing', 'owner'], ['/media-studio', 'Media Studio', 'any'], 'content']],
     ['settings', 'Settings', ['settings', 'security', ['/device-preview?url=/dashboard&device=iphone', 'Phone view', 'owner']]]
   ];
-  function navSvg(k) { return '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + NAV_ICON[k] + '</svg>'; }
+  // New premium icon set (Rogelio 12/16/2026, fal Round 1): one small picture per group, the same for every plan.
+  var NAV_PIC = { clients: 'customers', money: 'payments', inbox: 'text', health: 'speed', grow: 'launch', settings: 'ai-engine' };
+  function navSvg(k) { return '<img src="/icons-v2/' + NAV_PIC[k] + '.png" width="28" height="28" alt="" aria-hidden="true" decoding="async" style="background:#FBFAF7;border-radius:9px;padding:3px;box-sizing:content-box">'; }
   function navItems(g) {
     return g[2].map(function (it) {
       if (typeof it === 'string') { var t = TABS.filter(function (x) { return x[0] === it && canSee(x[2]); })[0]; return t ? { key: t[0], href: t[0] === 'sites' ? '/sites-admin' : '#' + t[0], label: t[1] } : null; }
