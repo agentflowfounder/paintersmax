@@ -79,6 +79,6 @@ export async function handleGoogleCallback(request: Request, env: Env): Promise<
   }
   const user = await env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(claims.email).first<{ id: number }>();
   if (!user) return redirect("/login?error=no_account", [clearState]);
-  const session = await startSession(env, user.id, saved.endsWith(".k1"));
+  const session = await startSession(env, user.id, saved.endsWith(".k1"), request, "google");
   return redirect("/dashboard", [session.cookie, clearState]);
 }

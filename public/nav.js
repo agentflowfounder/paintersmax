@@ -17,7 +17,7 @@
     { name: 'Money', hint: 'Expenses, mileage and how the business is doing', links: [['/records', 'Records'], ['/pulse', 'Business health', ['/analysis']]] },
     { name: 'Marketing', hint: 'Get found and win more work', links: [['/site', 'My website', ['/device-preview']], ['/citypages', 'City pages'], ['/brand', 'Brand kit and campaigns'], ['/import', 'Import customers']] },
     { name: 'Studio', hint: 'Videos, pictures, colors and logos', links: [['/media-studio', 'Media Studio'], ['/ai-studio', 'AI Studio'], ['/colors', 'Color preview'], ['/logo-studio', 'Logo studio']] },
-    { name: 'My business', hint: 'Your profile, insurance and plan', links: [['/profile', 'My profile'], ['/dashboard#settings', 'Business details'], ['/insurance', 'Insurance', ['/insurance-guide']], ['/grow', 'Grow your business'], ['/credits', 'Plan and AI credits']] },
+    { name: 'My business', hint: 'Your profile, insurance and plan', links: [['/profile', 'My profile'], ['/dashboard#settings', 'Business details'], ['/your-signin', 'Your sign-in'], ['/insurance', 'Insurance', ['/insurance-guide']], ['/grow', 'Grow your business'], ['/credits', 'Plan and AI credits']] },
   ];
   // New premium icons for the Menu groups (Rogelio 12/16/2026). Same for every plan, Free included.
   var GPIC = { 'Home': 'site', 'Work': 'crew', 'Estimates and prices': 'estimates', 'Money': 'payments', 'Marketing': 'promote', 'Studio': 'tool-image', 'My business': 'profile' };
@@ -96,6 +96,8 @@
     });
     // Admin logins get an Admin link in the Help corner (everyone else never sees it).
     fetch('/api/me', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (u) {
+      // Remember that this phone was signed in, so the sign-in page can explain the day-end check (D68).
+      try { if (u && u.email) localStorage.setItem('pm_was_in', String(Date.now())); } catch (e) {}
       // Who is signed in, on every app screen (Rogelio, 12/15/2026: with several accounts he could not tell which one he was in).
       if (u && u.email && !document.getElementById('pm_who') && !document.getElementById('me')) {
         var who = document.createElement('div');

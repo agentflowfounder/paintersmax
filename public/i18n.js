@@ -2984,6 +2984,21 @@
     "Files to add": "Archivos para agregar",
     "Videos, pictures, colors and logos": "Videos, imágenes, colores y logotipos",
     "Make videos and pictures for social media, your website and your customers: your photos and job videos, words, styles, music and your own voice. Made on your phone, so it uses no AI credits. Local Pro, Contractor and Commercial.": "Haga videos e imágenes para redes sociales, su sitio web y sus clientes: sus fotos y videos de trabajos, palabras, estilos, música y su propia voz. Se hace en su teléfono, así que no usa créditos de IA. Local Pro, Contractor y Commercial.",
+    "Your sign-in": "Su acceso",
+    "Devices signed in": "Dispositivos con sesión abierta",
+    "This device": "Este dispositivo",
+    "Sign out": "Cerrar sesión",
+    "No other devices are signed in.": "No hay otros dispositivos con sesión abierta.",
+    "Sign-in history": "Historial de accesos",
+    "Sign-in history and \"New sign-in\" emails come with paid plans.": "El historial de accesos y los correos de \"Nuevo acceso\" vienen con los planes de pago.",
+    "Email link": "Enlace por correo",
+    "Nothing yet.": "Todavía nada.",
+    "Sign out every device, including this one?": "¿Cerrar la sesión en todos los dispositivos, incluido este?",
+    "Not you, or lost a phone?": "¿No fue usted, o perdió un teléfono?",
+    "This signs out every device, including this one. You can sign back in with an email link.": "Esto cierra la sesión en todos los dispositivos, incluido este. Puede volver a entrar con un enlace por correo.",
+    "Sign out all devices": "Cerrar sesión en todos los dispositivos",
+    "How we protect your business": "Cómo protegemos su negocio",
+    "See which devices are signed in to your account, sign one out, sign out all of them, and see your sign-in history.": "Vea qué dispositivos tienen la sesión abierta en su cuenta, cierre uno, cierre todos y vea su historial de accesos.",
     "Open Media Studio": "Abrir el Estudio de medios"
   });
   pmI18n.start();

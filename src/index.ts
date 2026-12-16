@@ -31,7 +31,7 @@ import { handleWordList } from "./wordlist.ts";
 import { handleSamples } from "./samples.ts";
 import { syncTierDemos } from "./tierdemos.ts";
 import { adminActor } from "./adminroles.ts";
-import { endSession, getSessionUser, hasSessionCookie, peekLoginLink, refreshSession, pickLang, requestLoginLink, signInLinkPage, verifyLoginLink } from "./auth.ts";
+import { endSession, getSessionUser, hasSessionCookie, peekLoginLink, pickLang, requestLoginLink, signInLinkPage, verifyLoginLink } from "./auth.ts";
 import { clientIp, crossSiteWrite, visitorKey } from "./guard.ts";
 import { companyInbox, sendCustomerEmail, sendLeadEmail } from "./email.ts";
 import { priceRange } from "./pricing.ts";
@@ -88,6 +88,7 @@ import { sendStartNotices } from "./startnotice.ts";
 import { handlePulse } from "./pulse.ts";
 import { handleCredits } from "./creditsapi.ts";
 import { handleFeedback } from "./feedback.ts";
+import { handleSignIn } from "./signinapi.ts";
 import { handleCallUs, handleCallUsAdmin, purgeOldCallFiles } from "./callus.ts";
 import { handleBroadcastsApi } from "./broadcasts.ts";
 import { handleNotices, sendOwnerDigests } from "./notices.ts";
@@ -757,7 +758,7 @@ async function mainAnswer(request: Request, env: Env, ctx: ExecutionContext, pat
         formLang = fd.get("lang");
         keep = fd.get("keep") === "1";
       } catch {}
-      const result = await verifyLoginLink(env, token, keep);
+      const result = await verifyLoginLink(env, token, keep, request);
       if (!result) return signInLinkPage(null, "bad", pickLang(formLang, accept));
       return new Response(null, { status: 303, headers: { location: "/dashboard", "set-cookie": result.cookie } });
     }
@@ -786,9 +787,6 @@ async function mainAnswer(request: Request, env: Env, ctx: ExecutionContext, pat
       const user = await getSessionUser(env, request);
       if (!user) return json({ error: "Not signed in." }, 401);
       const res = json({ email: user.email, company: user.companyName, admin: !!(await adminActor(env, request).catch(() => null)), plan: await companyPlan(env, user.companyId).catch(() => "free") });
-      // Using the app keeps you signed in: push the end date out again (at most once a day).
-      const fresh = await refreshSession(env, request).catch(() => null);
-      if (fresh) res.headers.append("set-cookie", fresh);
       return res;
     }
     if (pathname === "/api/usage/consume" && request.method === "POST") {
@@ -1381,6 +1379,14 @@ async function mainAnswer(request: Request, env: Env, ctx: ExecutionContext, pat
         return await handleFeedback(request, env);
       } catch (err) {
         console.error("handleFeedback failed", String(err));
+        return json({ error: "Something went wrong." }, 500);
+      }
+    }
+    if (pathname === "/api/signin") {
+      try {
+        return await handleSignIn(request, env);
+      } catch (err) {
+        console.error("sign-in page failed", String(err));
         return json({ error: "Something went wrong." }, 500);
       }
     }

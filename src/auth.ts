@@ -1,4 +1,6 @@
 import { sendLeadEmail } from "./email.ts";
+import { planDays, recordSignIn, notifyNewSignIn } from "./signins.ts";
+import { effectivePlan } from "./usage.ts";
 import type { Env } from "./types.ts";
 
 const SESSION_COOKIE = "pm_session";
@@ -100,7 +102,7 @@ export async function requestLoginLink(env: Env, origin: string, rawEmail: unkno
 }
 
 /** Step 2: user clicks the link. Burns the token and starts a session. */
-export async function verifyLoginLink(env: Env, token: string | null, keep = false): Promise<{ cookie: string } | null> {
+export async function verifyLoginLink(env: Env, token: string | null, keep = false, request?: Request): Promise<{ cookie: string } | null> {
   if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
   const hash = await sha256Hex(token);
   // Single UPDATE makes "use once" safe even if the link is clicked twice at the same moment.
@@ -111,14 +113,20 @@ export async function verifyLoginLink(env: Env, token: string | null, keep = fal
     .first<{ user_id: number }>();
   if (!used) return null;
 
-  return startSession(env, used.user_id, keep);
+  return startSession(env, used.user_id, keep, request, "email");
 }
 
-/** How long a new sign-in lasts: 90 days with "keep me signed in", except PaintersMax admin logins, which stay at 14. */
+/**
+ * How long a new sign-in lasts (D68, approved 12/16/2026): Free 30 days, Local Pro 90, Contractor 90, Commercial 30,
+ * PaintersMax admin logins 14. Without "keep me signed in" it is 14 days. When the time ends, the next visit asks for a new link (the day-end check).
+ */
 export async function sessionDays(env: Env, userId: number, keep: boolean): Promise<number> {
   if (!keep) return SESSION_DAYS;
-  const row = await env.DB.prepare("SELECT c.slug AS slug FROM users u JOIN companies c ON c.id = u.company_id WHERE u.id = ?").bind(userId).first<{ slug: string }>();
-  return row?.slug === "paintersmax-master" ? SESSION_DAYS : KEEP_DAYS;
+  const row = await env.DB.prepare("SELECT c.slug AS slug, c.plan AS plan, c.created_at AS createdAt FROM users u JOIN companies c ON c.id = u.company_id WHERE u.id = ?")
+    .bind(userId)
+    .first<{ slug: string; plan: string; createdAt: string }>();
+  if (!row || row.slug === "paintersmax-master") return SESSION_DAYS;
+  return planDays(effectivePlan({ plan: row.plan, createdAt: row.createdAt }));
 }
 
 /** Who a sign-in link is for, without using it up (the Sign in page shows this so the person can tell). */
@@ -134,12 +142,24 @@ export async function peekLoginLink(env: Env, token: string | null): Promise<{ e
 }
 
 /** Opens a signed-in session for a user and returns the cookie that carries it. */
-export async function startSession(env: Env, userId: number, keep = false): Promise<{ cookie: string }> {
+export async function startSession(env: Env, userId: number, keep = false, request?: Request, method: "email" | "google" = "email"): Promise<{ cookie: string }> {
   const session = randomToken();
   const days = await sessionDays(env, userId, keep);
+  const hash = await sha256Hex(session);
   await env.DB.prepare("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)")
-    .bind(await sha256Hex(session), userId, inFuture(days * 86_400_000))
+    .bind(hash, userId, inFuture(days * 86_400_000))
     .run();
+  // Sign-in history and the "New sign-in" email are best effort: they never block a sign-in.
+  try {
+    const u = await env.DB.prepare("SELECT u.email AS email, c.name AS companyName, c.plan AS plan, c.created_at AS createdAt FROM users u JOIN companies c ON c.id = u.company_id WHERE u.id = ?").bind(userId).first<{ email: string; companyName: string; plan: string; createdAt: string }>();
+    if (u) {
+      const plan = effectivePlan({ plan: u.plan, createdAt: u.createdAt });
+      const rec = await recordSignIn(env, userId, hash, request, method);
+      await notifyNewSignIn(env, u, plan, rec, /^es/i.test(request?.headers.get("accept-language") ?? "") ? "es" : "en");
+    }
+  } catch (e) {
+    console.error("sign-in record failed", String(e));
+  }
   return {
     cookie: `${SESSION_COOKIE}=${session}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${days * 86400}`,
   };
@@ -164,27 +184,6 @@ export async function getSessionUser(env: Env, request: Request): Promise<Sessio
     .first<SessionUser>();
   return row ?? null;
 }
-
-/**
- * Stay signed in while you use it (Rogelio 12/15/2026). Each app visit (the menu asks /api/me) pushes the end date out
- * again, so a painter who opens the app at least once in 90 days (admins: 14) never has to sign in again.
- * Returns a fresh cookie, or null when nothing needs to change (at most one write a day per device).
- */
-export async function refreshSession(env: Env, request: Request): Promise<string | null> {
-  const token = readCookie(request.headers.get("cookie"), SESSION_COOKIE);
-  if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
-  const hash = await sha256Hex(token);
-  const row = await env.DB.prepare("SELECT expires_at FROM sessions WHERE token_hash = ? AND expires_at > ?").bind(hash, new Date().toISOString()).first<{ expires_at: string }>();
-  if (!row) return null;
-  const left = Date.parse(row.expires_at) - Date.now();
-  const days = slideDays(left);
-  if (left > (days - 1) * 86_400_000) return null;
-  await env.DB.prepare("UPDATE sessions SET expires_at = ? WHERE token_hash = ?").bind(inFuture(days * 86_400_000), hash).run();
-  return `${SESSION_COOKIE}=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${days * 86400}`;
-}
-
-/** A session with more than 14 days left was a "keep me signed in" one (90 days); otherwise it is a 14-day one. */
-export const slideDays = (msLeft: number): number => (msLeft > SESSION_DAYS * 86_400_000 + 3_600_000 ? KEEP_DAYS : SESSION_DAYS);
 
 export async function endSession(env: Env, request: Request): Promise<string> {
   const token = readCookie(request.headers.get("cookie"), SESSION_COOKIE);
@@ -228,10 +227,10 @@ export function signInLinkPage(token: string | null, state: "ready" | "bad", lan
   const body = ok
     ? es
       ? `<h1>Iniciar sesión en PaintersMax</h1>${who ? `<p class="who">Va a entrar como <b>${escHtml(who.email)}</b><br>${escHtml(who.company)}</p>` : ""}
-<form method="post" action="/api/auth/verify"><input type="hidden" name="token" value="${token}"><input type="hidden" name="lang" value="${lang}"><label class="keep"><input type="checkbox" name="keep" value="1" checked> Mantener mi sesión abierta en este dispositivo (90 días)</label><button type="submit">Entrar</button></form>
+<form method="post" action="/api/auth/verify"><input type="hidden" name="token" value="${token}"><input type="hidden" name="lang" value="${lang}"><label class="keep"><input type="checkbox" name="keep" value="1" checked> Mantener mi sesión abierta en este dispositivo (hasta 90 días)</label><button type="submit">Entrar</button></form>
 <p class="small">Este enlace funciona una vez y por 15 minutos.</p>${autoGo(who, "Entrando…")}`
       : `<h1>Sign in to PaintersMax</h1>${who ? `<p class="who">You are signing in as <b>${escHtml(who.email)}</b><br>${escHtml(who.company)}</p>` : ""}
-<form method="post" action="/api/auth/verify"><input type="hidden" name="token" value="${token}"><input type="hidden" name="lang" value="${lang}"><label class="keep"><input type="checkbox" name="keep" value="1" checked> Keep me signed in on this device (90 days)</label><button type="submit">Sign in</button></form>
+<form method="post" action="/api/auth/verify"><input type="hidden" name="token" value="${token}"><input type="hidden" name="lang" value="${lang}"><label class="keep"><input type="checkbox" name="keep" value="1" checked> Keep me signed in on this device (up to 90 days)</label><button type="submit">Sign in</button></form>
 <p class="small">This link works once and for 15 minutes.</p>${autoGo(who, "Signing you in…")}`
     : es
       ? `<h1>Este enlace de acceso ya no funciona</h1>
