@@ -9,7 +9,7 @@ import { isLifeHelp, LIFE_ANSWER } from "./helplib.ts";
 import type { Env } from "./types.ts";
 
 /**
- * Call us: paid painting companies ask for a phone call from Rogelio (plan 12/14/2026, HL1-HL4).
+ * Call us: Contractor and Commercial companies ask for a phone call from Rogelio (plan 12/14/2026; premium tiers only since 12/16, D79).
  * Month 1: the AI help chat answers first; a "Call me" request emails the owner and shows in /callus-admin; he calls back.
  * Life help (988, SAMHSA, 911) is shown on every account, Free included. We point to help and never counsel.
  * A Life help tap is counted per month and line only, with no company, name or words attached (countLifeTap).
@@ -39,8 +39,10 @@ export interface CallSettings {
   maxOpen: number;
   /** Where request emails go. Empty = NOTIFY_EMAIL. */
   notifyEmail: string;
+  /** A public number for the "Call now" button (10 digits). Empty in month 1: nobody sees a number (D62). */
+  callNumber: string;
 }
-export const DEFAULT_SETTINGS: CallSettings = { on: true, days: "Monday to Saturday", hours: "7 AM to 5 PM Central", promise: "within 1 business day", maxOpen: 3, notifyEmail: "" };
+export const DEFAULT_SETTINGS: CallSettings = { on: true, days: "Monday to Saturday", hours: "7 AM to 5 PM Central", promise: "within 1 business day", maxOpen: 3, notifyEmail: "", callNumber: "" };
 export const SETTINGS_KEY = "callus:settings";
 
 export function readSettings(raw: unknown): CallSettings {
@@ -54,6 +56,7 @@ export function readSettings(raw: unknown): CallSettings {
     promise: str(r.promise, 60) || DEFAULT_SETTINGS.promise,
     maxOpen: Number.isInteger(n) && n >= 1 && n <= 10 ? n : DEFAULT_SETTINGS.maxOpen,
     notifyEmail: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : "",
+    callNumber: cleanPhone(r.callNumber),
   };
 }
 
@@ -164,7 +167,8 @@ export function cleanNewRequest(b: any): { topic: CallTopic; question: string; p
   return { topic, question, phone, bestTime, lang: b?.lang === "es" ? "es" : "en" };
 }
 
-export const isPaid = (door: string) => door === "launch" || door === "grow" || door === "signature";
+/** Call us is a premium service: Contractor ("grow") and Commercial ("signature"). Free and Local Pro ("launch") see a locked card. */
+export const hasCallUs = (door: string) => door === "grow" || door === "signature";
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
@@ -179,6 +183,7 @@ const LOOK_PROMPT = [
   "You help a painting company owner with a question about painting, estimating or the PaintersMax app. They sent a photo.",
   "Look at the photo and answer in plain words, in short steps. Say what you see first, then what to do.",
   "Never set or quote a price. Never give legal, tax or medical advice. If you are not sure, say so and suggest asking Rogelio on a call.",
+  "Write plain text only: no asterisks, no markdown, no headings. Use short numbered steps like \"1. \".",
   "Keep it under 180 words.",
 ].join("\n");
 
@@ -212,7 +217,7 @@ async function countLifeTap(env: Env, line: LifeLine, month: string) {
 /**
  * /api/callus (signed in)
  *  GET                         settings painters see, the plan, Life help lines, this company's requests, the phone on file
- *  POST {action:"request", topic, question, phone, bestTime, lang}   asks for a call (paid plans)
+ *  POST {action:"request", topic, question, phone, bestTime, lang}   asks for a call (Contractor and Commercial)
  *  POST {action:"cancel", id}  takes back an open request
  *  POST {action:"lifehelp", line}  counts a tap on a Life help line, with nothing that says who tapped
  */
@@ -222,16 +227,15 @@ export async function handleCallUs(request: Request, env: Env): Promise<Response
   const co = await env.DB.prepare("SELECT id, plan FROM companies WHERE id = ?").bind(user.companyId).first<{ id: number; plan: string }>();
   if (!co) return json({ error: "Not found." }, 404);
   const { door } = await loadDoor(env, co.id, co.plan);
-  const paid = isPaid(door);
+  const eligible = hasCallUs(door);
   const settings = await readBlob(env, SETTINGS_KEY, readSettings);
   if (request.method === "GET") {
-    // The business phone from Estimating Setup fills the form, so the painter only checks it.
-    const prof = await env.DB.prepare("SELECT json_extract(data, '$.company.phone') AS phone FROM company_profiles WHERE company_id = ?").bind(co.id).first<{ phone: string | null }>().catch(() => null);
-    const phone = showPhone(cleanPhone(prof?.phone));
-    const list = paid ? await companyRequests(env, co.id) : [];
+const list = eligible ? await companyRequests(env, co.id) : [];
     return json({
-      paid,
+      eligible,
       on: settings.on,
+      callNumber: eligible && settings.on ? settings.callNumber : "",
+      callNumberShown: eligible && settings.on && settings.callNumber ? showPhone(settings.callNumber) : "",
       days: settings.days,
       hours: settings.hours,
       promise: settings.promise,
@@ -239,7 +243,6 @@ export async function handleCallUs(request: Request, env: Env): Promise<Response
       topics: TOPICS.map((id) => ({ id, label: TOPIC_LABELS[id] })),
       bestTimes: BEST_TIMES.map((id) => ({ id, label: BEST_TIME_LABELS[id] })),
       lifeLines: LIFE_LINES,
-      phone,
       requests: list.slice(0, 20).map(forClient),
     });
   }
@@ -265,6 +268,7 @@ export async function handleCallUs(request: Request, env: Env): Promise<Response
     const lang = b?.lang === "es" ? "es" : "en";
     if (question.length < 5) return json({ error: "Write a few words about what you need." }, 400);
     if (isLifeHelp(question)) return json({ ok: true, answer: LIFE_ANSWER[lang], lifeHelp: true });
+    if (!eligible) return json({ error: "The photo helper comes with Contractor and Commercial. The Help guide is open to everyone.", reason: "not_in_plan" }, 403);
     const photo = upload.find((u) => u.kind === "photo")?.file;
     if (!photo || !extOf("photo", photo.type) || photo.size > ATTACH.photo.bytes) return json({ error: "Add a JPG, PNG or WebP photo (8 MB at most)." }, 400);
     const full = (await env.DB.prepare("SELECT id, plan, created_at AS createdAt FROM companies WHERE id = ?").bind(co.id).first<{ id: number; plan: string; createdAt: string }>()) ?? { id: co.id, plan: co.plan, createdAt: null };
@@ -286,7 +290,7 @@ export async function handleCallUs(request: Request, env: Env): Promise<Response
     return json({ ok: true });
   }
   if (b?.action === "request") {
-    if (!paid) return json({ error: "Calls with Rogelio come with Local Pro, Contractor and Commercial.", reason: "not_in_plan" }, 403);
+    if (!eligible) return json({ error: "Calls with Rogelio come with Contractor and Commercial.", reason: "not_in_plan" }, 403);
     if (!settings.on) return json({ error: "Call requests are paused right now. Please use Feedback, and we will write back." }, 503);
     const i = cleanNewRequest(b);
     if ("error" in i) return json({ error: i.error }, 400);

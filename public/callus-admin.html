@@ -26,7 +26,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px
 <header><div><b>PaintersMax</b> Call requests</div><div><a href="/admin">Admin</a><a href="/callus">Call us page</a></div></header>
 <main>
 <h1>Call requests</h1>
-<p class="muted" style="margin-top:0">Painting companies on a paid plan who asked for a call. Oldest waiting is on top. Call them, then mark it done with a short note.</p>
+<p class="muted" style="margin-top:0">Contractor and Commercial companies who asked for a call. Oldest waiting is on top. Call them, then mark it done with a short note.</p>
 <div class="tabs" id="tabs"><button data-s="open" class="on">Waiting</button><button data-s="done">Called</button><button data-s="all">All</button></div>
 <div id="list" class="muted">Loading...</div>
 
@@ -57,12 +57,13 @@ function settings(){const s=D.settings;const dis=D.canSettings?'':' disabled';
   <div><label for="s_hours">Hours shown</label><input id="s_hours" value="${esc(s.hours)}" maxlength="60"${dis}></div>
   <div><label for="s_promise">Callback promise</label><input id="s_promise" value="${esc(s.promise)}" maxlength="60"${dis}></div>
   <div><label for="s_max">Open requests per company</label><input id="s_max" type="number" min="1" max="10" value="${s.maxOpen}"${dis}></div>
+  <div><label for="s_num">Number for the "Call now" button</label><input id="s_num" type="tel" value="${esc(s.callNumber?'('+s.callNumber.slice(0,3)+') '+s.callNumber.slice(3,6)+'-'+s.callNumber.slice(6):'')}" placeholder="Leave empty in month 1" maxlength="20"${dis}><div class="muted" style="font-size:12.5px">Contractor and Commercial painters see this number and a Call now button. Empty = nobody sees a number.</div></div>
   <div><label for="s_email">Send request emails to</label><input id="s_email" type="email" value="${esc(s.notifyEmail)}" placeholder="The main admin email"${dis}></div>
  </div>${D.canSettings?'<button class="btn" id="s_save">Save settings</button> <button class="btn quiet" id="s_def">Back to defaults</button>':'<p class="muted">Only the owner can change these.</p>'}<div id="s_msg"></div>
  <p class="muted" style="margin-bottom:0">Life help is always on for every account and can't be turned off here.</p>`;
  if(!D.canSettings)return;
  const save=async b=>{try{await api(Object.assign({action:'settings'},b));$('s_msg').className='ok';$('s_msg').textContent='Saved.';load();}catch(x){if(x){$('s_msg').className='bad';$('s_msg').textContent=x.message;}}};
- $('s_save').onclick=()=>save({on:$('s_on').checked,days:$('s_days').value,hours:$('s_hours').value,promise:$('s_promise').value,maxOpen:Number($('s_max').value),notifyEmail:$('s_email').value});
+ $('s_save').onclick=()=>save({on:$('s_on').checked,days:$('s_days').value,hours:$('s_hours').value,promise:$('s_promise').value,maxOpen:Number($('s_max').value),notifyEmail:$('s_email').value,callNumber:$('s_num').value});
  $('s_def').onclick=()=>save(D.defaults);}
 function life(){const L=D.life||[];$('life').innerHTML=L.length?`<table><tr><th>Month</th><th>988</th><th>SAMHSA</th><th>911</th></tr>${L.map(m=>{const [y,mo]=m.month.split('-');return `<tr><td>${esc(mo+'/'+y)}</td><td>${+m.counts['988']||0}</td><td>${+m.counts.samhsa||0}</td><td>${+m.counts['911']||0}</td></tr>`;}).join('')}</table>`:'<p class="muted">No taps yet.</p>';}
 async function load(){try{D=await api();$('tabs').querySelector('[data-s="open"]').textContent='Waiting ('+D.counts.open+')';
