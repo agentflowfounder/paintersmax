@@ -90,3 +90,15 @@ test("the editor page parses, is in the menu, in Admin, translated, and keeps th
   const w = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
   assert.match(w, /"\/m\/\*"/);
 });
+
+test("Rogelio's 12/16 fixes: no black preview when stopped, quick video, pick many, play bar above the preview", () => {
+  const js = readFileSync(new URL("../public/mediastudio.js", import.meta.url), "utf8");
+  const html = readFileSync(new URL("../public/media-studio.html", import.meta.url), "utf8");
+  assert.match(js, /\(playing \|\| exporting\) && p\.audio\.fadeOut/);
+  assert.match(js, /playT = exporting \? tt : 0/);
+  assert.match(js, /function quickVideo\(list\)/);
+  assert.match(html, /id="quick"/);
+  assert.match(html, /id="pkUse"/);
+  assert.ok(html.indexOf('id="play"') < html.indexOf('id="cv"'), "play bar sits above the preview so floating buttons never cover it");
+  assert.match(html, /\.heic/);
+});

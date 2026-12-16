@@ -58,6 +58,7 @@ import { forecastFor, handleWeather } from "./weather.ts";
 import { handleLogoActive, handleLogoFile, handleLogoPublic, handleLogos } from "./logos.ts";
 import { handleLogoSettings, handleLandingAdmin, handleLandingPage, handleLpEvent } from "./landing.ts";
 import { handleMediaShare, handleMediaStudio } from "./mediastudio.ts";
+import { handleKeysPage } from "./keyspage.ts";
 import { handlePublicMedia, handleSandbox, handleSandboxCatalog, handleSandboxFile, handleSandboxImport, handleSandboxItem, handleSandboxJob, handleSandboxLibrary, handleSandboxModel, handleSandboxModels, handleSandboxRun, sandboxCleanup } from "./sandbox.ts";
 import { handleTemplatePacks } from "./sitepacks.ts";
 import { handleImageAi, handleImageAiSettings, handleTemplateSlotImage, handleTemplateSlotImageGet, handleTemplateThumb, handleTemplateThumbGet, handleTemplatesAdmin } from "./sitetemplatesapi.ts";
@@ -1259,6 +1260,14 @@ async function mainAnswer(request: Request, env: Env, ctx: ExecutionContext, pat
         return await handleProfileImage(request, env);
       } catch (err) {
         console.error("profile image failed", String(err));
+        return json({ error: "Something went wrong." }, 500);
+      }
+    }
+    if (pathname === "/api/admin/keys") {
+      try {
+        return await handleKeysPage(request, env);
+      } catch (err) {
+        console.error("keys page failed", String(err));
         return json({ error: "Something went wrong." }, 500);
       }
     }

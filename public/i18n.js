@@ -2730,6 +2730,17 @@
   });
   // Media Studio (12/16/2026)
   pmI18n.add({
+    "Tap here to add a photo or video": "Toque aquí para agregar una foto o un video",
+    "Use these": "Usar estas",
+    "Use these (0)": "Usar estas (0)",
+    "Make a video from my photos": "Hacer un video con mis fotos",
+    "Pick photos or clips. PaintersMax puts them in order with movement, a style, music and your closing scene. Then change anything you like.": "Escoja fotos o videos. PaintersMax los pone en orden con movimiento, un estilo, música y su escena final. Luego cambie lo que quiera.",
+    "Or start from one of these:": "O empiece con uno de estos:",
+    "Add photos, videos or sounds": "Agregar fotos, videos o sonidos",
+    "Add from this phone or computer": "Agregar desde este teléfono o computadora",
+    "Your Studio pictures, videos and sounds, plus finished videos. Add from your phone or computer any time.": "Las imágenes, videos y sonidos de su Estudio, y sus videos terminados. Agregue desde su teléfono o computadora cuando quiera.",
+    "Nothing here yet. Tap \"Add from this phone or computer\".": "Todavía no hay nada aquí. Toque \"Agregar desde este teléfono o computadora\".",
+    "iPhone HEIC photos do not open in this browser. On the iPhone, add them from the phone itself (it changes them to JPG), or set Settings > Camera > Formats > Most Compatible.": "Las fotos HEIC del iPhone no abren en este navegador. Agréguelas desde el mismo iPhone (las cambia a JPG), o ponga Ajustes > Cámara > Formatos > Más compatible.",
     "My video": "Mi video",
     "Add a photo or video": "Agregue una foto o un video",
     "Before and after": "Antes y después",
