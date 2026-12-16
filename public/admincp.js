@@ -70,6 +70,8 @@
     'Team and roles': 'Who can open Admin and what each person may do.',
     'Audit log': 'Every change anyone made in Admin. It cannot be edited.'
   };
+  // Rogelio 12/15: "Keep forms alive. Keep relative information present." These never fold.
+  var FOLD_KEEP = { 'Sign-ups this week': 1, 'Needs attention': 1, 'Clients': 1, 'Add a client': 1, 'Add AI credits': 1, 'Find a domain name': 1 };
   function foldOpen() { try { return JSON.parse(localStorage.getItem('pm_fold_open') || '{}'); } catch (e) { return {}; } }
   function foldSection(sec) {
     if (!sec || sec.getAttribute('data-folded')) return;
@@ -83,6 +85,7 @@
     var open = foldOpen();
     groups.forEach(function (g) {
       var title = g.h.textContent.trim();
+      if (FOLD_KEEP[title] || g.rest.some(function (n) { return n.querySelector && n.querySelector('form,input:not([type=hidden]),select,textarea'); })) return;
       var det = document.createElement('details'); det.className = 'fold';
       if (open[title]) det.open = true;
       var sum = document.createElement('summary');

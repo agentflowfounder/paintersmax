@@ -22,3 +22,10 @@ test("every app page (menu) and every admin page loads fold.js", () => {
     assert.match(readFileSync(new URL(f, pub), "utf8"), /\/fold\.js/, f);
   }
 });
+
+test("forms and what-needs-you-now boxes never fold (Rogelio 12/15: keep forms alive, keep relative information present)", () => {
+  assert.match(fold, /var FIELDS = 'form,input:not\(\[type=hidden\]\),select,textarea'/);
+  assert.match(fold, /attention\|needs you\|today\|coming up\|leads\|sign-\?ups/);
+  const js = readFileSync(new URL("../public/admincp.js", import.meta.url), "utf8");
+  assert.match(js, /FOLD_KEEP = \{ 'Sign-ups this week': 1, 'Needs attention': 1, 'Clients': 1, 'Add a client': 1/);
+});
