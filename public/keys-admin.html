@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><link rel="icon" type="image/svg+xml" href="/favicon.svg"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Keys and settings - PaintersMax admin</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:Inter,system-ui,sans-serif;background:#F7F5F1;color:#0F1B2D;margin:0}
+header{background:#0F1B2D;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+header b{font-family:Newsreader,Georgia,serif;font-size:19px;font-weight:500}header a{color:#fff;margin-left:14px;font-weight:600;text-decoration:none}
+main{max-width:900px;margin:0 auto;padding:16px 16px 80px}
+h1{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:28px;margin:8px 0}
+h2{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:21px;margin:22px 0 8px}
+.card{background:#fff;border:1px solid rgba(15,27,45,.1);border-radius:10px;padding:14px;margin:0 0 10px;scroll-margin-top:12px}
+.card:target{box-shadow:0 0 0 3px #E8A33D}
+.card h3{margin:0 0 6px;font-size:16px;font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+.muted{color:#4A5568;font-size:14px}
+dl{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;margin:8px 0 0;font-size:14px}dt{color:#4A5568;font-weight:600}dd{margin:0}
+@media(max-width:520px){dl{grid-template-columns:1fr}dt{margin-top:4px}}
+.pill{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:2px 9px;margin-left:6px;vertical-align:middle}
+.ok{background:#e3f5ea;color:#0a7a3d}.bad{background:#fde8e6;color:#b42318}.opt{background:#eceae4;color:#4A5568}.kind{background:#fff3d6;color:#8a5a00}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+input[type=search]{font:inherit;padding:9px 10px;border:1px solid #cfd5dc;border-radius:8px;flex:1;min-width:180px}
+.note{background:#fff8e6;border-left:4px solid #E8A33D;padding:8px 10px;border-radius:6px;font-size:14px}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:#f1efe9;padding:1px 4px;border-radius:4px}
+</style></head><body>
+<header><div><b>PaintersMax</b> Keys and settings</div><div><a href="/admin">Admin</a></div></header>
+<main data-nofold>
+<h1>Keys and settings</h1>
+<p class="muted" style="margin-top:0">One card for every key, setting and storage PaintersMax runs on: what it does, which plans use it, how it costs money and where you set it. Secret values are never shown here, only "Set" or "Missing".</p>
+<p class="note" id="sum">Checking...</p>
+<div class="bar"><input type="search" id="q" placeholder="Search keys" aria-label="Search keys"><label><input type="checkbox" id="onlyMissing"> Only missing</label></div>
+<div id="list"></div>
+<p class="muted">Prices for each service are in the cost log, not here. Never paste a key into a chat, a document or a screenshot: type it only inside Cloudflare.</p>
+</main>
+<script>
+(function(){
+var T=window.pmT||function(s){return s};var $=function(i){return document.getElementById(i)};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+var DATA=null;
+function draw(){
+ var q=$('q').value.trim().toLowerCase(),only=$('onlyMissing').checked,html='',last='';
+ DATA.keys.filter(function(k){return(!only||!k.set)&&(!q||(k.name+' '+k.what+' '+k.group).toLowerCase().indexOf(q)>=0);}).forEach(function(k){
+  if(k.group!==last){html+='<h2>'+esc(T(k.group))+'</h2>';last=k.group;}
+  var st=k.set?'<span class="pill ok">'+esc(T('Set'))+'</span>':k.needed?'<span class="pill bad">'+esc(T('Missing'))+'</span>':'<span class="pill opt">'+esc(T('Not set (optional)'))+'</span>';
+  var kind='<span class="pill kind">'+esc(T(k.kind==='secret'?'Secret':k.kind==='storage'?'Storage':'Setting'))+'</span>';
+  html+='<div class="card" id="'+esc(k.name)+'"><h3><a href="#'+esc(k.name)+'" style="color:inherit;text-decoration:none">'+esc(k.name)+'</a>'+kind+st+'</h3><div>'+esc(T(k.what))+'</div><dl>'+
+   '<dt>'+esc(T('Who uses it'))+'</dt><dd>'+esc(T(k.plans))+'</dd>'+
+   '<dt>'+esc(T('Cost'))+'</dt><dd>'+esc(T(k.billed))+'</dd>'+
+   '<dt>'+esc(T('Where to set'))+'</dt><dd>'+esc(k.where)+'</dd>'+
+   (k.value!=null?'<dt>'+esc(T('Now'))+'</dt><dd><code>'+esc(k.value)+'</code></dd>':'')+'</dl></div>';
+ });
+ $('list').innerHTML=html||'<p class="muted">'+esc(T('Nothing matches.'))+'</p>';
+ if(location.hash){var t=document.getElementById(location.hash.slice(1));if(t)t.scrollIntoView();}
+}
+fetch('/api/admin/keys').then(function(r){if(r.status===401||r.status===404){location.href='/login';throw 0;}return r.json();}).then(function(j){
+ DATA=j;var n=j.keys.filter(function(k){return k.set}).length;
+ $('sum').textContent=j.missing.length?(T('Missing and needed:')+' '+j.missing.join(', ')+'. '+T('Features that use them do not work until they are set.')):(n+' / '+j.keys.length+' '+T('set. Everything PaintersMax needs is in place.'));
+ draw();
+}).catch(function(e){if(e)$('sum').textContent=T('Could not load.');});
+$('q').addEventListener('input',draw);$('onlyMissing').addEventListener('change',draw);
+})();
+</script><script src="/explain.js"></script><script src="/fold.js"></script></body></html>

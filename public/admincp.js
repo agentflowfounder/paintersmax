@@ -55,7 +55,7 @@
     ['inbox', 'Inbox', ['feedback', ['/callus-admin', 'Call requests', 'owner']]],
     ['health', 'Health', ['platform', 'aihealth', 'limits', 'media', 'launch']],
     ['grow', 'Grow', ['research', ['/marketing-admin', 'Marketing', 'owner'], ['/media-studio', 'Media Studio', 'any'], 'content']],
-    ['settings', 'Settings', ['settings', 'security', ['/device-preview?url=/dashboard&device=iphone', 'Phone view', 'owner']]]
+    ['settings', 'Settings', ['settings', 'security', ['/keys-admin', 'Keys and settings', 'owner'], ['/device-preview?url=/dashboard&device=iphone', 'Phone view', 'owner']]]
   ];
   // New premium icon set (Rogelio 12/16/2026, fal Round 1): one small picture per group, the same for every plan.
   var NAV_PIC = { clients: 'customers', money: 'payments', inbox: 'text', health: 'speed', grow: 'launch', settings: 'gear' };

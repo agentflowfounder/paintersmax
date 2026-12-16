@@ -34,6 +34,7 @@
   ];
   var BEATS = [['calm', 'Calm'], ['upbeat', 'Upbeat'], ['bright', 'Bright'], ['steady', 'Steady'], ['drive', 'Big finish']];
   var TRANS_T = 0.5, END_T = 3;
+  var PIC_EXT = '.jpg,.jpeg,.png,.webp,.gif,.heic,.heif', VID_EXT = '.mp4,.mov,.m4v,.webm', AUD_EXT = '.mp3,.m4a,.aac,.wav,.ogg,.webm';
 
   // ---------- state ----------
   var S = { data: null, proj: null, projId: '', sel: 0, fmt: 'reel', hist: [], fut: [], logo: null, logoImg: null };
@@ -169,7 +170,7 @@
     var iw = e ? (e.videoWidth || e.naturalWidth || 0) : 0, ih = e ? (e.videoHeight || e.naturalHeight || 0) : 0;
     c.fillStyle = s.color || '#0F1B2D'; c.fillRect(0, 0, W, H);
     if (!e || !iw || !ih) {
-      if (s.slot && !exporting) { c.save(); c.strokeStyle = 'rgba(255,255,255,.55)'; c.setLineDash([W * 0.02, W * 0.015]); c.lineWidth = Math.max(2, W * 0.006); c.strokeRect(W * 0.08, H * 0.2, W * 0.84, H * 0.5); c.fillStyle = 'rgba(255,255,255,.8)'; c.font = '600 ' + Math.round(Math.min(W, H) * 0.04) + 'px Inter, system-ui, sans-serif'; c.textAlign = 'center'; c.fillText(T('Tap "Change picture or video"'), W / 2, H * 0.45); c.restore(); }
+      if (s.slot && !exporting) { c.save(); c.strokeStyle = 'rgba(255,255,255,.55)'; c.setLineDash([W * 0.02, W * 0.015]); c.lineWidth = Math.max(2, W * 0.006); c.strokeRect(W * 0.08, H * 0.2, W * 0.84, H * 0.5); c.fillStyle = 'rgba(255,255,255,.8)'; c.font = '600 ' + Math.round(Math.min(W, H) * 0.04) + 'px Inter, system-ui, sans-serif'; c.textAlign = 'center'; c.fillText(T('Tap here to add a photo or video'), W / 2, H * 0.45); c.restore(); }
       return;
     }
     var q = Math.min(1, lt / Math.max(0.1, s.dur)), z = s.zoom, dx = s.panX, dy = s.panY;
@@ -294,7 +295,7 @@
       } else drawScene(c, W, H, s, a.lt);
       if (p.brand.logo) drawLogo(c, W, H, p.brand.corner);
     } else { c.fillStyle = '#0F1B2D'; c.fillRect(0, 0, W, H); }
-    if (p.audio.fadeOut && t > total() - 0.6) { c.fillStyle = 'rgba(0,0,0,' + Math.min(1, (t - (total() - 0.6)) / 0.6) + ')'; c.fillRect(0, 0, W, H); }
+    if ((playing || exporting) && p.audio.fadeOut && t > total() - 0.6) { c.fillStyle = 'rgba(0,0,0,' + Math.min(1, (t - (total() - 0.6)) / 0.6) + ')'; c.fillRect(0, 0, W, H); }
     c.restore();
   }
   var playT = 0;
@@ -414,7 +415,7 @@
   function tick() {
     if (!playing) return;
     var t = audio().currentTime - playStart, tt = total();
-    if (t >= tt) { playT = tt; stop(); if (onEnd) { var f = onEnd; onEnd = null; f(); } return; }
+    if (t >= tt) { playT = exporting ? tt : 0; stop(); if (onEnd) { var f = onEnd; onEnd = null; f(); } return; }
     playT = Math.max(0, t);
     syncVideos(playT);
     render(g, cv.width, cv.height, playT);
@@ -514,6 +515,7 @@
   }
   function upload(file, o) {
     o = o || {};
+    if (/\.(heic|heif)$/i.test(file.name) || /heic|heif/i.test(file.type)) return Promise.reject(new Error(T('iPhone HEIC photos do not open in this browser. On the iPhone, add them from the phone itself (it changes them to JPG), or set Settings > Camera > Formats > Most Compatible.')));
     return shrink(file).then(function (f) {
       var fd = new FormData(); fd.append('file', f); fd.append('name', o.name || f.name || 'file'); if (o.ai) fd.append('ai', '1'); if (o.made) fd.append('made', '1');
       return fetch(API, { method: 'POST', body: fd }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || T('Could not save.')); return j; }); });
@@ -522,28 +524,36 @@
   function storageMsg(st) { $('storage').textContent = st.message || (T('Storage used:') + ' ' + st.percent + '%'); }
 
   // ---------- picker ----------
-  var pick = { want: 'visual', src: 'studio', cb: null };
-  function openPicker(want, cb) {
-    pick.want = want; pick.cb = cb; pick.src = 'studio';
+  var pick = { want: 'visual', src: 'studio', cb: null, multi: false, chosen: [] };
+  function openPicker(want, cb, multi) {
+    pick.want = want; pick.cb = cb; pick.src = 'studio'; pick.multi = !!multi; pick.chosen = [];
+    useBtn();
     $('pkT').textContent = want === 'audio' ? T('Pick a sound') : want === 'any' ? T('My media') : T('Pick a picture or video');
-    $('upFile').accept = want === 'audio' ? 'audio/*' : want === 'any' ? 'image/*,video/*,audio/*' : 'image/*,video/*';
+    $('upFile').accept = want === 'audio' ? 'audio/*,' + AUD_EXT : want === 'any' ? 'image/*,video/*,audio/*,' + PIC_EXT + ',' + VID_EXT + ',' + AUD_EXT : 'image/*,video/*,' + PIC_EXT + ',' + VID_EXT;
     $('pkAi').parentNode.classList.toggle('hide', want === 'audio');
     [].forEach.call($('pkTabs').children, function (b) { b.classList.toggle('hide', want === 'audio' && b.getAttribute('data-src') !== 'studio'); });
     $('picker').classList.remove('hide'); listPicker();
   }
+  function useBtn() { var n = pick.chosen.length; $('pkUse').classList.toggle('hide', !pick.multi); $('pkUse').disabled = !n; $('pkUse').textContent = T('Use these') + ' (' + n + ')'; }
+  function chosenHas(m) { return pick.chosen.some(function (z) { return z.kind === m.kind && z.id === m.id; }); }
   function closePicker() { $('picker').classList.add('hide'); $('pkList').innerHTML = ''; }
   function listPicker() {
     [].forEach.call($('pkTabs').children, function (b) { b.setAttribute('aria-selected', b.getAttribute('data-src') === pick.src ? 'true' : 'false'); });
     var items = S.data.media.filter(function (m) { return m.kind === pick.src && (pick.want === 'any' || (pick.want === 'audio' ? m.type === 'audio' : m.type !== 'audio')); });
     var box = $('pkList'); box.innerHTML = '';
-    $('pkMsg').textContent = items.length ? '' : (pick.src === 'photo' ? T('No job photos yet. Add photos to a job and they show here.') : pick.src === 'marketing' ? T('No pictures in My files yet.') : T('Nothing here yet. Tap "Add from my phone".'));
+    $('pkMsg').textContent = items.length ? '' : (pick.src === 'photo' ? T('No job photos yet. Add photos to a job and they show here.') : pick.src === 'marketing' ? T('No pictures in My files yet.') : T('Nothing here yet. Tap "Add from this phone or computer".'));
     if (pick.src === 'photo' && items.length) $('pkMsg').textContent = T('Only post a customer\'s home when they say yes.');
     items.forEach(function (m) {
       var b = document.createElement('button'); b.className = 'mi' + (m.type === 'audio' ? ' aud' : ''); b.type = 'button';
       var url = API + '?file=' + m.id;
       b.innerHTML = m.type === 'audio' ? '♪ ' + esc(m.name) : (m.type === 'video' ? '<video muted playsinline preload="metadata" src="' + url + '#t=0.5"></video>' : '<img loading="lazy" alt="" src="' + url + '">') + '<span class="ty">' + esc(m.type === 'video' ? T('Video') : m.made ? T('Made here') : T('Picture')) + '</span><span class="nm">' + esc(m.name) + '</span>';
       b.setAttribute('aria-label', m.name);
-      b.onclick = function () { var cb = pick.cb; if (!cb) { window.open(url, '_blank'); return; } closePicker(); cb(m); };
+      if (pick.multi && chosenHas(m)) b.classList.add('on');
+      b.onclick = function () {
+        var cb = pick.cb; if (!cb) { window.open(url, '_blank'); return; }
+        if (pick.multi) { if (chosenHas(m)) pick.chosen = pick.chosen.filter(function (z) { return !(z.kind === m.kind && z.id === m.id); }); else pick.chosen.push(m); b.classList.toggle('on', chosenHas(m)); useBtn(); return; }
+        closePicker(); cb(m);
+      };
       var wrapEl = document.createElement('div'); wrapEl.style.position = 'relative'; wrapEl.appendChild(b);
       if (!pick.cb && m.kind === 'studio') {
         var x = document.createElement('button'); x.type = 'button'; x.className = 'd sm'; x.textContent = '✕'; x.setAttribute('aria-label', T('Delete'));
@@ -587,7 +597,7 @@
   }
   function addScenes() {
     if (S.proj.scenes.length >= 40) { $('lenMsg').textContent = T('A project can have up to 40 scenes.'); return; }
-    openPicker('visual', function (m) { var s = sceneFrom(m); S.proj.scenes.splice(S.sel + 1, 0, s); S.sel = S.sel + 1; load(s.src).then(function () { fitVideoDur(s); }); fill(); thumbs(); changed(); seekScene(S.sel); });
+    openPicker('visual', function (list) { addMany(list); seekScene(S.sel); }, true);
   }
   function sceneFrom(m, base) {
     var s = base ? Object.assign({}, base) : newScene({ text: '', motion: m.type === 'video' ? 'none' : 'in' });
@@ -604,7 +614,7 @@
     if (s) {
       $('dur').value = s.dur; $('trim').value = s.trimIn; $('trimWrap').classList.toggle('hide', s.src.type !== 'video');
       $('fit').value = s.fit; $('zoom').value = s.zoom; $('motion').value = s.motion; $('panX').value = s.panX; $('panY').value = s.panY;
-      $('trans').value = s.trans; $('trans').disabled = S.sel === 0; $('mute').checked = s.mute; $('mute').parentNode.classList.toggle('hide', s.src.type !== 'video');
+      $('trans').value = s.trans; $('trans').parentNode && ($('transWrap').classList.toggle('hide', S.sel === 0)); $('mute').checked = s.mute; $('mute').parentNode.classList.toggle('hide', s.src.type !== 'video');
       $('label').checked = s.label || s.src.ai; $('label').disabled = !!s.src.ai; $('bgcol').value = s.color;
       $('txt').value = s.text; $('sub').value = s.sub; $('pos').value = s.pos; $('anim').value = s.anim;
       [].forEach.call($('tstyles').children, function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-v') === s.textStyle ? 'true' : 'false'); });
@@ -684,6 +694,7 @@
     [['endT', 'endText'], ['endS', 'endSub'], ['bc', 'color'], ['ac', 'accent']].forEach(function (x) { $(x[0]).addEventListener('input', function () { S.proj.brand[x[1]] = this.value; changed(); if (x[0] === 'ac') thumbsSoon(); }); });
     // playback
     $('play').onclick = function () { if (playing) stop(); else play(); };
+    cv.addEventListener('click', function () { if (exporting) return; var a = sceneAt(playT); if (!playing && a.s && a.s.slot) { S.sel = a.i; fill(); thumbs(); $('change').click(); return; } if (playing) stop(); else play(); });
     $('scrub').addEventListener('input', function () { scrubbing = true; if (playing) stop(); seek(this.value / 1000 * total()); });
     $('scrub').addEventListener('change', function () { scrubbing = false; });
     // export
@@ -704,15 +715,17 @@
     $('back').onclick = function () { stop(); clearTimeout(saveTimer); save().then(goHome); };
     // picker
     $('pkClose').onclick = closePicker;
+    $('pkUse').onclick = function () { var cb = pick.cb, list = pick.chosen.slice(); closePicker(); if (cb && list.length) cb(list); };
     $('picker').addEventListener('click', function (e) { if (e.target === this) closePicker(); });
     [].forEach.call($('pkTabs').children, function (b) { b.onclick = function () { pick.src = b.getAttribute('data-src'); listPicker(); }; });
     $('pkUpload').onclick = function () { $('upFile').click(); };
-    $('upFile').onchange = function () { var fs = this.files; pick.src = 'studio'; doUploads(fs).then(function (items) { $('upFile').value = ''; listPicker(); if (items.length === 1 && pick.cb && (pick.want === 'any' || (pick.want === 'audio') === (items[0].type === 'audio'))) { var cb = pick.cb; closePicker(); cb(items[0]); } else if (items.length > 1 && pick.want === 'visual' && S.proj) { closePicker(); addMany(items); } }); };
+    $('upFile').onchange = function () { var fs = this.files; pick.src = 'studio'; doUploads(fs).then(function (items) { $('upFile').value = ''; if (pick.multi) { items.forEach(function (it) { if (it.type !== 'audio' && !chosenHas(it)) pick.chosen.push(it); }); useBtn(); listPicker(); return; } listPicker(); if (items.length === 1 && pick.cb && (pick.want === 'any' || (pick.want === 'audio') === (items[0].type === 'audio'))) { var cb = pick.cb; closePicker(); cb(items[0]); } else if (items.length > 1 && pick.want === 'visual' && S.proj) { closePicker(); addMany(items); } }); };
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePicker(); if ((e.ctrlKey || e.metaKey) && e.key === 'z' && S.proj && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); e.shiftKey ? redo() : undo(); } });
     window.addEventListener('beforeunload', function () { if (S.proj && saveTimer) save(); });
   }
   var scrubbing = false;
   function addMany(items) {
+    if (!Array.isArray(items)) items = [items];
     items.filter(function (m) { return m.type !== 'audio'; }).forEach(function (m) { if (S.proj.scenes.length >= 40) return; var s = sceneFrom(m); S.proj.scenes.splice(++S.sel, 0, s); load(s.src).then(function () { if (s.src.type === 'video') fitVideoDur(s); }); });
     fill(); thumbs(); changed();
   }
@@ -824,6 +837,10 @@
       $('tpls').appendChild(b);
     });
     $('homeUpload').onclick = function () { openPicker('any', null); $('upFile').click(); };
+    $('quick').onclick = function () {
+      if (S.data.projects.length >= S.data.limits.projects) { $('projMsg').textContent = T('Your plan keeps this many projects. Delete an old one first.'); return; }
+      openPicker('visual', quickVideo, true);
+    };
     $('homeLib').onclick = function () { openPicker('any', null); };
     $('openFile').onclick = function () { $('projFile').click(); };
     $('projFile').onchange = function () {
@@ -831,6 +848,21 @@
       f.text().then(function (txt) { var j = JSON.parse(txt); if (!j || !j.project || !Array.isArray(j.project.scenes)) throw new Error(); return api({ action: 'saveProject', project: j.project }).then(function (r) { openProject(r.id, j.project); }); }).catch(function (e) { $('projMsg').textContent = (e && e.message) || T('That is not a Media Studio project file.'); });
       this.value = '';
     };
+  }
+  // One tap: the chosen photos and videos become a finished video (style, beat, words, closing scene), ready to edit.
+  function quickVideo(list) {
+    if (!list || !list.length) return;
+    var styles = ['clean', 'bold', 'film', 'vivid', 'cool'], st = styles[Math.floor(Math.random() * styles.length)];
+    newProject(newFmt, 'blank');
+    var p = S.proj; p.name = T('My video'); p.style = st;
+    p.audio.music = { kind: 'beat', id: 0, beat: ['upbeat', 'bright', 'steady'][Math.floor(Math.random() * 3)], name: '', start: 0 };
+    p.scenes = [];
+    var moves = ['in', 'out', 'left', 'right'];
+    list.slice(0, 39).forEach(function (m, i) { var s = sceneFrom(m); s.dur = m.type === 'video' ? 5 : 2.5; if (m.type !== 'video') s.motion = moves[i % 4]; p.scenes.push(s); });
+    p.scenes[0].text = (S.data && S.data.company) || ''; p.scenes[0].pos = 'bottom';
+    applyStyle(st); S.projId = '';
+    startEditor(); save();
+    p.scenes.forEach(function (s) { if (s.src.type === 'video') load(s.src).then(function () { fitVideoDur(s); }); });
   }
   function boot() {
     setupHome(); setupEditor();

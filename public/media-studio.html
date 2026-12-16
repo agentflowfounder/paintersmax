@@ -32,6 +32,8 @@ input[type=range]{width:100%}
 .projects{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
 .proj{background:#fff;border:1px solid rgba(15,27,45,.12);border-radius:10px;padding:12px;cursor:pointer;text-align:left;font-weight:600;min-height:84px}
 .proj small{display:block;color:#4A5568;font-weight:400;margin-top:4px}
+.quick{margin-top:10px;background:#fff8e6;border-radius:10px;padding:12px}
+.quick button{width:100%;font-size:17px}
 .tpls{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .tpl{background:#0F1B2D;color:#fff;border-radius:10px;padding:12px;text-align:left;min-height:76px}
 .tpl small{display:block;color:#cbd5e1;font-weight:400;margin-top:4px}
@@ -43,8 +45,9 @@ input[type=range]{width:100%}
 @media(max-width:899px){.stage{margin:0 -12px;border-radius:0}}
 .cv{display:flex;justify-content:center}
 #cv{max-width:100%;max-height:34vh;background:#000;border-radius:6px;display:block}
-@media(min-width:900px){#cv{max-height:70vh}}
-.ctl{display:flex;gap:8px;align-items:center;margin-top:6px;color:#fff}
+@media(min-width:900px){#cv{max-height:calc(100vh - 300px);min-height:260px}.tabs{flex-wrap:wrap;overflow:visible}}
+.ctl{display:flex;gap:8px;align-items:center;margin-bottom:8px;color:#fff}
+#cv{cursor:pointer}
 .ctl button{min-height:36px;padding:6px 12px}
 [data-pane] button,[data-pane] select,[data-pane] input{scroll-margin-top:45vh}
 .ctl input{flex:1}
@@ -73,6 +76,7 @@ input[type=range]{width:100%}
 .sheet{background:#fff;width:100%;max-width:760px;max-height:88vh;overflow:auto;border-radius:14px 14px 0 0;padding:14px}
 @media(min-width:700px){.sheet{border-radius:14px}}
 .media{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:8px}
+.mi.on{border-color:#E8A33D;box-shadow:0 0 0 3px #E8A33D}
 .mi{position:relative;background:#eceae4;border-radius:8px;overflow:hidden;aspect-ratio:1;padding:0;min-height:0;border:2px solid transparent}
 .mi img,.mi video{width:100%;height:100%;object-fit:cover;display:block}
 .mi .ty{position:absolute;left:4px;top:4px;background:rgba(15,27,45,.85);color:#fff;font-size:11px;padding:1px 6px;border-radius:4px}
@@ -106,7 +110,12 @@ input[type=range]{width:100%}
    <button class="chip" data-f="square" aria-pressed="false">Square (Facebook, Instagram post)</button>
    <button class="chip" data-f="wide" aria-pressed="false">Wide (YouTube, website)</button>
   </div>
-  <div class="tpls" id="tpls" style="margin-top:10px"></div>
+  <div class="quick">
+   <button id="quick">Make a video from my photos</button>
+   <p class="muted">Pick photos or clips. PaintersMax puts them in order with movement, a style, music and your closing scene. Then change anything you like.</p>
+  </div>
+  <p class="muted" style="margin-top:10px">Or start from one of these:</p>
+  <div class="tpls" id="tpls"></div>
  </div>
  <div class="card">
   <h2>My projects</h2>
@@ -116,8 +125,8 @@ input[type=range]{width:100%}
  </div>
  <div class="card">
   <h2>My media</h2>
-  <p class="muted">Your Studio pictures, videos and sounds, plus finished videos. Add from your phone any time.</p>
-  <div class="row"><button id="homeUpload">Add from my phone</button><button class="s" id="homeLib">See everything</button></div>
+  <p class="muted">Your Studio pictures, videos and sounds, plus finished videos. Add from your phone or computer any time.</p>
+  <div class="row"><button id="homeUpload">Add photos, videos or sounds</button><button class="s" id="homeLib">See everything</button></div>
   <p class="muted" id="storage"></p>
  </div>
  <div class="card">
@@ -134,8 +143,8 @@ input[type=range]{width:100%}
  </div>
  <div class="ed">
   <div class="stage">
-   <div class="cv"><canvas id="cv" width="720" height="1280" aria-label="Preview"></canvas></div>
    <div class="ctl"><button id="play" aria-label="Play">▶</button><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Time"><span id="tm">0:00 / 0:00</span></div>
+   <div class="cv"><canvas id="cv" width="720" height="1280" aria-label="Preview"></canvas></div>
   </div>
   <div>
    <div class="tabs" role="tablist">
@@ -163,8 +172,8 @@ input[type=range]{width:100%}
       <div><label for="panX">Move left or right</label><input type="range" id="panX" min="-1" max="1" step="0.05"></div>
       <div><label for="panY">Move up or down</label><input type="range" id="panY" min="-1" max="1" step="0.05"></div>
      </div>
-     <label for="trans">Change from the scene before</label>
-     <select id="trans"><option value="cut">Cut</option><option value="fade">Fade</option><option value="slide">Slide</option><option value="zoom">Zoom</option><option value="wipe">Wipe (great for before and after)</option></select>
+     <div id="transWrap"><label for="trans">Change from the scene before</label>
+     <select id="trans"><option value="cut">Cut</option><option value="fade">Fade</option><option value="slide">Slide</option><option value="zoom">Zoom</option><option value="wipe">Wipe (great for before and after)</option></select></div>
      <label><input type="checkbox" id="mute"> Turn off this video's own sound</label>
      <label><input type="checkbox" id="label"> Show "Sample photo" on this scene (AI or stock picture)</label>
      <div class="row" style="margin-top:10px">
@@ -272,10 +281,11 @@ input[type=range]{width:100%}
    <button role="tab" data-src="photo" aria-selected="false">Job photos</button>
    <button role="tab" data-src="marketing" aria-selected="false">My files</button>
   </div>
-  <div class="row"><button class="sm" id="pkUpload">Add from my phone</button><label style="margin:0;font-weight:400"><input type="checkbox" id="pkAi"> These are AI or stock pictures</label></div>
-  <input type="file" id="upFile" multiple accept="image/*,video/*,audio/*" class="hide" aria-label="Files to add">
+  <div class="row"><button class="sm" id="pkUpload">Add from this phone or computer</button><label style="margin:0;font-weight:400"><input type="checkbox" id="pkAi"> These are AI or stock pictures</label></div>
+  <input type="file" id="upFile" multiple accept="image/*,video/*,audio/*,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.mp4,.mov,.m4v,.webm,.mp3,.m4a,.aac,.wav,.ogg" class="hide" aria-label="Files to add">
   <div id="upProg" class="hide" style="margin-top:8px"><div class="bar"><i id="upBar"></i></div><p class="muted" id="upTxt"></p></div>
   <div class="media" id="pkList"></div>
+  <div style="position:sticky;bottom:-14px;background:#fff;padding:10px 0"><button id="pkUse" class="hide" style="width:100%">Use these (0)</button></div>
   <p class="muted" id="pkMsg"></p>
  </div>
 </div>
