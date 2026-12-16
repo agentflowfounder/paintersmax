@@ -104,6 +104,7 @@ import { handleDirAdmin, handleDirClaim, handleDirectory, handleDirLead, handleD
 import { DIR_HOST, isDirHost } from "./dircore.ts";
 import { handleReviewPage, handleReviewSubmit } from "./reviews.ts";
 import type { Env } from "./types.ts";
+import { handleVoiceLine, handleVoicePlan, handleVoiceSample } from "./voice.ts";
 import { parsePhotos, parseQuoteRequest } from "./validate.ts";
 
 const json = (data: unknown, status = 200) =>
@@ -1091,6 +1092,14 @@ async function mainAnswer(request: Request, env: Env, ctx: ExecutionContext, pat
       } catch (err) {
         console.error(pathname, "failed", String(err));
         return json({ error: "Something went wrong." }, 500);
+      }
+    }
+    if (pathname === "/api/voice/line" || pathname === "/api/voice/sample" || pathname === "/api/voice/plan") {
+      try {
+        return await (pathname === "/api/voice/line" ? handleVoiceLine : pathname === "/api/voice/sample" ? handleVoiceSample : handleVoicePlan)(request, env);
+      } catch (err) {
+        console.error(pathname, "failed", String(err));
+        return pathname === "/api/voice/plan" ? json({ error: "Something went wrong." }, 500) : new Response(null, { status: 204 });
       }
     }
     if (pathname === "/api/voice/session") {
