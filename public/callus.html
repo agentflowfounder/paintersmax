@@ -24,6 +24,17 @@ input,select,textarea{width:100%;padding:11px;border:1px solid #cfd5dc;border-ra
 .answer{white-space:pre-wrap;border-left:3px solid #E8A33D;background:#fff8e6;padding:10px 12px;border-radius:6px;margin-top:10px;font-size:15px}
 .pill{display:inline-block;font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px;margin-right:4px;background:#eceae4}.pill.gold{background:#fff3d6;color:#8a5a00}.pill.green{background:#e3f4e8;color:#0a7a3d}
 .lock{border:1px dashed #cfd5dc;background:#fbfaf7}
+.adds{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.adds button,.adds label.pick{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:14px;background:#eee9de;border-radius:99px;padding:10px 14px}
+.adds button:focus-visible,.adds label.pick:focus-within{outline:2px solid #E8A33D;outline-offset:2px}
+.adds input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+.got{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.got .it{position:relative;background:#f4f2ec;border-radius:10px;padding:6px;display:flex;align-items:center;gap:8px;font-size:13px}
+.got img,.got video{width:84px;height:84px;object-fit:cover;border-radius:8px;display:block}
+.got audio{height:36px;max-width:220px}
+.got .x{all:unset;cursor:pointer;position:absolute;top:-6px;right:-6px;background:#0F1B2D;color:#fff;border-radius:99px;width:24px;height:24px;text-align:center;line-height:24px;font-size:14px}
+.rec{display:flex;align-items:center;gap:10px;margin-top:10px;background:#fff3f0;border:1px solid #f3c7bd;border-radius:10px;padding:10px}
+.dot{width:12px;height:12px;border-radius:99px;background:#c0392b;animation:bl 1s infinite}@keyframes bl{50%{opacity:.3}}
 .life{background:#f2f6f4;border-color:#cfe0d6}
 .life h2{margin-top:0}
 .line{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid #dbe7df}
@@ -91,10 +102,23 @@ function render(){
   if(topic)flow();
 }
 
+const ADD={photo:[],video:null,voice:null};
+const MAXP=4,VIDEO_S=60,VOICE_S=120,VIDEO_MB=80;
+function resetAdds(){ADD.photo=[];ADD.video=null;ADD.voice=null;}
 function flow(){
   $('flow').innerHTML=`<div class="card" style="margin-top:12px">
     <label for="q">${esc(T('Your question'))}</label>
-    <textarea id="q" rows="3" maxlength="1000" placeholder="${esc(T('Example: The paint is peeling on a bathroom ceiling. What primer should I use?'))}"></textarea>
+    <textarea id="q" rows="3" maxlength="1000" data-voice="${esc(T('Tell us what you need'))}" placeholder="${esc(T('Example: The paint is peeling on a bathroom ceiling. What primer should I use?'))}"></textarea>
+    <p class="muted" style="margin:8px 0 0"><b>${esc(T('Show us the problem'))}</b> ${esc(T('(optional)'))}</p>
+    <div class="adds">
+      <label class="pick">&#128247; ${esc(T('Add photos'))}<input type="file" id="f_photo" accept="image/*" multiple></label>
+      <label class="pick">&#127909; ${esc(T('Add a video'))}<input type="file" id="f_video" accept="video/*"></label>
+      <button type="button" id="b_voice">&#127908; ${esc(T('Record a voice note'))}</button>
+    </div>
+    <div id="recbox"></div>
+    <div class="got" id="got"></div>
+    <p class="muted" style="font-size:12.5px;margin:8px 0 0">${esc(T('Up to 4 photos, one video up to 60 seconds and one voice note up to 2 minutes. Only Rogelio sees them, and they are deleted after 90 days.'))}</p>
+    <div id="amsg" class="bad"></div>
     <button class="btn" id="ask">${esc(T('Ask the AI helper first'))}</button>
     <div id="ans"></div>
     <div id="callme" hidden>
@@ -110,24 +134,62 @@ function flow(){
     <p class="muted" style="font-size:13px;margin-bottom:0"><a href="#" id="skip">${esc(T('Skip the AI and ask for a call'))}</a></p>
   </div>`;
   $('ask').onclick=ask;$('skip').onclick=e=>{e.preventDefault();showCall();};
+  $('f_photo').onchange=e=>{addPhotos([...e.target.files]);e.target.value='';};
+  $('f_video').onchange=e=>{addVideo(e.target.files[0]);e.target.value='';};
+  $('b_voice').onclick=recordVoice;
+  drawGot();
 }
 function showCall(){$('callme').hidden=false;$('call').onclick=callMe;$('skip').parentNode.hidden=true;$('ph').focus();}
+const amsg=t=>{$('amsg').textContent=t?T(t):'';};
+
+// Photos are made smaller in the phone (longest side 1600 px) so they upload fast on a job site.
+function shrink(file){return new Promise(res=>{const url=URL.createObjectURL(file);const im=new Image();im.onload=()=>{const k=Math.min(1,1600/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);c.toBlob(b=>res(b?new File([b],'photo.jpg',{type:'image/jpeg'}):file),'image/jpeg',.85);};im.onerror=()=>{URL.revokeObjectURL(url);res(file);};im.src=url;});}
+async function addPhotos(files){amsg('');for(const f of files){if(ADD.photo.length>=MAXP){amsg('Add up to 4 photos.');break;}if(!/^image\//.test(f.type)){amsg('Photos must be JPG, PNG or WebP.');continue;}const s=await shrink(f);if(s.size>8*1024*1024){amsg('A photo is too big (8 MB at most).');continue;}ADD.photo.push(s);}drawGot();}
+function addVideo(f){amsg('');if(!f)return;if(f.size>VIDEO_MB*1024*1024){amsg('The video is too big. Keep it under 60 seconds.');return;}
+  const v=document.createElement('video');v.preload='metadata';const url=URL.createObjectURL(f);v.onloadedmetadata=()=>{URL.revokeObjectURL(url);if(v.duration>VIDEO_S+1){amsg('The video is too long. Keep it under 60 seconds.');return;}ADD.video=f;drawGot();};v.onerror=()=>{URL.revokeObjectURL(url);ADD.video=f;drawGot();};v.src=url;}
+let REC=null;
+async function recordVoice(){amsg('');
+  if(REC){REC.stop();return;}
+  if(!navigator.mediaDevices||!window.MediaRecorder){amsg('This browser cannot record. Use the mic under the question box instead.');return;}
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true});}catch(e){amsg('The microphone is blocked. Allow it in your browser settings and try again.');return;}
+  const type=['audio/webm','audio/mp4','audio/ogg'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
+  const mr=new MediaRecorder(stream,type?{mimeType:type}:undefined);const parts=[];let secs=0;REC=mr;
+  $('b_voice').innerHTML='&#9632; '+esc(T('Stop recording'));
+  $('recbox').innerHTML='<div class="rec" role="status"><span class="dot"></span><b>'+esc(T('Recording'))+'</b> <span id="rs">0:00</span> <span class="muted">/ 2:00</span></div>';
+  const tick=setInterval(()=>{secs++;const el=$('rs');if(el)el.textContent=Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0');if(secs>=VOICE_S)mr.stop();},1000);
+  mr.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data);};
+  mr.onstop=()=>{clearInterval(tick);stream.getTracks().forEach(t=>t.stop());REC=null;$('recbox').innerHTML='';$('b_voice').innerHTML='&#127908; '+esc(T('Record a voice note'));
+    const mime=(mr.mimeType||type||'audio/webm').split(';')[0];const blob=new Blob(parts,{type:mime});if(blob.size>0){ADD.voice=new File([blob],'voice.'+(mime.includes('mp4')?'m4a':mime.includes('ogg')?'ogg':'webm'),{type:mime});}drawGot();};
+  mr.start(1000);}
+function drawGot(){const g=$('got');if(!g)return;const out=[];
+  ADD.photo.forEach((f,i)=>out.push(`<div class="it"><img src="${URL.createObjectURL(f)}" alt="${esc(T('Photo'))} ${i+1}"><button class="x" data-rm="photo" data-i="${i}" aria-label="${esc(T('Remove'))}">&times;</button></div>`));
+  if(ADD.video)out.push(`<div class="it"><video src="${URL.createObjectURL(ADD.video)}" muted playsinline></video><button class="x" data-rm="video" aria-label="${esc(T('Remove'))}">&times;</button></div>`);
+  if(ADD.voice)out.push(`<div class="it"><audio controls src="${URL.createObjectURL(ADD.voice)}"></audio><button class="x" data-rm="voice" aria-label="${esc(T('Remove'))}">&times;</button></div>`);
+  g.innerHTML=out.join('');}
+document.addEventListener('click',e=>{const x=e.target.closest&&e.target.closest('[data-rm]');if(!x)return;const k=x.dataset.rm;if(k==='photo')ADD.photo.splice(+x.dataset.i,1);else ADD[k]=null;drawGot();});
+
+async function post(fd){const r=await fetch('/api/callus',{method:'POST',body:fd});if(r.status===401){location.href='/login';throw 0;}const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||(r.status===413?'The files are too big together. Remove the video or a photo.':'Something went wrong.'));return j;}
 
 async function ask(){const q=$('q').value.trim();if(q.length<5){$('ans').innerHTML='<p class="bad">'+esc(T('Write a few words about what you need.'))+'</p>';return;}
-  $('ask').disabled=true;$('ans').innerHTML='<p class="muted">'+esc(T('Looking through the guide...'))+'</p>';
-  try{const r=await api('/api/help',{action:'ask',question:q,language:ES()?'es':'en'});
-    $('ans').innerHTML='<div class="answer"></div>'+(r.lifeHelp?'<p><a href="#life">'+esc(T('Open Life help'))+'</a></p>':'');$('ans').firstChild.textContent=r.answer;
+  $('ask').disabled=true;$('ans').innerHTML='<p class="muted">'+esc(T(ADD.photo.length?'Looking at your photo...':'Looking through the guide...'))+'</p>';
+  try{let r;
+    if(ADD.photo.length){const fd=new FormData();fd.append('action','look');fd.append('question',q);fd.append('lang',ES()?'es':'en');fd.append('photo',ADD.photo[0]);r=await post(fd);}
+    else r=await api('/api/help',{action:'ask',question:q,language:ES()?'es':'en'});
+    $('ans').innerHTML='<div class="answer"></div>'+(r.lifeHelp?'<p><a href="#life">'+esc(T('Open Life help'))+'</a></p>':'')+(ADD.video||ADD.voice?'<p class="muted" style="font-size:13px">'+esc(T('The AI only looks at photos. Rogelio gets your video and voice note with the call request.'))+'</p>':'');$('ans').firstChild.textContent=r.answer;
   }catch(x){if(!x)return;$('ans').innerHTML='<p class="muted">'+esc(x.message)+'</p>';}
   $('ask').disabled=false;showCall();}
 
 async function callMe(){const m=$('cmsg');m.textContent='';m.className='muted';$('call').disabled=true;
-  try{await api('/api/callus',{action:'request',topic,question:$('q').value,phone:$('ph').value,bestTime:$('bt').value,lang:ES()?'es':'en'});
-    topic='';await load();$('box').insertAdjacentHTML('afterbegin','<div class="card"><p class="ok" style="margin:0">'+esc(T('Got it. Rogelio will call you.'))+' '+esc(T(S.promise))+'.</p></div>');window.scrollTo({top:0,behavior:'smooth'});
+  const fd=new FormData();fd.append('action','request');fd.append('topic',topic);fd.append('question',$('q').value);fd.append('phone',$('ph').value);fd.append('bestTime',$('bt').value);fd.append('lang',ES()?'es':'en');
+  ADD.photo.forEach(f=>fd.append('photo',f));if(ADD.video)fd.append('video',ADD.video);if(ADD.voice)fd.append('voice',ADD.voice);
+  if(ADD.video||ADD.photo.length>1)m.textContent=T('Sending your files...');
+  try{await post(fd);
+    topic='';resetAdds();await load();$('box').insertAdjacentHTML('afterbegin','<div class="card"><p class="ok" style="margin:0">'+esc(T('Got it. Rogelio will call you.'))+' '+esc(T(S.promise))+'.</p></div>');window.scrollTo({top:0,behavior:'smooth'});
   }catch(x){if(!x)return;m.textContent=x.message;m.className='bad';$('call').disabled=false;}}
 
 function mine(){const list=S.requests||[];$('mine_h').hidden=!list.length;
   $('mine').innerHTML=list.map(r=>`<div class="card"><div><span class="pill">${esc(T((S.topics.find(t=>t.id===r.topic)||{}).label||''))}</span><span class="pill ${r.status==='open'?'gold':r.status==='done'?'green':''}">${esc(T(STATUS[r.status]))}</span><small class="muted">${esc(when(r.createdAt))} &middot; ${esc(r.phone)}</small></div>
-    <p style="white-space:pre-wrap;margin:8px 0">${esc(r.question)}</p>${r.status==='open'?`<button class="btn quiet" data-cancel="${esc(r.id)}">${esc(T('Cancel this request'))}</button>`:''}</div>`).join('');}
+    <p style="white-space:pre-wrap;margin:8px 0">${esc(r.question)}</p>${r.attached&&(r.attached.photo||r.attached.video||r.attached.voice)?'<p class="muted" style="font-size:13px;margin:0 0 6px">'+esc(T('Added'))+': '+[r.attached.photo?r.attached.photo+' '+T(r.attached.photo===1?'photo':'photos'):'',r.attached.video?T('video'):'',r.attached.voice?T('voice note'):''].filter(Boolean).map(esc).join(', ')+'</p>':''}${r.status==='open'?`<button class="btn quiet" data-cancel="${esc(r.id)}">${esc(T('Cancel this request'))}</button>`:''}</div>`).join('');}
 document.addEventListener('click',async e=>{
   const t=e.target.closest&&e.target.closest('[data-t]');if(t){topic=t.dataset.t;render();const q=$('q');if(q)q.focus();return;}
   const c=e.target.closest&&e.target.closest('[data-cancel]');if(c){try{await api('/api/callus',{action:'cancel',id:c.dataset.cancel});await load();}catch(x){if(x)alert(x.message);}}

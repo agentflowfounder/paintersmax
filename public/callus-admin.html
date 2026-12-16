@@ -16,6 +16,7 @@ h2{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:21px;margin:24
 .pill{display:inline-block;font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px;margin-right:4px;background:#eceae4}.pill.gold{background:#fff3d6;color:#8a5a00}.pill.green{background:#e3f4e8;color:#0a7a3d}
 .q{white-space:pre-wrap;margin:8px 0;font-size:15px}
 .tel{font-size:18px;font-weight:700;color:#0F1B2D}
+.files{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.files img{width:120px;height:120px;object-fit:cover;border-radius:8px;display:block}.files video{width:240px;max-width:100%;border-radius:8px;background:#000}.files audio{max-width:100%}
 label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
 input,textarea{width:100%;padding:10px;border:1px solid #cfd5dc;border-radius:8px;font:inherit;background:#fff}
 .btn{font:inherit;font-weight:700;border:0;border-radius:8px;padding:10px 14px;background:#E8A33D;color:#0F1B2D;cursor:pointer;margin-top:8px}.btn.quiet{background:#eee9de}
@@ -45,6 +46,7 @@ function row(r){return `<div class="card"><div><b>${esc(r.companyName)}</b> <spa
  <div class="muted">Asked ${esc(mdY(r.createdAt))} &middot; best time: ${esc(r.bestTimeLabel)} &middot; ${esc(r.by)}</div>
  <div style="margin-top:6px"><a class="tel" href="tel:+1${esc(r.phone)}">${esc(r.phoneShown)}</a></div>
  <div class="q">${esc(r.question)}</div>
+ ${(r.files||[]).length?`<div class="files">${r.files.map(f=>f.kind==='photo'?`<a href="${esc(f.url)}" target="_blank" rel="noopener"><img src="${esc(f.url)}" alt="Photo from ${esc(r.companyName)}" loading="lazy"></a>`:f.kind==='video'?`<video controls preload="metadata" playsinline src="${esc(f.url)}"></video>`:`<audio controls preload="none" src="${esc(f.url)}"></audio>`).join('')}</div>`:''}${r.filesGone?'<div class="muted">Files were deleted after 90 days.</div>':''}
  ${r.status==='open'&&D.canChange?`<label for="n_${esc(r.id)}">Note after the call (only staff see it)</label><input id="n_${esc(r.id)}" maxlength="1000" placeholder="What you talked about, next step"><button class="btn" data-done="${esc(r.id)}" data-c="${r.companyId}">Mark called</button>`:''}
  ${r.status!=='open'?`<div class="muted">${r.doneAt?esc((r.status==='done'?'Called ':'Cancelled ')+mdY(r.doneAt))+' by '+esc(r.doneBy):''}${r.note?'<br>Note: '+esc(r.note):''}</div>${r.status==='done'&&D.canChange?`<button class="btn quiet" data-reopen="${esc(r.id)}" data-c="${r.companyId}">Reopen</button>`:''}`:''}
 </div>`;}

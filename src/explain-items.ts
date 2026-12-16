@@ -1172,6 +1172,7 @@ export const EXPLAIN_ITEMS: Record<string, [ItemKind, string][]> = {
     ["button","Ask the AI helper first"],
     ["button","Call me"],
     ["button","Cancel this request"],
+    ["button","Remove"],
     ["link","Call"],
     ["link","Text"],
     ["link","See plans"],
