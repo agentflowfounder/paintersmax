@@ -6,7 +6,7 @@
   var T = window.pmT || function (s) { return s; };
   var ME = null, CACHE = {};
   var TABS = [
-    ['clients', 'Clients', 'clients'], ['subs', 'Subscriptions', 'subscriptions'], ['credits', 'Credits', 'credits'], ['starter', 'Starter campaign', 'credits'], ['aihealth', 'AI health', 'credits'], ['limits', 'Plan limits', 'settings'], ['media', 'Media activity', 'settings'], ['promos', 'Promotions', 'promos'],
+    ['clients', 'Clients', 'clients'], ['subs', 'Subscriptions', 'subscriptions'], ['credits', 'Credits', 'credits'], ['starter', 'Starter campaign', 'credits'], ['aihealth', 'AI health', 'credits'], ['limits', 'Plan limits', 'settings'], ['media', 'Media activity', 'settings'], ['platform', 'What happened', 'settings'], ['promos', 'Promotions', 'promos'],
     ['research', 'Research', 'research'], ['feedback', 'Feedback', 'feedback'], ['broadcasts', 'Broadcasts', 'broadcasts'], ['domains', 'Domains', 'domains'], ['sites', 'Websites', 'sites'],
     ['content', 'Help guide', 'content'], ['launch', 'Launch checklist', 'settings'], ['settings', 'Settings', 'settings'], ['security', 'Team and audit log', 'security'],
   ];
@@ -53,7 +53,7 @@
     ['clients', 'Clients', ['clients', 'sites', 'domains']],
     ['money', 'Money', ['subs', 'credits', 'promos', 'starter']],
     ['inbox', 'Inbox', ['feedback', ['/callus-admin', 'Call requests', 'owner']]],
-    ['health', 'Health', ['aihealth', 'limits', 'media', 'launch']],
+    ['health', 'Health', ['platform', 'aihealth', 'limits', 'media', 'launch']],
     ['grow', 'Grow', ['research', ['/marketing-admin', 'Marketing', 'owner'], ['/media-studio', 'Media Studio', 'any'], 'content']],
     ['settings', 'Settings', ['settings', 'security', ['/device-preview?url=/dashboard&device=iphone', 'Phone view', 'owner']]]
   ];
@@ -342,6 +342,26 @@
         '<p><small>Last 30 days: ' + p.last30 + ' lookups. ' + esc(d.aiAlert) + '</small></p>';
     }).catch(function (x) { box.textContent = (x && x.message) || 'Could not load.'; });
   }
+  // "What happened on the platform" (Rogelio 12/15/2026): one page with every record the app already keeps.
+  function platformLoad() {
+    var box = $('pl_box');
+    var days = Number(($('pl_days') || {}).value) || 7;
+    box.textContent = 'Loading...';
+    api('/api/admin?platform=1&days=' + days).then(function (v) {
+      var cols = [['signins', 'Sign-ins'], ['signups', 'New companies'], ['leads', 'Leads'], ['jobs', 'Jobs'], ['estimates', 'Estimates'], ['formVisits', 'Form visits'], ['formSent', 'Forms sent'], ['files', 'Files'], ['aiCalls', 'AI calls'], ['mediaOk', 'Media added'], ['mediaBlocked', 'Media turned away'], ['feedback', 'Feedback'], ['adminActions', 'Admin changes']];
+      box.innerHTML = '<div class="card"><h3>Today, ' + esc(v.today) + '</h3><ul>' + v.headlines.map(function (h) { return '<li>' + esc(h) + '</li>'; }).join('') + '</ul>' +
+        '<p><small>Counts only. No customer names, emails, phone numbers or photos are kept on this page.</small></p></div>' +
+        '<div class="card"><h3>Day by day</h3><div class="scroll"><table class="t"><thead><tr><th>Day</th>' + cols.map(function (c) { return '<th>' + esc(T(c[1])) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+          v.rows.map(function (r) { return '<tr><td>' + esc(r.day) + '</td>' + cols.map(function (c) { return '<td>' + (r[c[0]] || 0) + '</td>'; }).join('') + '</tr>'; }).join('') +
+          '<tr><td><b>Total</b></td>' + cols.map(function (c) { return '<td><b>' + (v.totals[c[0]] || 0) + '</b></td>'; }).join('') + '</tr></tbody></table></div></div>' +
+        '<div class="card"><h3>Busiest companies</h3>' + (v.companies.length ? '<div class="scroll"><table class="t"><thead><tr><th>Company</th><th>Plan</th><th>Leads</th><th>Jobs</th><th>Estimates</th><th>Files</th></tr></thead><tbody>' +
+          v.companies.map(function (c) { return '<tr><td>' + esc(c.name) + '<br><small>' + esc(c.slug) + '</small></td><td>' + esc(c.plan) + '</td><td>' + c.leads + '</td><td>' + c.jobs + '</td><td>' + c.estimates + '</td><td>' + c.files + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p><small>No company activity in this period.</small></p>') + '</div>' +
+        '<div class="card"><h3>Latest admin changes</h3>' + (v.audit.length ? '<table class="t"><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>' +
+          v.audit.map(function (a) { return '<tr><td>' + esc(String(a.at).replace('T', ' ').slice(0, 16)) + '</td><td>' + esc(a.by) + '</td><td>' + esc(a.action) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p><small>No admin changes in this period.</small></p>') + '</div>';
+    }).catch(function (x) { box.textContent = x ? x.message : ''; });
+  }
+  window.pmPlatformReload = platformLoad;
+
   // Media activity (Rogelio 12/15/2026: "keep tabs"): who added pictures, GIFs or videos, and who was turned away.
   function mediaLoad() {
     var box = $('md_box');
@@ -359,6 +379,8 @@
         '<div class="card"><h3>By day</h3>' + (v.daily.length ? '<table class="t"><thead><tr><th>Day</th><th>Added</th><th>Turned away</th></tr></thead><tbody>' + v.daily.map(function (d) { return '<tr><td>' + esc(d.day) + '</td><td>' + d.ok + '</td><td>' + d.blocked + '</td></tr>'; }).join('') + '</tbody></table>' : '<p><small>No days yet.</small></p>') + '</div>';
     }).catch(function (x) { box.textContent = x ? x.message : ''; });
   }
+  window.pmMediaReload = mediaLoad;
+
   function aiHealthLoad() {
     var box = $('ah_box');
     var cents = function (c) { return c === null || c === undefined ? 'n/a' : '$' + (c / 100).toFixed(c >= 100 ? 2 : 3); };
@@ -806,6 +828,7 @@
     aihealth: aiHealthLoad,
     limits: limitsLoad,
     media: mediaLoad,
+    platform: platformLoad,
     promos: promosLoad,
     research: researchLoad,
     feedback: feedbackLoad,

@@ -1,3 +1,4 @@
+import { platformReport } from "./platformlog.ts";
 import { mediaReport } from "./mediatabs.ts";
 import { can, listAudit, logAudit, PERMS, ROLE_LIMITS, setTeamRole, teamView, type AdminActor, type Area } from "./adminroles.ts";
 import { CREDIT_COST, creditView, grantCredits } from "./credits.ts";
@@ -205,6 +206,7 @@ export async function adminView(env: Env, actor: AdminActor, url: URL, today: st
   if (q.get("logoperm") === "1") return { area: "settings", data: permView(await readBlob(env, LOGOPERM_KEY, readPermBook)) };
   if (q.get("samples") === "1") return { area: "settings", data: await readBlob(env, SAMPLES_KEY, readSamplesSetting) };
   if (q.get("credits") === "1") return { area: "credits", data: await creditsOverview(env, q.get("month") ?? "") };
+  if (q.get("platform") === "1") return { area: "settings", data: await platformReport(env, Number(q.get("days") ?? 7), today) };
   if (q.get("media") === "1") return { area: "settings", data: await mediaReport(env, Number(q.get("days") ?? 30)) };
   if (q.get("limits") === "1") return { area: "settings", data: await planLimitsView(env, today) };
   if (q.get("aihealth") === "1") {
