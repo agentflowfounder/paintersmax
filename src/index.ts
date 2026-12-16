@@ -142,17 +142,18 @@ async function handleQuote(request: Request, env: Env, ctx: ExecutionContext): P
   if (!(await showcaseAllows(env, { id: company.id, slug: q.companySlug }, "quote", visitor))) return json({ error: SHOWCASE_BUSY }, 429);
 
   const { lowCents, highCents } = priceRange(q.jobType, q.sqft, readSettings(company.settings).rates);
-  const { provider, summary } = await writeSummary(env, q, lowCents, highCents);
-
-  // Photo brief: metered under ai_estimate. If the plan is used up or the AI fails, the normal quote still goes out.
-  let brief: Awaited<ReturnType<typeof writeBrief>> = null;
-  if (q.photos?.length) {
+  // Code first: the price above and the code wording are always ready. The AI wording and photo notes run side by side,
+  // each with a time limit (src/aiguard.ts); if either fails or is slow, the quote still goes out without it.
+  // Photo brief: metered under ai_estimate. If the plan is used up or the AI fails, the use is given back.
+  const photoBrief = async (): Promise<Awaited<ReturnType<typeof writeBrief>>> => {
+    if (!q.photos?.length) return null;
     const use = await consume(env, company, "ai_estimate", visitor);
-    if (use.allowed) {
-      brief = await writeBrief(env, q, lowCents, highCents);
-      if (!brief) await refund(env, company, "ai_estimate", visitor);
-    }
-  }
+    if (!use.allowed) return null;
+    const b = await writeBrief(env, q, lowCents, highCents).catch(() => null);
+    if (!b) await refund(env, company, "ai_estimate", visitor);
+    return b;
+  };
+  const [{ provider, summary }, brief] = await Promise.all([writeSummary(env, q, lowCents, highCents), photoBrief().catch(() => null)]);
 
   const lead = await env.DB.prepare("INSERT INTO leads (company_id, name, email, phone, zip) VALUES (?, ?, ?, ?, ?)")
     .bind(company.id, q.name, q.email, q.phone ?? null, q.zip ?? null)

@@ -1,4 +1,5 @@
 import type { Env, QuoteRequest } from "./types.ts";
+import { aiOff, isDown, markDown, markUp, within } from "./aiguard.ts";
 import { geminiModel, thinkingOff as thinkingCfg } from "./gemini.ts";
 
 /** What the AI sees in the customer's photos. It never sets prices; only scope, effort weights and questions. */
@@ -101,18 +102,28 @@ async function viaOpenAI(env: Env, text: string, photos: { mime: string; data: s
   return j.choices?.[0]?.message?.content ?? "";
 }
 
+/** How long the photo notes may take before the quote goes out without them. */
+export const BRIEF_WAIT_MS = 15000;
+
 /** Reads the photos and returns a structured brief, or null if no provider worked. */
 export async function writeBrief(env: Env, q: QuoteRequest, lowCents?: number, highCents?: number): Promise<{ provider: string; brief: Brief } | null> {
-  if (!q.photos?.length) return null;
+  if (!q.photos?.length || aiOff(env)) return null;
   const text = PROMPT(q, lowCents === undefined ? undefined : Math.round(lowCents / 100), highCents === undefined ? undefined : Math.round(highCents / 100));
   const order: ("gemini" | "openai")[] = ["gemini", "openai"];
+  const deadline = Date.now() + BRIEF_WAIT_MS;
   for (const p of order) {
-    if (p === "gemini" ? !env.GEMINI_API_KEY : !env.OPENAI_API_KEY) continue;
+    if ((p === "gemini" ? !env.GEMINI_API_KEY : !env.OPENAI_API_KEY) || isDown(p)) continue;
+    const left = deadline - Date.now();
+    if (left < 1000) break;
     try {
-      const out = p === "gemini" ? await viaGemini(env, text, q.photos) : await viaOpenAI(env, text, q.photos);
+      const out = await within(p === "gemini" ? viaGemini(env, text, q.photos) : viaOpenAI(env, text, q.photos), left);
       const brief = parse(out);
-      if (brief) return { provider: p, brief };
+      if (brief) {
+        markUp(p);
+        return { provider: p, brief };
+      }
     } catch (err) {
+      markDown(p, err);
       console.error("brief provider failed", p, String(err));
     }
   }
