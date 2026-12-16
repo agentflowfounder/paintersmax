@@ -214,3 +214,13 @@ test("God Mode box, Phone view link, and Master admin choice only for God Mode (
   const dp = readFileSync(new URL("../public/device-preview.html", import.meta.url), "utf8");
   for (const p of ["'iphone'", "'android'", "'ipad'", "'desktop'", "'/login?stay=1'"]) assert.ok(dp.includes(p), p);
 });
+
+test("Admin boxes start folded with a line on what is inside (Rogelio 12/15)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const js = readFileSync(new URL("../public/admincp.js", import.meta.url), "utf8");
+  assert.match(js, /function foldSection\(sec\)/);
+  assert.match(js, /if \(groups\.length < 2\)/);
+  assert.match(js, /pm_fold_open/);
+  assert.doesNotMatch(js, /content:"\\2/); // a CSS escape must be written \\25BE inside a JS string
+  new Function(js); // parses
+});
